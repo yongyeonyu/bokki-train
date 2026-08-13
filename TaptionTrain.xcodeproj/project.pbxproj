@@ -1,0 +1,701 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 46;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0A9F1D0AB0727B6A43F23190 /* AppShellView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C01F76C55FDC55FFC5549B7D /* AppShellView.swift */; };
+		18752D1914EC2709D746EACE /* TrainLaunchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6DA2B3BA7ED33900E63EB088 /* TrainLaunchView.swift */; };
+		1A01238B0F74ED3E68373D25 /* AdMobConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B038D9B29F35876171180E6 /* AdMobConfiguration.swift */; };
+		26FF9B843E1179E090C2CA18 /* TaptionTrainApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33DFEC922FAD5C47734E1B92 /* TaptionTrainApp.swift */; };
+		3DE27E8A8416AAFBD2DBB985 /* korea-municipalities.geojson in Resources */ = {isa = PBXBuildFile; fileRef = 82E5DB24E18D059A51EF3372 /* korea-municipalities.geojson */; };
+		420A785D3FE455A36BAB827A /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F28348601DA631B2B9A7ECFB /* Assets.xcassets */; };
+		4ADAA4C497511BB2996164DF /* AdMobBannerSlot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B1A246CC759C323F6A38196 /* AdMobBannerSlot.swift */; };
+		5BC49F5E121725A5669815A7 /* LaunchContainerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4E998478C4CF2EE475F527E /* LaunchContainerView.swift */; };
+		5DCDEEE3EE6FE1E0A407E182 /* BoundaryResources.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C27E23C95570A843B73894E /* BoundaryResources.swift */; };
+		5FE6F8B1764DFEC62E804011 /* RailMapFeature.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20AA1D43E6F8FB127A630A01 /* RailMapFeature.swift */; };
+		614CDF7283AE332E087C13D2 /* TrainRootTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = 616043EDF2AEADDE751559BA /* TrainRootTab.swift */; };
+		6AF704C34F8144AF88A44537 /* GoogleMobileAds in Frameworks */ = {isa = PBXBuildFile; productRef = 38FB2116460556E134191A57 /* GoogleMobileAds */; };
+		709C34617B1ABDD6D8A54EDD /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1B6ED2E5E46938F831F2A289 /* Foundation.framework */; };
+		958D9B601D0D5F83206DE99C /* seoul-neighborhoods.geojson in Resources */ = {isa = PBXBuildFile; fileRef = 8E73A75EDF3E49EF54565163 /* seoul-neighborhoods.geojson */; };
+		9FA41246BD8505852BDF70D8 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1B6ED2E5E46938F831F2A289 /* Foundation.framework */; };
+		A0B86FC14F53530F0FD45638 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1B6ED2E5E46938F831F2A289 /* Foundation.framework */; };
+		ADB4276CD8A9F61488369559 /* PlaceholderFeatureView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C563DF35B8C719E670CD79C6 /* PlaceholderFeatureView.swift */; };
+		C0B93D86D7040B30E3802104 /* AppInfoView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61976CC3549FEDCC385172D3 /* AppInfoView.swift */; };
+		CD6AACB28D2F95576D6326B8 /* TrainBottomNavigationBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE0BC859E9B811223589CCDE /* TrainBottomNavigationBar.swift */; };
+		CF937A10BD206D6E0E94F101 /* metropolitan-rail.json in Resources */ = {isa = PBXBuildFile; fileRef = C8EACF9FD5F49F0B5A9EAA01 /* metropolitan-rail.json */; };
+		D63F081D696D07D8C24DB10A /* korea-provinces.geojson in Resources */ = {isa = PBXBuildFile; fileRef = F3AE007EB338F96E5A28E66E /* korea-provinces.geojson */; };
+		E1E5106A694F506800D53491 /* AdMobService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 451BB03DDD5B72C84401A387 /* AdMobService.swift */; };
+		E742F511B3CAA36A1D7048F3 /* BoundaryMapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41DCDAD0BE537FE6B8AF52F7 /* BoundaryMapView.swift */; };
+		ECD67E5DFE0DB3B40D84F087 /* TaptionTrainUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFB5F5A37EB020EE9EF3303F /* TaptionTrainUITests.swift */; };
+		EDDA714CC3A2217621E41DCC /* TaptionTrainTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0426D3F0F41ABFF741C2AC00 /* TaptionTrainTests.swift */; };
+		F6CF1C8CBCA2549B383A4AD5 /* HomeMapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B948A5E22A844F860291DA1 /* HomeMapView.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		0C0C86CCA1342D6229D4E77E /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 12F8F33F6A2E118B5742CA52 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 0AB5B4A6B2CCB3FE8F38003A;
+			remoteInfo = TaptionTrain;
+		};
+		C36A11B002C425691880118A /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 12F8F33F6A2E118B5742CA52 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 0AB5B4A6B2CCB3FE8F38003A;
+			remoteInfo = TaptionTrain;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		0426D3F0F41ABFF741C2AC00 /* TaptionTrainTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TaptionTrainTests.swift; sourceTree = "<group>"; };
+		1B038D9B29F35876171180E6 /* AdMobConfiguration.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AdMobConfiguration.swift; path = Ads/AdMobConfiguration.swift; sourceTree = "<group>"; };
+		1B1A246CC759C323F6A38196 /* AdMobBannerSlot.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AdMobBannerSlot.swift; path = Ads/AdMobBannerSlot.swift; sourceTree = "<group>"; };
+		1B6ED2E5E46938F831F2A289 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
+		20AA1D43E6F8FB127A630A01 /* RailMapFeature.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RailMapFeature.swift; path = Map/RailMapFeature.swift; sourceTree = "<group>"; };
+		33DFEC922FAD5C47734E1B92 /* TaptionTrainApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = TaptionTrainApp.swift; path = App/TaptionTrainApp.swift; sourceTree = "<group>"; };
+		41DCDAD0BE537FE6B8AF52F7 /* BoundaryMapView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = BoundaryMapView.swift; path = Map/BoundaryMapView.swift; sourceTree = "<group>"; };
+		4454F1999203F8197757A5DB /* TaptionTrainTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = TaptionTrainTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		451BB03DDD5B72C84401A387 /* AdMobService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AdMobService.swift; path = Ads/AdMobService.swift; sourceTree = "<group>"; };
+		54FAC4A4EBF7CE9CCA6E8781 /* TaptionTrain.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = TaptionTrain.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		616043EDF2AEADDE751559BA /* TrainRootTab.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = TrainRootTab.swift; path = UI/TrainRootTab.swift; sourceTree = "<group>"; };
+		61976CC3549FEDCC385172D3 /* AppInfoView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AppInfoView.swift; path = UI/AppInfoView.swift; sourceTree = "<group>"; };
+		6DA2B3BA7ED33900E63EB088 /* TrainLaunchView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = TrainLaunchView.swift; path = UI/TrainLaunchView.swift; sourceTree = "<group>"; };
+		7C27E23C95570A843B73894E /* BoundaryResources.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = BoundaryResources.swift; path = Map/BoundaryResources.swift; sourceTree = "<group>"; };
+		82E5DB24E18D059A51EF3372 /* korea-municipalities.geojson */ = {isa = PBXFileReference; includeInIndex = 1; name = "korea-municipalities.geojson"; path = "Resources/korea-municipalities.geojson"; sourceTree = "<group>"; };
+		8E73A75EDF3E49EF54565163 /* seoul-neighborhoods.geojson */ = {isa = PBXFileReference; includeInIndex = 1; name = "seoul-neighborhoods.geojson"; path = "Resources/seoul-neighborhoods.geojson"; sourceTree = "<group>"; };
+		9B948A5E22A844F860291DA1 /* HomeMapView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = HomeMapView.swift; path = Map/HomeMapView.swift; sourceTree = "<group>"; };
+		9D3A254206A3C90A2D792B89 /* TaptionTrainUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = TaptionTrainUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		C01F76C55FDC55FFC5549B7D /* AppShellView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AppShellView.swift; path = App/AppShellView.swift; sourceTree = "<group>"; };
+		C8EACF9FD5F49F0B5A9EAA01 /* metropolitan-rail.json */ = {isa = PBXFileReference; includeInIndex = 1; name = "metropolitan-rail.json"; path = "Resources/metropolitan-rail.json"; sourceTree = "<group>"; };
+		C563DF35B8C719E670CD79C6 /* PlaceholderFeatureView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = PlaceholderFeatureView.swift; path = UI/PlaceholderFeatureView.swift; sourceTree = "<group>"; };
+		D070BD672203534C2AB06268 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		D4E998478C4CF2EE475F527E /* LaunchContainerView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = LaunchContainerView.swift; path = App/LaunchContainerView.swift; sourceTree = "<group>"; };
+		F28348601DA631B2B9A7ECFB /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		F3AE007EB338F96E5A28E66E /* korea-provinces.geojson */ = {isa = PBXFileReference; includeInIndex = 1; name = "korea-provinces.geojson"; path = "Resources/korea-provinces.geojson"; sourceTree = "<group>"; };
+		FE0BC859E9B811223589CCDE /* TrainBottomNavigationBar.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = TrainBottomNavigationBar.swift; path = UI/TrainBottomNavigationBar.swift; sourceTree = "<group>"; };
+		FFB5F5A37EB020EE9EF3303F /* TaptionTrainUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TaptionTrainUITests.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		6A2DA19BC594C5F603C60B02 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				709C34617B1ABDD6D8A54EDD /* Foundation.framework in Frameworks */,
+				6AF704C34F8144AF88A44537 /* GoogleMobileAds in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		8E1CDDFE49E5AA4AA4F232CA /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9FA41246BD8505852BDF70D8 /* Foundation.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		ADC8A53334331F138A9BDB6E /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A0B86FC14F53530F0FD45638 /* Foundation.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		1C888233AF77E54534500177 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				1ED9578B00998DEF530D8D66 /* iOS */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		1ED9578B00998DEF530D8D66 /* iOS */ = {
+			isa = PBXGroup;
+			children = (
+				1B6ED2E5E46938F831F2A289 /* Foundation.framework */,
+			);
+			name = iOS;
+			sourceTree = "<group>";
+		};
+		37F63665819D5301B358F134 /* TaptionTrainTests */ = {
+			isa = PBXGroup;
+			children = (
+				0426D3F0F41ABFF741C2AC00 /* TaptionTrainTests.swift */,
+			);
+			name = TaptionTrainTests;
+			path = TaptionTrainTests;
+			sourceTree = "<group>";
+		};
+		68D360AF081C35ADFB1AED09 = {
+			isa = PBXGroup;
+			children = (
+				7AB62C6CC2DEB337B5FB8811 /* Products */,
+				1C888233AF77E54534500177 /* Frameworks */,
+				90F93E29333D6EC8EB826F2F /* TaptionTrain */,
+				37F63665819D5301B358F134 /* TaptionTrainTests */,
+				E70ED9D0743BB1196D5741C6 /* TaptionTrainUITests */,
+			);
+			sourceTree = "<group>";
+		};
+		7AB62C6CC2DEB337B5FB8811 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				54FAC4A4EBF7CE9CCA6E8781 /* TaptionTrain.app */,
+				4454F1999203F8197757A5DB /* TaptionTrainTests.xctest */,
+				9D3A254206A3C90A2D792B89 /* TaptionTrainUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		90F93E29333D6EC8EB826F2F /* TaptionTrain */ = {
+			isa = PBXGroup;
+			children = (
+				1B1A246CC759C323F6A38196 /* AdMobBannerSlot.swift */,
+				1B038D9B29F35876171180E6 /* AdMobConfiguration.swift */,
+				451BB03DDD5B72C84401A387 /* AdMobService.swift */,
+				C01F76C55FDC55FFC5549B7D /* AppShellView.swift */,
+				D4E998478C4CF2EE475F527E /* LaunchContainerView.swift */,
+				33DFEC922FAD5C47734E1B92 /* TaptionTrainApp.swift */,
+				41DCDAD0BE537FE6B8AF52F7 /* BoundaryMapView.swift */,
+				7C27E23C95570A843B73894E /* BoundaryResources.swift */,
+				9B948A5E22A844F860291DA1 /* HomeMapView.swift */,
+				20AA1D43E6F8FB127A630A01 /* RailMapFeature.swift */,
+				61976CC3549FEDCC385172D3 /* AppInfoView.swift */,
+				C563DF35B8C719E670CD79C6 /* PlaceholderFeatureView.swift */,
+				FE0BC859E9B811223589CCDE /* TrainBottomNavigationBar.swift */,
+				6DA2B3BA7ED33900E63EB088 /* TrainLaunchView.swift */,
+				616043EDF2AEADDE751559BA /* TrainRootTab.swift */,
+				D070BD672203534C2AB06268 /* Info.plist */,
+				F28348601DA631B2B9A7ECFB /* Assets.xcassets */,
+				82E5DB24E18D059A51EF3372 /* korea-municipalities.geojson */,
+				F3AE007EB338F96E5A28E66E /* korea-provinces.geojson */,
+				C8EACF9FD5F49F0B5A9EAA01 /* metropolitan-rail.json */,
+				8E73A75EDF3E49EF54565163 /* seoul-neighborhoods.geojson */,
+			);
+			name = TaptionTrain;
+			path = TaptionTrain;
+			sourceTree = "<group>";
+		};
+		E70ED9D0743BB1196D5741C6 /* TaptionTrainUITests */ = {
+			isa = PBXGroup;
+			children = (
+				FFB5F5A37EB020EE9EF3303F /* TaptionTrainUITests.swift */,
+			);
+			name = TaptionTrainUITests;
+			path = TaptionTrainUITests;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		0AB5B4A6B2CCB3FE8F38003A /* TaptionTrain */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 219F321A6DD07AD38EAD504E /* Build configuration list for PBXNativeTarget "TaptionTrain" */;
+			buildPhases = (
+				46909C1D8B62DFEDFAEDC730 /* Sources */,
+				6A2DA19BC594C5F603C60B02 /* Frameworks */,
+				BD4DF6C272AA2B1780F17860 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = TaptionTrain;
+			packageProductDependencies = (
+				38FB2116460556E134191A57 /* GoogleMobileAds */,
+			);
+			productName = TaptionTrain;
+			productReference = 54FAC4A4EBF7CE9CCA6E8781 /* TaptionTrain.app */;
+			productType = "com.apple.product-type.application";
+		};
+		5666062DE41421585EFC7C99 /* TaptionTrainUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 60EC12F1684DA17541890A79 /* Build configuration list for PBXNativeTarget "TaptionTrainUITests" */;
+			buildPhases = (
+				4DAF0CCB539CE4196EF8744E /* Sources */,
+				8E1CDDFE49E5AA4AA4F232CA /* Frameworks */,
+				843DF37C3065BF3896A06CD8 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				B66C301EE77B939158A6AE6E /* PBXTargetDependency */,
+			);
+			name = TaptionTrainUITests;
+			productName = TaptionTrainUITests;
+			productReference = 9D3A254206A3C90A2D792B89 /* TaptionTrainUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		A4DA9764CE5BE0B9D525E823 /* TaptionTrainTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 4EC7E53AA9970F56DF84F56A /* Build configuration list for PBXNativeTarget "TaptionTrainTests" */;
+			buildPhases = (
+				35C38E29DA8BCFCFA0D121D3 /* Sources */,
+				ADC8A53334331F138A9BDB6E /* Frameworks */,
+				AC6C3B893B986B5DE8E151CB /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				80EE3DBDA5C54E578B073609 /* PBXTargetDependency */,
+			);
+			name = TaptionTrainTests;
+			productName = TaptionTrainTests;
+			productReference = 4454F1999203F8197757A5DB /* TaptionTrainTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		12F8F33F6A2E118B5742CA52 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+			};
+			buildConfigurationList = 2C43C3F077B5543A2562C114 /* Build configuration list for PBXProject "TaptionTrain" */;
+			compatibilityVersion = "Xcode 3.2";
+			developmentRegion = ko;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+				ko,
+			);
+			mainGroup = 68D360AF081C35ADFB1AED09;
+			minimizedProjectReferenceProxies = 0;
+			packageReferences = (
+				5ED6350611938630FEB2214E /* XCRemoteSwiftPackageReference "swift-package-manager-google-mobile-ads" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 7AB62C6CC2DEB337B5FB8811 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				0AB5B4A6B2CCB3FE8F38003A /* TaptionTrain */,
+				A4DA9764CE5BE0B9D525E823 /* TaptionTrainTests */,
+				5666062DE41421585EFC7C99 /* TaptionTrainUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		843DF37C3065BF3896A06CD8 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AC6C3B893B986B5DE8E151CB /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		BD4DF6C272AA2B1780F17860 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				420A785D3FE455A36BAB827A /* Assets.xcassets in Resources */,
+				3DE27E8A8416AAFBD2DBB985 /* korea-municipalities.geojson in Resources */,
+				D63F081D696D07D8C24DB10A /* korea-provinces.geojson in Resources */,
+				CF937A10BD206D6E0E94F101 /* metropolitan-rail.json in Resources */,
+				958D9B601D0D5F83206DE99C /* seoul-neighborhoods.geojson in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		35C38E29DA8BCFCFA0D121D3 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				EDDA714CC3A2217621E41DCC /* TaptionTrainTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		46909C1D8B62DFEDFAEDC730 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4ADAA4C497511BB2996164DF /* AdMobBannerSlot.swift in Sources */,
+				1A01238B0F74ED3E68373D25 /* AdMobConfiguration.swift in Sources */,
+				E1E5106A694F506800D53491 /* AdMobService.swift in Sources */,
+				0A9F1D0AB0727B6A43F23190 /* AppShellView.swift in Sources */,
+				5BC49F5E121725A5669815A7 /* LaunchContainerView.swift in Sources */,
+				26FF9B843E1179E090C2CA18 /* TaptionTrainApp.swift in Sources */,
+				E742F511B3CAA36A1D7048F3 /* BoundaryMapView.swift in Sources */,
+				5DCDEEE3EE6FE1E0A407E182 /* BoundaryResources.swift in Sources */,
+				F6CF1C8CBCA2549B383A4AD5 /* HomeMapView.swift in Sources */,
+				5FE6F8B1764DFEC62E804011 /* RailMapFeature.swift in Sources */,
+				C0B93D86D7040B30E3802104 /* AppInfoView.swift in Sources */,
+				ADB4276CD8A9F61488369559 /* PlaceholderFeatureView.swift in Sources */,
+				CD6AACB28D2F95576D6326B8 /* TrainBottomNavigationBar.swift in Sources */,
+				18752D1914EC2709D746EACE /* TrainLaunchView.swift in Sources */,
+				614CDF7283AE332E087C13D2 /* TrainRootTab.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		4DAF0CCB539CE4196EF8744E /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				ECD67E5DFE0DB3B40D84F087 /* TaptionTrainUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		80EE3DBDA5C54E578B073609 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = TaptionTrain;
+			target = 0AB5B4A6B2CCB3FE8F38003A /* TaptionTrain */;
+			targetProxy = 0C0C86CCA1342D6229D4E77E /* PBXContainerItemProxy */;
+		};
+		B66C301EE77B939158A6AE6E /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = TaptionTrain;
+			target = 0AB5B4A6B2CCB3FE8F38003A /* TaptionTrain */;
+			targetProxy = C36A11B002C425691880118A /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		0B1F055BC2F84C4E7CCF10BA /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ADMOB_APPLICATION_ID = "ca-app-pub-3940256099942544~1458002511";
+				ADMOB_BANNER_UNIT_ID = "ca-app-pub-3940256099942544/2435281174";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 4FWG8XXYM7;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = TaptionTrain/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 0.1.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.taption.train;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_STRICT_CONCURRENCY = minimal;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		27C618C6993EA62622FD747D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ADMOB_APPLICATION_ID = "ca-app-pub-3940256099942544~1458002511";
+				ADMOB_BANNER_UNIT_ID = "ca-app-pub-3940256099942544/2435281174";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 4FWG8XXYM7;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = TaptionTrain/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 0.1.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.taption.train;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_STRICT_CONCURRENCY = minimal;
+				TARGETED_DEVICE_FAMILY = 1;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		37B95D2A6255556917457CBC /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 4FWG8XXYM7;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.taption.train.uitests;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_STRICT_CONCURRENCY = minimal;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = TaptionTrain;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		528D1DB94826816ACECE6574 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		611A139ED12506C3A806058B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 4FWG8XXYM7;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.taption.train.tests;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_STRICT_CONCURRENCY = minimal;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/TaptionTrain.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/TaptionTrain";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		81923637798FC42332D9BEC7 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 4FWG8XXYM7;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.taption.train.uitests;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_STRICT_CONCURRENCY = minimal;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = TaptionTrain;
+			};
+			name = Debug;
+		};
+		C5870ACBB702E21F03FCC44D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		ED18E510DF14D52AAB3D1439 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 4FWG8XXYM7;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.taption.train.tests;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_STRICT_CONCURRENCY = minimal;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/TaptionTrain.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/TaptionTrain";
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		219F321A6DD07AD38EAD504E /* Build configuration list for PBXNativeTarget "TaptionTrain" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				27C618C6993EA62622FD747D /* Release */,
+				0B1F055BC2F84C4E7CCF10BA /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		2C43C3F077B5543A2562C114 /* Build configuration list for PBXProject "TaptionTrain" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				528D1DB94826816ACECE6574 /* Debug */,
+				C5870ACBB702E21F03FCC44D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		4EC7E53AA9970F56DF84F56A /* Build configuration list for PBXNativeTarget "TaptionTrainTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				611A139ED12506C3A806058B /* Release */,
+				ED18E510DF14D52AAB3D1439 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		60EC12F1684DA17541890A79 /* Build configuration list for PBXNativeTarget "TaptionTrainUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				37B95D2A6255556917457CBC /* Release */,
+				81923637798FC42332D9BEC7 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		5ED6350611938630FEB2214E /* XCRemoteSwiftPackageReference "swift-package-manager-google-mobile-ads" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/googleads/swift-package-manager-google-mobile-ads.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 13.7.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		38FB2116460556E134191A57 /* GoogleMobileAds */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 5ED6350611938630FEB2214E /* XCRemoteSwiftPackageReference "swift-package-manager-google-mobile-ads" */;
+			productName = GoogleMobileAds;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 12F8F33F6A2E118B5742CA52 /* Project object */;
+}
