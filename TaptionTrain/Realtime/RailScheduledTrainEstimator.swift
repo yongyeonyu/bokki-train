@@ -6,7 +6,6 @@ import Foundation
 /// `scheduleEstimate` and scoped to `TIMETABLE_ESTIMATE` rather than TOPIS.
 enum RailScheduledTrainEstimator {
     static let estimateSource = "TIMETABLE_ESTIMATE"
-    static let defaultJourneyDuration: TimeInterval = 75 * 60
 
     /// A normalized, operator-neutral timetable row.  Production adapters can
     /// populate these from an approved timetable feed without changing the
@@ -94,68 +93,6 @@ enum RailScheduledTrainEstimator {
         return .init(journey: journey, segments: segments, totalDistanceMeters: cumulative)
     }
 
-    /// Projects one scheduled departure onto the supplied, source-backed route
-    /// vectors. The interpolation is calculated on individual vector segments,
-    /// never between unrelated OSM ways, so a result cannot leave the rail line.
-    static func estimate(
-        departure: RailDeparture,
-        lineID: String,
-        routeSegments: [[CLLocationCoordinate2D]],
-        at date: Date,
-        journeyDuration: TimeInterval = defaultJourneyDuration,
-        orderedStations: [RailStation] = []
-    ) -> RailTrainObservation? {
-        guard journeyDuration > 0,
-              date >= departure.absoluteDate,
-              date <= departure.absoluteDate.addingTimeInterval(journeyDuration),
-              routeSegments.contains(where: { $0.count > 1 }) else {
-            return nil
-        }
-        let progress = date.timeIntervalSince(departure.absoluteDate) / journeyDuration
-        let ordered: [RailStation] = departure.direction == .up ? orderedStations : Array(orderedStations.reversed())
-        // OSM ways are not guaranteed to be ordered or connected. Do not
-        // flatten them into a synthetic path: the renderer owns interpolation
-        // along this explicit station pair and its schedule window.
-        guard let hop = stationHop(
-            at: progress,
-            orderedStations: ordered,
-            departureAt: departure.absoluteDate,
-            journeyDuration: journeyDuration
-        ) else {
-            return nil
-        }
-
-        return RailTrainObservation(
-            train: .init(
-                source: estimateSource,
-                value: "\(lineID)::\(departure.direction.rawValue)::\(Int(departure.absoluteDate.timeIntervalSince1970))"
-            ),
-            lineID: lineID,
-            variantID: "timetable",
-            direction: departure.direction == .up ? .up : .down,
-            position: .init(
-                previousStationID: hop.previousStationID,
-                nextStationID: hop.nextStationID,
-                // This is the progress inside the current station-to-station
-                // timetable interval, not the full line journey. The bridge
-                // still receives the station pair and schedule window, while
-                // the coordinate advances on every refresh. That matters for
-                // renderers which reconcile immutable snapshots: repeating the
-                // same previous-station coordinate every poll cancels their
-                // in-flight animation and makes every estimate look stopped.
-                segmentProgress: hop.progress,
-                latitude: hop.currentCoordinate.latitude,
-                longitude: hop.currentCoordinate.longitude
-            ),
-            observedAt: date,
-            receivedAt: date,
-            nextUpdateAt: date.addingTimeInterval(30),
-            scheduleWindow: .init(startAt: hop.startAt, endAt: hop.endAt),
-            freshness: .fresh,
-            status: .scheduleEstimate
-        )
-    }
-
     /// Resolves an explicitly compiled timetable row.  The coordinate is
     /// interpolated only between the two timetable stations; callers can snap
     /// that coordinate to the bundled vector before rendering.  The mapping
@@ -168,13 +105,16 @@ enum RailScheduledTrainEstimator {
     ) -> RailTrainObservation? {
         guard let state = mapping.position(at: date),
               let previous = stationByID[state.previous.stationID],
-              let next = stationByID[state.next.stationID] else { return nil }
+              let next = stationByID[state.next.stationID],
+              routeSegments.contains(where: { $0.count > 1 }) else { return nil }
         let stationCoordinate = interpolatedCoordinate(from: previous.coordinate, to: next.coordinate, progress: state.progress)
-        // Keep the emitted coordinate on the supplied vector whenever the
-        // source geometry covers this hop.  The station interpolation remains
-        // the explicit fallback for feeds that do not ship route geometry.
-        let coordinate = RailRoutePathSnapper
-            .snap(stationCoordinate, onto: routeSegments, maximumDistance: 3_000)?.coordinate ?? stationCoordinate
+        // A timetable marker is never allowed to fall back to its station
+        // chord. If the exact line vector cannot cover the current hop, the
+        // row is withheld until its geometry has been verified.
+        guard let coordinate = RailRoutePathSnapper
+            .snap(stationCoordinate, onto: routeSegments, maximumDistance: 3_000)?.coordinate else {
+            return nil
+        }
         let direction: RailTrainDirection = mapping.journey.direction
         return RailTrainObservation(
             train: .init(source: estimateSource, value: mapping.journey.trainID),
@@ -197,162 +137,6 @@ enum RailScheduledTrainEstimator {
         )
     }
 
-    /// Creates currently active timetable estimates for a line.  Even the
-    /// bundled seed is first compiled into explicit stop arrival/departure
-    /// rows, so the renderer receives an immutable station-to-station mapping
-    /// table rather than a polling-timer-dependent jump position.
-    static func estimates(
-        dataset: RailDataset,
-        lineID: String,
-        at date: Date,
-        journeyDuration: TimeInterval? = nil
-    ) -> [RailTrainObservation] {
-        let stations = orderedStations(in: dataset, lineID: lineID)
-        let routeSegments = decodedRouteSegments(in: dataset, lineID: lineID)
-        guard let first = stations.first, let last = stations.last, !routeSegments.isEmpty else {
-            return []
-        }
-        let duration = journeyDuration ?? estimatedJourneyDuration(stationCount: stations.count)
-        let stationByID = Dictionary(uniqueKeysWithValues: stations.map { ($0.id, $0) })
-
-        return RailDirection.allCases.flatMap { direction -> [RailTrainObservation] in
-            let origin = direction == .up ? first : last
-            return RailTimetableEngine.departures(for: origin, direction: direction, date: date)
-                .compactMap { departure -> RailTrainObservation? in
-                    guard let mapping = seedMappingTable(
-                        departure: departure,
-                        lineID: lineID,
-                        orderedStations: stations,
-                        journeyDuration: duration,
-                        stationByID: stationByID
-                    ) else { return nil }
-                    return estimate(
-                        mapping: mapping,
-                        at: date,
-                        routeSegments: routeSegments,
-                        stationByID: stationByID
-                    )
-                }
-        }
-        .sorted { $0.train < $1.train }
-    }
-
-    /// The current bundle has a seed timetable but no licensed full journey
-    /// durations. Keep this deterministic estimate visibly separate from a
-    /// provider timetable: roughly 105 seconds per stop, bounded for short
-    /// shuttles and the long 1호선 corridor.
-    private static func estimatedJourneyDuration(stationCount: Int) -> TimeInterval {
-        let perStop: TimeInterval = 105
-        return min(4 * 60 * 60, max(12 * 60, TimeInterval(max(stationCount - 1, 1)) * perStop))
-    }
-
-    /// Converts the local, visibly-labelled seed into an explicit service-day
-    /// mapping table.  An approved operator timetable adapter supplies the
-    /// same `TimetableJourney` shape with its own stop times; no renderer code
-    /// changes when that source is configured.
-    private static func seedMappingTable(
-        departure: RailDeparture,
-        lineID: String,
-        orderedStations: [RailStation],
-        journeyDuration: TimeInterval,
-        stationByID: [String: RailStation]
-    ) -> MappingTable? {
-        let ordered = departure.direction == .up ? orderedStations : Array(orderedStations.reversed())
-        guard ordered.count > 1, journeyDuration > 0 else { return nil }
-
-        let distances = zip(ordered, ordered.dropFirst()).map {
-            CLLocation(latitude: $0.0.lat, longitude: $0.0.lon)
-                .distance(from: CLLocation(latitude: $0.1.lat, longitude: $0.1.lon))
-        }
-        let totalDistance = distances.reduce(0, +)
-        guard totalDistance.isFinite, totalDistance > 0 else { return nil }
-
-        // A short explicit station dwell avoids a marker passing through each
-        // stop at full speed.  Keep enough time for the actual travel windows
-        // even on short shuttles.
-        let intermediateStopCount = max(0, ordered.count - 2)
-        let dwellDuration = min(24, max(12, journeyDuration / Double(max(ordered.count, 1)) * 0.22))
-        let dwellBudget = TimeInterval(intermediateStopCount) * dwellDuration
-        let minimumTravel = TimeInterval(distances.count) * 20
-        let travelBudget = max(minimumTravel, journeyDuration - dwellBudget)
-
-        var cursor = departure.absoluteDate
-        var stops: [TimetableStopTime] = [
-            .init(stationID: ordered[0].id, arrivalAt: cursor, departureAt: cursor)
-        ]
-        for (index, station) in ordered.dropFirst().enumerated() {
-            let share = distances[index] / totalDistance
-            cursor = cursor.addingTimeInterval(travelBudget * share)
-            let isTerminal = index == distances.count - 1
-            let leaveAt = isTerminal ? cursor : cursor.addingTimeInterval(dwellDuration)
-            stops.append(.init(stationID: station.id, arrivalAt: cursor, departureAt: leaveAt))
-            cursor = leaveAt
-        }
-
-        let journey = TimetableJourney(
-            trainID: departure.id,
-            lineID: lineID,
-            direction: departure.direction == .up ? .up : .down,
-            stops: stops
-        )
-        return compileMappingTable(journey: journey, stationsByID: stationByID)
-    }
-
-    private struct StationHop {
-        let previousStationID: String
-        let nextStationID: String
-        let progress: Double
-        let startAt: Date
-        let endAt: Date
-        let currentCoordinate: CLLocationCoordinate2D
-    }
-
-    /// Produces one timing interval between adjacent scheduled stops. The
-    /// bundled source currently lacks licensed station-by-station timings, so
-    /// the whole-trip estimate is divided only for the clearly labelled
-    /// timetable fallback; a provider timetable can replace this at the same
-    /// boundary later.
-    private static func stationHop(
-        at lineProgress: Double,
-        orderedStations: [RailStation],
-        departureAt: Date,
-        journeyDuration: TimeInterval
-    ) -> StationHop? {
-        guard orderedStations.count > 1 else { return nil }
-        let normalized = min(1, max(0, lineProgress))
-        let distances = zip(orderedStations, orderedStations.dropFirst()).map {
-            CLLocation(latitude: $0.0.lat, longitude: $0.0.lon)
-                .distance(from: CLLocation(latitude: $0.1.lat, longitude: $0.1.lon))
-        }
-        let totalDistance = max(1, distances.reduce(0, +))
-        let targetDistance = normalized * totalDistance
-        var travelled: CLLocationDistance = 0
-        var index = 0
-        for (candidate, distance) in distances.enumerated() {
-            if targetDistance <= travelled + distance || candidate == distances.count - 1 {
-                index = candidate
-                break
-            }
-            travelled += distance
-        }
-        let hopDistance = max(1, distances[index])
-        let localProgress = min(1, max(0, (targetDistance - travelled) / hopDistance))
-        let startAt = departureAt.addingTimeInterval(journeyDuration * travelled / totalDistance)
-        let interval = journeyDuration * hopDistance / totalDistance
-        return StationHop(
-            previousStationID: orderedStations[index].id,
-            nextStationID: orderedStations[index + 1].id,
-            progress: localProgress,
-            startAt: startAt,
-            endAt: startAt.addingTimeInterval(interval),
-            currentCoordinate: interpolatedCoordinate(
-                from: orderedStations[index].coordinate,
-                to: orderedStations[index + 1].coordinate,
-                progress: localProgress
-            )
-        )
-    }
-
     private static func interpolatedCoordinate(
         from previous: CLLocationCoordinate2D,
         to next: CLLocationCoordinate2D,
@@ -365,70 +149,153 @@ enum RailScheduledTrainEstimator {
         )
     }
 
-    private static func decodedRouteSegments(in dataset: RailDataset, lineID: String) -> [[CLLocationCoordinate2D]] {
-        (dataset.routeShapes?[lineID] ?? [])
-            .map { rawSegment in
-                rawSegment.compactMap { pair -> CLLocationCoordinate2D? in
-                    guard pair.count == 2,
-                          pair[0].isFinite, pair[1].isFinite,
-                          (-90...90).contains(pair[0]), (-180...180).contains(pair[1]) else {
-                        return nil
-                    }
-                    return CLLocationCoordinate2D(latitude: pair[0], longitude: pair[1])
-                }
-            }
-            .filter { $0.count > 1 }
-    }
-
-    private static func orderedStations(in dataset: RailDataset, lineID: String) -> [RailStation] {
-        let stations = dataset.stations.filter { $0.line == lineID }
-        let lookup = Dictionary(grouping: stations, by: { normalized($0.name) })
-        let labels = dataset.routeLabels[lineID] ?? []
-        let ordered = labels.compactMap { label in
-            lookup[normalized(label)]?.first ?? lookup[normalized("\(label)역")]?.first
-        }
-        return ordered.isEmpty ? stations : ordered
-    }
-
-    private static func normalized(_ value: String) -> String {
-        value
-            .replacingOccurrences(of: "역", with: "")
-            .replacingOccurrences(of: " ", with: "")
-            .replacingOccurrences(of: "·", with: "")
-            .lowercased()
-    }
 }
 
-/// Local schedule projection used only while a line has no realtime coverage.
-/// It consumes the app's bundled schedule seed and never upgrades an estimate
-/// to `realTime`; replacing it with an approved operator timetable provider is
-/// intentionally a drop-in change at this protocol boundary.
-final class BundledRailScheduleEstimateFeedClient: RailScheduleEstimateFeedClient {
+/// Local schedule projection used while live lookup is deliberately disabled.
+/// It consumes only explicit station-by-station KRIC rows. A line with
+/// headway-only, incomplete, or absent source rows is omitted rather than
+/// receiving a generated departure pattern.
+final class BundledRailScheduleEstimateFeedClient: RailScheduleEstimateFeedClient, @unchecked Sendable {
     private let dataset: RailDataset
+    private let timetableCatalog: RailTimetableCatalog?
     private let now: () -> Date
+    private let calendar = RailTimetableServiceDay.koreanCalendar
+    private let stationByID: [String: RailStation]
+    private let routeSegmentsByLine: [String: [[CLLocationCoordinate2D]]]
+    /// Compiling the first daily mapping touches every published stop.  Keep
+    /// that one-time task off the main actor so splash, pinch, and Unity's
+    /// render loop remain responsive while the timetable becomes available.
+    private let workQueue = DispatchQueue(
+        label: "com.taption.train.timetable",
+        qos: .userInitiated
+    )
+    private var cachedServiceDate: Date?
+    private var cachedMappingsByLine: [String: [RailScheduledTrainEstimator.MappingTable]] = [:]
+    private var unavailableLineIDs: Set<String> = []
 
-    init(dataset: RailDataset, now: @escaping () -> Date = Date.init) {
+    init(
+        dataset: RailDataset,
+        timetableCatalog: RailTimetableCatalog? = nil,
+        now: @escaping () -> Date = Date.init
+    ) {
         self.dataset = dataset
+        self.timetableCatalog = timetableCatalog
         self.now = now
+        self.stationByID = Dictionary(grouping: dataset.stations, by: \.id).compactMapValues(\.first)
+        self.routeSegmentsByLine = Dictionary(
+            uniqueKeysWithValues: dataset.lines.map { line in
+                let segments = (dataset.routeShapes?[line.id] ?? [])
+                    .map { segment in
+                        segment.compactMap { point -> CLLocationCoordinate2D? in
+                            guard point.count == 2,
+                                  point[0].isFinite,
+                                  point[1].isFinite,
+                                  (-90...90).contains(point[0]),
+                                  (-180...180).contains(point[1]) else {
+                                return nil
+                            }
+                            return CLLocationCoordinate2D(latitude: point[0], longitude: point[1])
+                        }
+                    }
+                    .filter { $0.count > 1 }
+                return (line.id, segments)
+            }
+        )
     }
 
     func fetchScheduleSnapshot(for lineIDs: Set<String>) async throws -> RailTrainFeedSnapshot {
-        let generatedAt = now()
-        let validLineIDs = Set(dataset.lines.map(\.id))
-        let coveredLineIDs = lineIDs.intersection(validLineIDs)
-        let trains = coveredLineIDs
-            .sorted()
-            .flatMap { lineID in
-                RailScheduledTrainEstimator.estimates(dataset: dataset, lineID: lineID, at: generatedAt)
+        await withCheckedContinuation { continuation in
+            workQueue.async { [weak self] in
+                guard let self else {
+                    continuation.resume(returning: .init(
+                        source: RailScheduledTrainEstimator.estimateSource,
+                        generatedAt: Date(),
+                        isComplete: true,
+                        trains: [],
+                        coveredLineIDs: []
+                    ))
+                    return
+                }
+                continuation.resume(returning: self.makeScheduleSnapshot(for: lineIDs))
             }
-            .sorted { $0.train < $1.train }
+        }
+    }
+
+    private func makeScheduleSnapshot(for lineIDs: Set<String>) -> RailTrainFeedSnapshot {
+        let generatedAt = now()
+        let requestedLineIDs = lineIDs.intersection(Set(dataset.lines.map(\.id)))
+        let mappingsByLine = mappings(for: generatedAt, lineIDs: requestedLineIDs)
+        var coveredLineIDs = Set<String>()
+        var trains: [RailTrainObservation] = []
+
+        for lineID in requestedLineIDs.sorted() {
+            guard let mappings = mappingsByLine[lineID], !mappings.isEmpty,
+                  let routeSegments = routeSegmentsByLine[lineID], !routeSegments.isEmpty else {
+                continue
+            }
+            coveredLineIDs.insert(lineID)
+            for mapping in mappings {
+                guard let startAt = mapping.startAt,
+                      let endAt = mapping.endAt,
+                      generatedAt >= startAt,
+                      generatedAt <= endAt,
+                      let observation = RailScheduledTrainEstimator.estimate(
+                        mapping: mapping,
+                        at: generatedAt,
+                        routeSegments: routeSegments,
+                        stationByID: stationByID
+                      ) else {
+                    continue
+                }
+                trains.append(observation)
+            }
+        }
+
         return RailTrainFeedSnapshot(
             source: RailScheduledTrainEstimator.estimateSource,
             generatedAt: generatedAt,
             isComplete: true,
-            trains: trains,
+            trains: trains.sorted { $0.train < $1.train },
             coveredLineIDs: coveredLineIDs
         )
+    }
+
+    private func mappings(
+        for date: Date,
+        lineIDs: Set<String>
+    ) -> [String: [RailScheduledTrainEstimator.MappingTable]] {
+        let serviceDate = calendar.startOfDay(for: date)
+        if cachedServiceDate != serviceDate {
+            cachedServiceDate = serviceDate
+            cachedMappingsByLine = [:]
+            unavailableLineIDs = []
+        }
+
+        guard let timetableCatalog else { return [:] }
+        let holidays = RailKoreanHolidayCalendar.dates(for: serviceDate, calendar: calendar)
+        for line in dataset.lines where lineIDs.contains(line.id)
+            && cachedMappingsByLine[line.id] == nil
+            && !unavailableLineIDs.contains(line.id) {
+            let rows = timetableCatalog.journeys(
+                for: line.id,
+                on: serviceDate,
+                calendar: calendar,
+                holidays: holidays
+            )
+            let mappings = rows.compactMap { row -> RailScheduledTrainEstimator.MappingTable? in
+                let journey = row.scheduledJourney(on: serviceDate, calendar: calendar)
+                return RailScheduledTrainEstimator.compileMappingTable(
+                    journey: journey,
+                    stationsByID: stationByID
+                )
+            }
+            if !mappings.isEmpty {
+                cachedMappingsByLine[line.id] = mappings
+            } else {
+                unavailableLineIDs.insert(line.id)
+            }
+        }
+        return cachedMappingsByLine.filter { lineIDs.contains($0.key) }
     }
 }
 

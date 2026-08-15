@@ -39,6 +39,58 @@ final class TaptionTrainTests: XCTestCase {
         XCTAssertTrue(model.dataset.stations.contains { $0.line == "공항철도" && $0.name.contains("서울역") })
     }
 
+    func testBundledKRICTimetableUsesChosenWeekdaySaturdayAndHolidayTimes() async throws {
+        let model = RailFeatureModel()
+        let catalog = try XCTUnwrap(model.timetableCatalog)
+        XCTAssertGreaterThanOrEqual(catalog.journeys.count, 27_000)
+
+        let calendar = RailTimetableServiceDay.koreanCalendar
+        let testInstants = [
+            calendar.date(from: DateComponents(year: 2026, month: 8, day: 18, hour: 7, minute: 32))!,
+            calendar.date(from: DateComponents(year: 2026, month: 8, day: 22, hour: 14, minute: 15))!,
+            calendar.date(from: DateComponents(year: 2026, month: 10, day: 9, hour: 10))!
+        ]
+
+        for instant in testInstants {
+            let client = BundledRailScheduleEstimateFeedClient(
+                dataset: model.dataset,
+                timetableCatalog: catalog,
+                now: { instant }
+            )
+            let snapshot = try await client.fetchScheduleSnapshot(for: ["2호선"])
+            XCTAssertEqual(snapshot.source, RailScheduledTrainEstimator.estimateSource)
+            XCTAssertTrue(snapshot.coveredLineIDs?.contains("2호선") == true)
+            XCTAssertFalse(snapshot.trains.isEmpty, "2호선 must run at \(instant) from the published timetable")
+            XCTAssertTrue(snapshot.trains.allSatisfy { observation in
+                guard let window = observation.scheduleWindow else { return false }
+                return observation.status == .scheduleEstimate
+                    && window.startAt <= instant
+                    && window.endAt >= instant
+            })
+        }
+    }
+
+    func testBundledKRICTimetableFindsFirstAndLastTrainTerminals() throws {
+        let model = RailFeatureModel()
+        let catalog = try XCTUnwrap(model.timetableCatalog)
+        let calendar = RailTimetableServiceDay.koreanCalendar
+        let weekday = calendar.date(from: DateComponents(year: 2026, month: 8, day: 18))!
+        let boundaries = catalog.serviceBoundaries(
+            for: "2호선",
+            on: weekday,
+            calendar: calendar
+        )
+
+        XCTAssertFalse(boundaries.isEmpty)
+        XCTAssertTrue(boundaries.allSatisfy {
+            $0.firstDeparture.secondsFromServiceDayStart <= $0.lastArrival.secondsFromServiceDayStart
+                && model.timetableStation(for: $0.firstDepartureStationID) != nil
+                && model.timetableStation(for: $0.lastArrivalStationID) != nil
+        })
+        XCTAssertTrue(catalog.journeys(for: "GTX-A", on: weekday, calendar: calendar).isEmpty)
+    }
+
+
     func testMetropolitanRailBundleUsesActualRouteShapeSegments() {
         let model = RailFeatureModel()
         let shapedLines = model.dataset.lines.filter {
@@ -333,22 +385,15 @@ final class TaptionTrainTests: XCTestCase {
         XCTAssertEqual(model.routeResult?.serviceVariantID, RailVehicleCatalog.airportDirect.id)
     }
 
-    func testTimetableIsStableAndUsesTwentyFourHourRows() throws {
+    func testBundledTimetableCatalogLoadsAndKeepsSecondPrecisionRows() throws {
         let model = RailFeatureModel()
-        let station = try XCTUnwrap(
-            model.dataset.stations.first { $0.line == "1호선" && $0.name.contains("서울역") }
-        )
-        let date = try XCTUnwrap(
-            Calendar(identifier: .gregorian)
-                .date(from: DateComponents(year: 2026, month: 8, day: 14))
-        )
-
-        let first = RailTimetableEngine.departures(for: station, direction: .up, date: date)
-        let second = RailTimetableEngine.departures(for: station, direction: .up, date: date)
-
-        XCTAssertFalse(first.isEmpty)
-        XCTAssertEqual(first.map(\.timeText), second.map(\.timeText))
-        XCTAssertTrue(first.allSatisfy { $0.timeText.range(of: #"^\d{2}:\d{2}$"#, options: .regularExpression) != nil })
+        let catalog = try XCTUnwrap(model.timetableCatalog)
+        XCTAssertTrue(catalog.source?.contains("KRIC") == true)
+        XCTAssertFalse(catalog.journeys.isEmpty)
+        XCTAssertTrue(catalog.journeys.allSatisfy { $0.stops.count >= 2 })
+        XCTAssertTrue(catalog.journeys.allSatisfy { journey in
+            zip(journey.stops, journey.stops.dropFirst()).allSatisfy { $0.1.arrival >= $0.0.departure }
+        })
     }
 
     func testSelectedDateMovementIsClampedToBundleRange() {

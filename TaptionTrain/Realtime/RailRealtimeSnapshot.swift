@@ -537,9 +537,16 @@ enum RailHybridSnapshotComposer {
             replacementSources.insert(realtime.source)
         }
         if schedule.isComplete { replacementSources.insert(schedule.source) }
+        // With realtime explicitly disabled, the timetable's service clock is
+        // the only clock the Unity renderer may use. Keeping a placeholder
+        // TOPIS `Date()` here would put a fixed diagnostic schedule outside
+        // its own arrival windows and make all trains vanish.
+        let generatedAt = realtimeRows.isEmpty && coveredLineIDs.isEmpty
+            ? schedule.generatedAt
+            : max(realtime.generatedAt, schedule.generatedAt)
         return RailTrainFeedSnapshot(
             source: source,
-            generatedAt: max(realtime.generatedAt, schedule.generatedAt),
+            generatedAt: generatedAt,
             isComplete: false,
             trains: (realtimeRows + estimates).sorted { $0.train < $1.train },
             coveredLineIDs: coveredLineIDs,
@@ -904,6 +911,11 @@ final class RailRealtimePollingController {
     private let client: RailRealtimeFeedClient
     private let scheduleClient: RailScheduleEstimateFeedClient
     private let policy: RailRealtimePollingPolicy
+    /// Timetable playback is deliberately independent from live polling.
+    /// This release keeps network realtime disabled while the complete
+    /// operator timetable bundle is being verified; the switch remains an
+    /// explicit constructor dependency for a later, audited re-enable.
+    private let realtimeEnabled: Bool
     private let scheduleRefreshInterval: TimeInterval
     private var realtimeTask: Task<Void, Never>?
     private var scheduleTask: Task<Void, Never>?
@@ -920,16 +932,22 @@ final class RailRealtimePollingController {
         client: RailRealtimeFeedClient? = nil,
         scheduleClient: RailScheduleEstimateFeedClient? = nil,
         policy: RailRealtimePollingPolicy = .seoulOfficialKey,
-        scheduleRefreshInterval: TimeInterval = 8
+        realtimeEnabled: Bool = false,
+        scheduleRefreshInterval: TimeInterval = 2
     ) {
         self.model = model
         self.client = client ?? SeoulSubwayRealtimeFeedClient(dataset: model.dataset)
         self.scheduleClient = scheduleClient ?? BundledRailScheduleEstimateFeedClient(
             dataset: model.dataset,
-            now: Self.diagnosticScheduleClock
+            timetableCatalog: model.timetableCatalog,
+            now: RailTimetableSimulationClock.now
         )
         self.policy = policy
-        self.scheduleRefreshInterval = max(5, scheduleRefreshInterval)
+        self.realtimeEnabled = realtimeEnabled
+        // Unity keeps moving inside the immutable arrival/departure window.
+        // A small boundary refresh only advances to the next scheduled hop;
+        // it never drives the animation frame rate.
+        self.scheduleRefreshInterval = max(1, scheduleRefreshInterval)
     }
 
     func start() {
@@ -937,14 +955,15 @@ final class RailRealtimePollingController {
         generation &+= 1
         let currentGeneration = generation
 
-        // Schedule estimates are still useful when the user has not entered a
-        // TOPIS key. They remain orange `시간표 추정` rows rather than being
-        // promoted to realtime.
+        // Schedule rows remain orange `시간표 운행` rows rather than being
+        // promoted to realtime. This launch intentionally makes no network
+        // realtime request.
         scheduleTask = Task { [weak self] in
             await self?.runSchedule(generation: currentGeneration)
         }
 
-        guard hasRealtimeCredentials else {
+        guard realtimeEnabled, hasRealtimeCredentials else {
+            hasCompletedRealtimeFetch = true
             model.setRealtimeFeedState(.notConfigured)
             return
         }
@@ -963,20 +982,6 @@ final class RailRealtimePollingController {
 
     private var hasRealtimeCredentials: Bool {
         !(client is SeoulSubwayRealtimeFeedClient) || RailRealtimeKeyStore.shared.read() != nil
-    }
-
-    /// Used exclusively by the device visual-capture harness. It lets the
-    /// renderer be checked against a daytime timetable when the physical test
-    /// device is connected after the network has stopped service. Production
-    /// launches do not carry this argument and always use the wall clock.
-    private static var diagnosticScheduleClock: () -> Date {
-        let arguments = ProcessInfo.processInfo.arguments
-        guard let index = arguments.firstIndex(of: "-RailScheduleEpoch"),
-              arguments.indices.contains(index + 1),
-              let epoch = TimeInterval(arguments[index + 1]) else {
-            return Date.init
-        }
-        return { Date(timeIntervalSince1970: epoch) }
     }
 
     private func runRealtime(generation currentGeneration: Int) async {
@@ -1045,7 +1050,10 @@ final class RailRealtimePollingController {
         let allLineIDs = Set(model.dataset.lines.map(\.id))
         let coveredLineIDs = realtime.coveredLineIDs ?? Set(realtime.trains.map(\.lineID))
         let fallbackLineIDs: Set<String>
-        if lastRealtimeSnapshot == nil, hasRealtimeCredentials, !hasCompletedRealtimeFetch {
+        if realtimeEnabled,
+           lastRealtimeSnapshot == nil,
+           hasRealtimeCredentials,
+           !hasCompletedRealtimeFetch {
             // Avoid briefly presenting a timetable estimate for a line that is
             // about to receive TOPIS data during the initial network request.
             fallbackLineIDs = allLineIDs.subtracting(Set(SeoulSubwayRealtimeCatalog.supportedLineIDs))
@@ -1063,7 +1071,10 @@ final class RailRealtimePollingController {
             )
             model.applyRealtimeSnapshot(
                 hybrid,
-                receivedAt: Date(),
+                // Use the same service instant as the timetable windows. This
+                // keeps a fixed diagnostic epoch fresh during device tests and
+                // avoids marking an otherwise valid timetable marker stale.
+                receivedAt: hybrid.generatedAt,
                 freshnessPolicy: .init(freshFor: policy.staleAfter, staleAfter: policy.unavailableAfter)
             )
             if !hasRealtimeCredentials {

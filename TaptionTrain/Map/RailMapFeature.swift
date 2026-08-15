@@ -71,10 +71,35 @@ struct RailDataset: Decodable {
     }
 }
 
+private struct RailStationOverrideCatalog: Decodable {
+    let stations: [RailStation]
+}
+
 final class RailFeatureModel: NSObject, ObservableObject, CLLocationManagerDelegate {
     @Published private(set) var dataset = RailDataLoader.load()
+    /// The KRIC binary is loaded once and then queried by service day.  A
+    /// missing/corrupt bundle stays visibly unavailable; it never falls back
+    /// to the old generated departure pattern.
+    private(set) lazy var timetableCatalog: RailTimetableCatalog? = {
+        // Unit-test bundles are separate from the application bundle. Search
+        // every loaded bundle after the production locations so the exact
+        // same binary decoder is exercised on-device without changing normal
+        // app resource lookup.
+        let candidates = [Bundle.main, Bundle(for: RailFeatureModel.self)]
+            + Bundle.allBundles
+            + Bundle.allFrameworks
+        for bundle in candidates {
+            if let catalog = try? RailTimetableCatalogLoader.loadBinary(
+                resource: "metropolitan-timetable-kric-20260630",
+                bundle: bundle
+            ) {
+                return catalog
+            }
+        }
+        return nil
+    }()
     @Published var selectedStation: RailStation?
-    @Published var selectedDate = Date()
+    @Published var selectedDate = RailTimetableSimulationClock.now()
     @Published var query = ""
     @Published private(set) var currentLocation: CLLocationCoordinate2D?
     @Published private(set) var permissionMessage: String?
@@ -95,7 +120,7 @@ final class RailFeatureModel: NSObject, ObservableObject, CLLocationManagerDeleg
     private let manager = CLLocationManager()
     private let lastLocationKey = "TaptionTrain.lastLocation"
     private let zoomKey = "TaptionTrain.lastZoomDistance"
-    private let calendar = Calendar(identifier: .gregorian)
+    private let calendar = RailTimetableServiceDay.koreanCalendar
     private var decodedRouteShapeCache: [String: [[CLLocationCoordinate2D]]] = [:]
     private var lastPersistedZoomDistance: CLLocationDistance?
     private lazy var stationByID: [String: RailStation] = Dictionary(
@@ -124,6 +149,22 @@ final class RailFeatureModel: NSObject, ObservableObject, CLLocationManagerDeleg
 
     var bundleDateText: String {
         "기준일 \(dataset.bundleDate)"
+    }
+
+    var timetableSourceText: String {
+        timetableCatalog?.source ?? "확정 시간표 원본 미확보"
+    }
+
+    var hasVerifiedTimetable: Bool {
+        timetableCatalog != nil
+    }
+
+    var timetableCoveredLineIDs: Set<String> {
+        Set(timetableCatalog?.journeys.map(\.lineID) ?? [])
+    }
+
+    var timetableCoverageText: String {
+        "시간표 \(timetableCoveredLineIDs.count)/\(dataset.lines.count)노선"
     }
 
     var filteredStations: [RailStation] {
@@ -285,13 +326,13 @@ final class RailFeatureModel: NSObject, ObservableObject, CLLocationManagerDeleg
         let live = realTimeTrainCount
         let estimated = scheduleEstimateTrainCount
         if live > 0, estimated > 0 {
-            return "실시간 \(live)대 · 시간표 추정 \(estimated)대"
+            return "실시간 \(live)대 · 시간표 운행 \(estimated)대 · \(timetableCoverageText)"
         }
         if live > 0 {
             return "실시간 \(live)대"
         }
         if estimated > 0 {
-            return "시간표 추정 \(estimated)대"
+            return "시간표 운행 \(estimated)대 · \(timetableCoverageText)"
         }
         switch realtimeFeedState {
         case .notConfigured:
@@ -459,10 +500,74 @@ final class RailFeatureModel: NSObject, ObservableObject, CLLocationManagerDeleg
     }
 
     func dayType(for date: Date) -> String {
-        if calendar.isDateInWeekend(date) {
-            return calendar.component(.weekday, from: date) == 7 ? "토요일" : "공휴일"
+        switch RailKoreanHolidayCalendar.serviceDay(for: date, calendar: calendar) {
+        case .weekday: return "평일"
+        case .saturday: return "토요일"
+        case .sunday: return "일요일"
+        case .holiday: return "공휴일"
         }
-        return "평일"
+    }
+
+    func timetableDepartures(
+        for station: RailStation,
+        direction: RailDirection,
+        date: Date
+    ) -> [RailDeparture] {
+        guard let timetableCatalog else { return [] }
+        let days = RailKoreanHolidayCalendar.dates(for: date, calendar: calendar)
+        let acceptedDirections: Set<RailTrainDirection> = direction == .up
+            ? [.up, .clockwise]
+            : [.down, .counterclockwise]
+
+        return timetableCatalog
+            .journeys(for: station.line, on: date, calendar: calendar, holidays: days)
+            .filter { acceptedDirections.contains($0.direction) }
+            .compactMap { journey -> RailDeparture? in
+                // The final stop is an arrival/termination, not a departure.
+                guard let stop = journey.stops.dropLast().first(where: { $0.stationID == station.id }) else {
+                    return nil
+                }
+                return RailDeparture(
+                    id: "\(journey.lineID)|\(journey.serviceDay.rawValue)|\(journey.trainID)|\(station.id)|\(stop.stationSequence)",
+                    direction: direction,
+                    absoluteDate: stop.departure.date(on: date, calendar: calendar)
+                )
+            }
+            .sorted { $0.absoluteDate < $1.absoluteDate }
+    }
+
+    func timetableServiceBoundaries(
+        for station: RailStation,
+        direction: RailDirection,
+        date: Date
+    ) -> [RailTimetableServiceBoundary] {
+        guard let timetableCatalog else { return [] }
+        let acceptedDirections: Set<RailTrainDirection> = direction == .up
+            ? [.up, .clockwise]
+            : [.down, .counterclockwise]
+        return timetableCatalog.serviceBoundaries(
+            for: station.line,
+            on: date,
+            calendar: calendar,
+            holidays: RailKoreanHolidayCalendar.dates(for: date, calendar: calendar)
+        )
+        .filter { acceptedDirections.contains($0.direction) }
+    }
+
+    func timetableStation(for id: String) -> RailStation? {
+        stationByID[id]
+    }
+
+    func timetableAvailabilityText(for station: RailStation, date: Date) -> String {
+        guard hasVerifiedTimetable else { return "시간표 원본 미확보" }
+        return timetableCatalog?.journeys(
+            for: station.line,
+            on: date,
+            calendar: calendar,
+            holidays: RailKoreanHolidayCalendar.dates(for: date, calendar: calendar)
+        ).isEmpty == false
+            ? "KRIC 확정 시간표"
+            : "해당 노선 개별 시각 미제공"
     }
 
     func moveSelectedDate(days: Int) {
@@ -477,7 +582,7 @@ final class RailFeatureModel: NSObject, ObservableObject, CLLocationManagerDeleg
     }
 
     func moveSelectedDateToToday() {
-        selectedDate = Date()
+        selectedDate = RailTimetableSimulationClock.now()
     }
 
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
@@ -602,7 +707,42 @@ enum RailDataLoader {
                 colorSource: nil
             )
         }
-        return dataset
+        return applyingStationOverrides(to: dataset)
+    }
+
+    private static func applyingStationOverrides(to dataset: RailDataset) -> RailDataset {
+        guard let url = Bundle.main.url(
+            forResource: "metropolitan-kric-stations-20260630",
+            withExtension: "json"
+        ),
+        let data = try? Data(contentsOf: url),
+        let catalog = try? JSONDecoder().decode(RailStationOverrideCatalog.self, from: data),
+        !catalog.stations.isEmpty else {
+            return dataset
+        }
+
+        // Preserve an older row only when KRIC/OSM did not provide a station
+        // with the same stable ID.  Timetable rows always use this merged
+        // registry, so native and Unity renderers share the same coordinates.
+        var byID = Dictionary(uniqueKeysWithValues: dataset.stations.map { ($0.id, $0) })
+        for station in catalog.stations {
+            byID[station.id] = station
+        }
+        let stations = byID.values.sorted {
+            if $0.line != $1.line { return $0.line < $1.line }
+            return $0.name < $1.name
+        }
+        return RailDataset(
+            bundleDate: dataset.bundleDate,
+            license: dataset.license,
+            lines: dataset.lines,
+            routeLabels: dataset.routeLabels,
+            stations: stations,
+            routeShapes: dataset.routeShapes,
+            routeShapeSources: dataset.routeShapeSources,
+            shapeSource: dataset.shapeSource,
+            colorSource: dataset.colorSource
+        )
     }
 
     static func normalized(_ value: String) -> String {
@@ -1152,7 +1292,7 @@ final class RailTrainAnnotation: NSObject, MKAnnotation {
     var subtitle: String? {
         switch observation.status {
         case .realTime: return "실시간"
-        case .scheduleEstimate: return "시간표 추정"
+        case .scheduleEstimate: return "시간표 운행"
         case .stale: return "마지막 확인"
         case .unavailable: return "정보 없음"
         }
@@ -1242,11 +1382,11 @@ struct StationScheduleView: View {
     let station: RailStation
     let openRoute: () -> Void
     @Environment(\.dismiss) private var dismiss
-    @State private var now = Date()
+    @State private var now = RailTimetableSimulationClock.now()
     @State private var highlightedID: String?
 
     private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
-    private let calendar = Calendar(identifier: .gregorian)
+    private let calendar = RailTimetableServiceDay.koreanCalendar
 
     var body: some View {
         NavigationStack {
@@ -1292,8 +1432,8 @@ struct StationScheduleView: View {
                 model.moveSelectedDate(days: value.translation.width < 0 ? 1 : -1)
             }
         )
-        .onReceive(timer) { value in
-            now = value
+        .onReceive(timer) { _ in
+            now = RailTimetableSimulationClock.now()
         }
     }
 
@@ -1344,13 +1484,13 @@ struct StationScheduleView: View {
 
     private var statusRow: some View {
         HStack(spacing: 8) {
-            Text("예상")
+            Text(model.hasVerifiedTimetable ? "확정" : "미확보")
                 .font(.caption.weight(.bold))
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
-                .background(Color.orange.opacity(0.14), in: Capsule())
-                .foregroundStyle(.orange)
-            Text("갱신 \(timeWithSeconds(model.lastDataRefresh))")
+                .background((model.hasVerifiedTimetable ? Color.blue : Color.gray).opacity(0.14), in: Capsule())
+                .foregroundStyle(model.hasVerifiedTimetable ? .blue : .secondary)
+            Text(model.timetableAvailabilityText(for: station, date: model.selectedDate))
                 .font(.caption)
                 .foregroundStyle(.secondary)
             Spacer()
@@ -1359,25 +1499,28 @@ struct StationScheduleView: View {
 
     private var summarySection: some View {
         let labels = model.routeEndLabels(for: station)
-        let up = RailTimetableEngine.departures(for: station, direction: .up, date: model.selectedDate)
-        let down = RailTimetableEngine.departures(for: station, direction: .down, date: model.selectedDate)
+        let up = model.timetableServiceBoundaries(for: station, direction: .up, date: model.selectedDate)
+        let down = model.timetableServiceBoundaries(for: station, direction: .down, date: model.selectedDate)
         return VStack(alignment: .leading, spacing: 8) {
             Text("첫차 · 막차")
                 .font(.subheadline.weight(.bold))
-            firstLastRow(title: labels.up, rows: up)
-            firstLastRow(title: labels.down, rows: down)
+            firstLastRow(title: labels.up, boundaries: up)
+            firstLastRow(title: labels.down, boundaries: down)
         }
     }
 
-    private func firstLastRow(title: String, rows: [RailDeparture]) -> some View {
-        HStack {
+    private func firstLastRow(title: String, boundaries: [RailTimetableServiceBoundary]) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
             Text(title)
-            Spacer()
-            if let first = rows.first, let last = rows.last {
-                Text("\(first.timeText) · \(last.timeText)")
+            if let boundary = boundaries.first {
+                let firstStation = model.timetableStation(for: boundary.firstDepartureStationID)?.displayName
+                    ?? boundary.firstDepartureStationID
+                let lastStation = model.timetableStation(for: boundary.lastArrivalStationID)?.displayName
+                    ?? boundary.lastArrivalStationID
+                Text("첫차 \(firstStation) \(boundary.firstDeparture.text) · 막차 \(lastStation) \(boundary.lastArrival.text)")
                     .foregroundStyle(.secondary)
             } else {
-                Text("정보 없음")
+                Text("개별 시각 정보 없음")
                     .foregroundStyle(.secondary)
             }
         }
@@ -1417,9 +1560,9 @@ struct StationScheduleView: View {
         HStack {
             Text(departure.timeText)
                 .font(.system(size: 17, weight: .semibold, design: .rounded))
-            Text("예상")
+            Text("확정")
                 .font(.caption2.weight(.bold))
-                .foregroundStyle(.orange)
+                .foregroundStyle(.blue)
             Spacer()
             if isToday {
                 Text(countdownText(departure))
@@ -1445,11 +1588,11 @@ struct StationScheduleView: View {
     }
 
     private var isToday: Bool {
-        calendar.isDate(model.selectedDate, inSameDayAs: Date())
+        calendar.isDate(model.selectedDate, inSameDayAs: RailTimetableSimulationClock.now())
     }
 
     private func visibleDepartures(direction: RailDirection) -> [RailDeparture] {
-        let rows = RailTimetableEngine.departures(for: station, direction: direction, date: model.selectedDate)
+        let rows = model.timetableDepartures(for: station, direction: direction, date: model.selectedDate)
         guard isToday else { return rows }
         return rows.filter { $0.absoluteDate >= now }
     }
@@ -1497,42 +1640,6 @@ struct RailDeparture: Identifiable {
         formatter.locale = Locale(identifier: "ko_KR")
         formatter.dateFormat = "HH:mm"
         return formatter.string(from: absoluteDate)
-    }
-}
-
-enum RailTimetableEngine {
-    static func departures(
-        for station: RailStation,
-        direction: RailDirection,
-        date: Date
-    ) -> [RailDeparture] {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.locale = Locale(identifier: "ko_KR")
-        let dayStart = calendar.startOfDay(for: date)
-        let stationSeed = stableSeed(station.id)
-        let baseMinute = 5 * 60 + 20 + stationSeed % 28
-        let interval: Int
-        if calendar.isDateInWeekend(date) {
-            interval = calendar.component(.weekday, from: date) == 7 ? 10 : 12
-        } else {
-            interval = 7 + stationSeed % 4
-        }
-        let offset = direction == .up ? 0 : interval / 2
-        let lastMinute = 23 * 60 + 50
-        return stride(from: baseMinute + offset, through: lastMinute, by: interval).map { minute in
-            let absolute = calendar.date(byAdding: .minute, value: minute, to: dayStart) ?? dayStart
-            return RailDeparture(
-                id: "\(station.id)-\(direction.rawValue)-\(minute)",
-                direction: direction,
-                absoluteDate: absolute
-            )
-        }
-    }
-
-    private static func stableSeed(_ value: String) -> Int {
-        value.unicodeScalars.reduce(0) { partial, scalar in
-            (partial &* 31 &+ Int(scalar.value)) & 0x7fffffff
-        }
     }
 }
 

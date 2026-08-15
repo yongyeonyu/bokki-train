@@ -252,6 +252,10 @@ final class UnityRailWorldRuntime: NSObject {
 
     static func realtimeJSON(from model: RailFeatureModel) -> String? {
         let stationsByID = Dictionary(uniqueKeysWithValues: model.dataset.stations.map { ($0.id, $0) })
+        // The renderer must use the exact same service clock as the native
+        // timetable calculator.  In diagnostic runs this is a chosen test
+        // epoch; in production it is the current KST service instant.
+        let simulationEpoch = (model.realtimeSnapshot?.generatedAt ?? Date()).timeIntervalSince1970
         let trains: [[String: Any]] = (model.realtimeSnapshot?.trains ?? []).compactMap { observation in
             guard observation.status != .unavailable,
                   observation.status != .stale,
@@ -318,7 +322,10 @@ final class UnityRailWorldRuntime: NSObject {
             }
             return payload
         }
-        return jsonString(["trains": trains])
+        return jsonString([
+            "simulationEpoch": simulationEpoch,
+            "trains": trains
+        ])
     }
 
     /// Sends a bounded correction after Unity has established the exact

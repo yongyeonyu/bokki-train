@@ -37,6 +37,10 @@
 		CF937A10BD206D6E0E94F101 /* metropolitan-rail.json in Resources */ = {isa = PBXBuildFile; fileRef = C8EACF9FD5F49F0B5A9EAA01 /* metropolitan-rail.json */; };
 		D2E4A6C8F0123456789ABCD1 /* RailScheduledTrainEstimatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2E4A6C8F0123456789ABCD2 /* RailScheduledTrainEstimatorTests.swift */; };
 		D2E4A6C8F0123456789ABCDE /* RailScheduledTrainEstimator.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2E4A6C8F0123456789ABCD0 /* RailScheduledTrainEstimator.swift */; };
+		E4F6A8C0D2B4968776655443 /* RailTimetableCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4F6A8C0D2B4968776655442 /* RailTimetableCatalog.swift */; };
+		E4F6A8C0D2B4968776655444 /* RailTimetableCatalogTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4F6A8C0D2B4968776655445 /* RailTimetableCatalogTests.swift */; };
+		E7A0010B2C3D4E5F60718295 /* metropolitan-timetable-kric-20260630.bin in Resources */ = {isa = PBXBuildFile; fileRef = E7A0010B2C3D4E5F60718293 /* metropolitan-timetable-kric-20260630.bin */; };
+		E7A0010B2C3D4E5F60718296 /* metropolitan-kric-stations-20260630.json in Resources */ = {isa = PBXBuildFile; fileRef = E7A0010B2C3D4E5F60718294 /* metropolitan-kric-stations-20260630.json */; };
 		D63F081D696D07D8C24DB10A /* korea-provinces.geojson in Resources */ = {isa = PBXBuildFile; fileRef = F3AE007EB338F96E5A28E66E /* korea-provinces.geojson */; };
 		E1E5106A694F506800D53491 /* AdMobService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 451BB03DDD5B72C84401A387 /* AdMobService.swift */; };
 		E742F511B3CAA36A1D7048F3 /* BoundaryMapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41DCDAD0BE537FE6B8AF52F7 /* BoundaryMapView.swift */; };
@@ -147,6 +151,10 @@
 		D070BD672203534C2AB06268 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		D2E4A6C8F0123456789ABCD0 /* RailScheduledTrainEstimator.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RailScheduledTrainEstimator.swift; path = Realtime/RailScheduledTrainEstimator.swift; sourceTree = "<group>"; };
 		D2E4A6C8F0123456789ABCD2 /* RailScheduledTrainEstimatorTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RailScheduledTrainEstimatorTests.swift; sourceTree = "<group>"; };
+		E4F6A8C0D2B4968776655442 /* RailTimetableCatalog.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RailTimetableCatalog.swift; path = Realtime/RailTimetableCatalog.swift; sourceTree = "<group>"; };
+		E4F6A8C0D2B4968776655445 /* RailTimetableCatalogTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RailTimetableCatalogTests.swift; sourceTree = "<group>"; };
+		E7A0010B2C3D4E5F60718293 /* metropolitan-timetable-kric-20260630.bin */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = file; name = "metropolitan-timetable-kric-20260630.bin"; path = "Resources/metropolitan-timetable-kric-20260630.bin"; sourceTree = "<group>"; };
+		E7A0010B2C3D4E5F60718294 /* metropolitan-kric-stations-20260630.json */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.json; name = "metropolitan-kric-stations-20260630.json"; path = "Resources/metropolitan-kric-stations-20260630.json"; sourceTree = "<group>"; };
 		D4E998478C4CF2EE475F527E /* LaunchContainerView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = LaunchContainerView.swift; path = App/LaunchContainerView.swift; sourceTree = "<group>"; };
 		E2672F9B0F86122F4BD3A125 /* TrainUnityFrameworkHost.mm */ = {isa = PBXFileReference; includeInIndex = 1; name = TrainUnityFrameworkHost.mm; path = Integration/TrainUnityFrameworkHost.mm; sourceTree = "<group>"; };
 		F28348601DA631B2B9A7ECFB /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -210,6 +218,7 @@
 				C7D2A41B5E6F708192A3B4C8 /* RailRoutePathSnapperTests.swift */,
 				A1B2C3D4E5F60718293A4B5F /* RailRealtimeSnapshotTests.swift */,
 				D2E4A6C8F0123456789ABCD2 /* RailScheduledTrainEstimatorTests.swift */,
+				E4F6A8C0D2B4968776655445 /* RailTimetableCatalogTests.swift */,
 			);
 			name = TaptionTrainTests;
 			path = TaptionTrainTests;
@@ -258,6 +267,7 @@
 				20AA1D43E6F8FB127A630A01 /* RailMapFeature.swift */,
 				A1B2C3D4E5F60718293A4B5E /* RailRealtimeSnapshot.swift */,
 				D2E4A6C8F0123456789ABCD0 /* RailScheduledTrainEstimator.swift */,
+				E4F6A8C0D2B4968776655442 /* RailTimetableCatalog.swift */,
 				61976CC3549FEDCC385172D3 /* AppInfoView.swift */,
 				C563DF35B8C719E670CD79C6 /* PlaceholderFeatureView.swift */,
 				FE0BC859E9B811223589CCDE /* TrainBottomNavigationBar.swift */,
@@ -268,6 +278,8 @@
 				82E5DB24E18D059A51EF3372 /* korea-municipalities.geojson */,
 				F3AE007EB338F96E5A28E66E /* korea-provinces.geojson */,
 				C8EACF9FD5F49F0B5A9EAA01 /* metropolitan-rail.json */,
+				E7A0010B2C3D4E5F60718293 /* metropolitan-timetable-kric-20260630.bin */,
+				E7A0010B2C3D4E5F60718294 /* metropolitan-kric-stations-20260630.json */,
 				8E73A75EDF3E49EF54565163 /* seoul-neighborhoods.geojson */,
 				E2672F9B0F86122F4BD3A125 /* TrainUnityFrameworkHost.mm */,
 				F40F7BAA848787D8FAD34DC1 /* UnityRailMapView.swift */,
@@ -443,6 +455,8 @@
 				3DE27E8A8416AAFBD2DBB985 /* korea-municipalities.geojson in Resources */,
 				D63F081D696D07D8C24DB10A /* korea-provinces.geojson in Resources */,
 				CF937A10BD206D6E0E94F101 /* metropolitan-rail.json in Resources */,
+				E7A0010B2C3D4E5F60718295 /* metropolitan-timetable-kric-20260630.bin in Resources */,
+				E7A0010B2C3D4E5F60718296 /* metropolitan-kric-stations-20260630.json in Resources */,
 				958D9B601D0D5F83206DE99C /* seoul-neighborhoods.geojson in Resources */,
 				F23A6F96BB6C39E91E6A5E71 /* Data in Resources */,
 			);
@@ -459,6 +473,7 @@
 				A1B2C3D4E5F60718293A4B5D /* RailRealtimeSnapshotTests.swift in Sources */,
 				C7D2A41B5E6F708192A3B4C7 /* RailRoutePathSnapperTests.swift in Sources */,
 				D2E4A6C8F0123456789ABCD1 /* RailScheduledTrainEstimatorTests.swift in Sources */,
+				E4F6A8C0D2B4968776655444 /* RailTimetableCatalogTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -480,6 +495,7 @@
 				5FE6F8B1764DFEC62E804011 /* RailMapFeature.swift in Sources */,
 				A1B2C3D4E5F60718293A4B5C /* RailRealtimeSnapshot.swift in Sources */,
 				D2E4A6C8F0123456789ABCDE /* RailScheduledTrainEstimator.swift in Sources */,
+				E4F6A8C0D2B4968776655443 /* RailTimetableCatalog.swift in Sources */,
 				C0B93D86D7040B30E3802104 /* AppInfoView.swift in Sources */,
 				ADB4276CD8A9F61488369559 /* PlaceholderFeatureView.swift in Sources */,
 				CD6AACB28D2F95576D6326B8 /* TrainBottomNavigationBar.swift in Sources */,

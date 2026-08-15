@@ -159,7 +159,7 @@ public static class TaptionTrainRailWorldPixelTrainSmoke
         {
             throw new InvalidOperationException("Pan/pinch inputs were not coalesced into one viewport update.");
         }
-        var expectedScale = RailVehicleMeshFactory.ScreenFixedScale(camera, ExpectedTrainScreenPoints(camera.orthographicSize));
+        var expectedScale = RailVehicleMeshFactory.ScreenFixedScale(camera, ExpectedTrainScreenPoints(bridge, camera.orthographicSize));
         if (Mathf.Abs(train.transform.localScale.x - expectedScale) > 0.0001f)
         {
             throw new InvalidOperationException("Two-car vehicle is not fixed at detail scale.");
@@ -169,7 +169,7 @@ public static class TaptionTrainRailWorldPixelTrainSmoke
             camera.orthographicSize = orthographicSize;
             typeof(RailWorldBridge).GetMethod("UpdateTrainScreenScales", BindingFlags.Instance | BindingFlags.NonPublic)
                 ?.Invoke(bridge, null);
-            var targetPoints = ExpectedTrainScreenPoints(orthographicSize);
+            var targetPoints = ExpectedTrainScreenPoints(bridge, orthographicSize);
             expectedScale = RailVehicleMeshFactory.ScreenFixedScale(camera, targetPoints);
             if (Mathf.Abs(train.transform.localScale.x - expectedScale) > 0.0001f)
             {
@@ -181,6 +181,35 @@ public static class TaptionTrainRailWorldPixelTrainSmoke
         {
             throw new InvalidOperationException("Zoom changed the authored two-car vehicle presentation.");
         }
+        // x5 is the fixed-size boundary: zooming farther in must not enlarge
+        // the token, while zooming out below x5 must reduce its screen size.
+        var overviewReference = (float)typeof(RailWorldBridge)
+            .GetField("overviewReferenceOrthographicSize", BindingFlags.Instance | BindingFlags.NonPublic)
+            ?.GetValue(bridge);
+        camera.orthographicSize = overviewReference;
+        typeof(RailWorldBridge).GetMethod("UpdateTrainScreenScales", BindingFlags.Instance | BindingFlags.NonPublic)
+            ?.Invoke(bridge, null);
+        var compactScale = train.transform.localScale.x / RailVehicleMeshFactory.WorldUnitsPerPoint(camera);
+        camera.orthographicSize = overviewReference / 2f;
+        typeof(RailWorldBridge).GetMethod("UpdateTrainScreenScales", BindingFlags.Instance | BindingFlags.NonPublic)
+            ?.Invoke(bridge, null);
+        var midScale = train.transform.localScale.x / RailVehicleMeshFactory.WorldUnitsPerPoint(camera);
+        camera.orthographicSize = overviewReference / 5f;
+        typeof(RailWorldBridge).GetMethod("UpdateTrainScreenScales", BindingFlags.Instance | BindingFlags.NonPublic)
+            ?.Invoke(bridge, null);
+        var thresholdScale = train.transform.localScale.x / RailVehicleMeshFactory.WorldUnitsPerPoint(camera);
+        camera.orthographicSize = overviewReference / 10f;
+        typeof(RailWorldBridge).GetMethod("UpdateTrainScreenScales", BindingFlags.Instance | BindingFlags.NonPublic)
+            ?.Invoke(bridge, null);
+        var closeScale = train.transform.localScale.x / RailVehicleMeshFactory.WorldUnitsPerPoint(camera);
+        if (closeScale <= 0f || midScale <= compactScale || thresholdScale <= midScale ||
+            Mathf.Abs(closeScale - thresholdScale) > 0.0001f)
+        {
+            throw new InvalidOperationException("x5 train scale boundary is not fixed/ordered (overview=" + compactScale + ", threshold=" + thresholdScale + ", close=" + closeScale + ").");
+        }
+        camera.orthographicSize = 48f;
+        typeof(RailWorldBridge).GetMethod("UpdateTrainScreenScales", BindingFlags.Instance | BindingFlags.NonPublic)
+            ?.Invoke(bridge, null);
         var priorityStation = GameObject.Find("station::smoke|a");
         if (priorityStation == null)
         {
@@ -333,15 +362,26 @@ public static class TaptionTrainRailWorldPixelTrainSmoke
         var context = host.GetComponent<OsmMapContextLayer>();
         var waterFill = GameObject.Find("osm-water-fills")?.GetComponent<MeshFilter>()?.sharedMesh;
         var hanRiverFill = GameObject.Find("osm-han-river-fill")?.GetComponent<MeshFilter>()?.sharedMesh;
+        var yeouidoLand = GameObject.Find("osm-yeouido-island-land")?.GetComponent<MeshFilter>()?.sharedMesh;
+        var yeouidoShore = GameObject.Find("osm-yeouido-island-shoreline")?.GetComponent<MeshFilter>()?.sharedMesh;
         var primaryRoads = GameObject.Find("osm-road-primary")?.GetComponent<MeshFilter>()?.sharedMesh;
         var secondaryRoads = GameObject.Find("osm-road-secondary")?.GetComponent<MeshFilter>()?.sharedMesh;
         var tertiaryRoads = GameObject.Find("osm-road-tertiary")?.GetComponent<MeshFilter>()?.sharedMesh;
         if (context == null || waterFill == null || waterFill.triangles.Length == 0 ||
             hanRiverFill == null || hanRiverFill.triangles.Length == 0 ||
+            yeouidoLand == null || yeouidoLand.triangles.Length == 0 ||
+            yeouidoShore == null || yeouidoShore.vertexCount < 4 ||
             primaryRoads == null || secondaryRoads == null || tertiaryRoads == null ||
             primaryRoads.vertexCount == 0 || secondaryRoads.vertexCount == 0 || tertiaryRoads.vertexCount == 0)
         {
-            throw new InvalidOperationException("The source-backed OSM water or road vector context is missing.");
+            throw new InvalidOperationException("The source-backed OSM water, Yeouido island, or road vector context is missing.");
+        }
+
+        var yeouidoCenter = new Vector3((float)((126.928 - 127.0) * 18.0), 0f, (float)((37.523 - 37.5) * 18.0));
+        var islandBounds = yeouidoLand.bounds;
+        if (!islandBounds.Contains(new Vector3(yeouidoCenter.x, islandBounds.center.y, yeouidoCenter.z)))
+        {
+            throw new InvalidOperationException("The source-backed Yeouido island mask does not cover its OSM center.");
         }
     }
 
@@ -415,12 +455,15 @@ public static class TaptionTrainRailWorldPixelTrainSmoke
         }
     }
 
-    private static float ExpectedTrainScreenPoints(float orthographicSize)
+    private static float ExpectedTrainScreenPoints(RailWorldBridge bridge, float orthographicSize)
     {
-        // Keep this in lockstep with RailWorldBridge's city/detail boundary:
-        // the chosen x21 reference stays in the collision-aware city mode;
-        // only a closer station-inspection camera reaches full detail.
-        return Mathf.Lerp(30f, 38f, Mathf.InverseLerp(4.25f, 0.85f, orthographicSize));
+        var reference = (float)typeof(RailWorldBridge)
+            .GetField("overviewReferenceOrthographicSize", BindingFlags.Instance | BindingFlags.NonPublic)
+            ?.GetValue(bridge);
+        var ratio = Mathf.Max(1f, reference / Mathf.Max(0.0001f, orthographicSize));
+        if (ratio >= 5f) return 38f;
+        if (ratio >= 2f) return Mathf.Lerp(30f, 38f, Mathf.InverseLerp(2f, 5f, ratio));
+        return Mathf.Lerp(22f, 30f, Mathf.InverseLerp(1f, 2f, ratio));
     }
 
     private static GameObject FindStationLabel(string stationID)

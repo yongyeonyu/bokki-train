@@ -53,6 +53,30 @@ verification**: the current bundle itself says its route order must be checked
 against an operator source before release. The script does not manufacture an
 official order or alter the dataset.
 
+## Physical tourist-map context
+
+`Assets/Resources/Map/korea-natural-earth-terrain-2026-08-16.json` is a
+corridor-sized, simplified Natural Earth physical-vector payload: coastline,
+major rivers, lakes, and named elevation points. The matching
+`korea-relief-srtm-natural-earth-2026-08-16.png` is a cropped, low-resolution
+Natural Earth shaded-relief raster derived from SRTM Plus. `KoreaTerrainLayer`
+renders the relief below the exact rail vectors and keeps the physical vectors
+above it; it does not bake routes into the image. The layer is built once, and
+mountain labels are hidden at close station zoom so map interaction remains
+responsive.
+
+Sources and attribution:
+
+- Natural Earth 10m physical vectors and elevation points, public domain:
+  https://www.naturalearthdata.com/downloads/10m-physical-vectors/
+- Natural Earth 10m shaded relief (SRTM Plus derived), public domain:
+  https://www.naturalearthdata.com/downloads/10m-raster-data/10m-shaded-relief/
+- Existing OSM rail/context extracts: © OpenStreetMap contributors, ODbL:
+  https://www.openstreetmap.org/copyright
+- Yeouido island polygon: OpenStreetMap relation 18367968, © OpenStreetMap
+  contributors, ODbL:
+  https://www.openstreetmap.org/relation/18367968
+
 ## Export
 
 Use the installed Unity 6000.3.22f1, and export to the ignored build directory

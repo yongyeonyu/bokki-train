@@ -13,6 +13,7 @@ public sealed class OsmMapContextLayer : MonoBehaviour
 {
     private const string ContextResource = "Map/osm-context-2026-08-15";
     private const string HanRiverResource = "Map/han-river-osm-2026-08-15";
+    private const string YeouidoIslandResource = "Map/yeouido-island-osm-2026-08-16";
     private const string RoadResource = "Map/osm-roads-2026-08-16";
     private const string ParkTextureResource = "Art/Generated/DotParkPatch-choice3-v1";
     private const string SpriteShaderResource = "RailWorldSprite";
@@ -36,6 +37,24 @@ public sealed class OsmMapContextLayer : MonoBehaviour
     {
         public Point[] points;
         public double area;
+    }
+
+    [Serializable]
+    private sealed class IslandPayload
+    {
+        public string source;
+        public string sourceURL;
+        public string license;
+        public string capturedAt;
+        public Island[] islands;
+    }
+
+    [Serializable]
+    private sealed class Island
+    {
+        public string id;
+        public string name;
+        public Point[] points;
     }
 
     [Serializable]
@@ -357,6 +376,50 @@ public sealed class OsmMapContextLayer : MonoBehaviour
         CreateFilledWaterLayer("han-river-islands", payload.holes, WaterHoleMaterial, 0.0019f);
         CreateVectorLayer("han-river-shoreline", payload.waters, CreateLineMaterial(new Color(0.27f, 0.68f, 0.83f, 0.72f), 1.35f), 0.0041f);
         CreateVectorLayer("han-river-island-shoreline", payload.holes, CreateLineMaterial(new Color(0.27f, 0.68f, 0.83f, 0.58f), 0.9f), 0.00415f);
+        CreateYeouidoIslandLayer();
+    }
+
+    private void CreateYeouidoIslandLayer()
+    {
+        var asset = Resources.Load<TextAsset>(YeouidoIslandResource);
+        if (asset == null) return;
+
+        IslandPayload payload;
+        try
+        {
+            payload = JsonUtility.FromJson<IslandPayload>(asset.text);
+        }
+        catch (ArgumentException exception)
+        {
+            Debug.LogWarning("[OSMCONTEXT01] invalid Yeouido island context: " + exception.Message);
+            return;
+        }
+
+        if (payload == null || payload.islands == null || payload.islands.Length == 0) return;
+        var features = new List<Feature>(payload.islands.Length);
+        for (var index = 0; index < payload.islands.Length; index++)
+        {
+            var island = payload.islands[index];
+            if (island == null || island.points == null || island.points.Length < 4) continue;
+            features.Add(new Feature { points = island.points });
+        }
+        if (features.Count == 0) return;
+
+        // The Han outer ring is source-backed OSM water, but the extract did
+        // not preserve Yeouido as an inner ring.  Reapply the exact OSM island
+        // ring above the water fill so land/water remains visibly separated.
+        var featureArray = features.ToArray();
+        CreateFilledWaterLayer("yeouido-island-land", featureArray, WaterHoleMaterial, 0.0022f);
+        CreateVectorLayer(
+            "yeouido-island-shoreline",
+            featureArray,
+            CreateLineMaterial(new Color(0.22f, 0.61f, 0.74f, 0.82f), 1.2f),
+            0.00425f);
+        Debug.Log(string.Format(
+            "[OSMCONTEXT01] Yeouido island restored source={0} rings={1} license={2}",
+            payload.source,
+            features.Count,
+            payload.license));
     }
 
     private static Vector3 Centroid(Point[] points)

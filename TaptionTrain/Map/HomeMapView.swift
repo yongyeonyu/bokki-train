@@ -147,7 +147,7 @@ struct HomeMapView: View {
     private var legend: some View {
         HStack(spacing: 8) {
             LegendChip(title: "실시간", color: .green)
-            LegendChip(title: "시간표 추정", color: .orange)
+            LegendChip(title: "시간표 운행", color: .orange)
             LegendChip(title: "선택 경로", color: .primary)
         }
         .padding(.horizontal, 12)

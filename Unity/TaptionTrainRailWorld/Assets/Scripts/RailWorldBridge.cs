@@ -59,8 +59,14 @@ public sealed class RailWorldBridge : MonoBehaviour
     // The chosen reference uses readable but compact two-car tokens.  These
     // values give the artwork its visual role without blocking the factual
     // route geometry or the next station marker at the reference city zoom.
-    private const float TrainScreenPointsAtOverview = 30f;
-    private const float TrainScreenPointsAtDetail = 38f;
+    // At x5 and closer the authored two-car token keeps its current readable
+    // footprint.  When the map is zoomed back out below x5, reduce only the
+    // screen footprint so dense overview views do not become a wall of trains.
+    // The mesh, two-car hierarchy, route snap and heading remain unchanged.
+    private const float TrainZoomScaleThreshold = 5f;
+    private const float TrainScreenPointsAtOverview = 22f;
+    private const float TrainScreenPointsAtMidZoom = 30f;
+    private const float TrainScreenPointsAtZoomThreshold = 38f;
     // WorldPoint is an 18-units-per-degree rail projection. A fully framed
     // metropolitan view is roughly 4.5 units high, so thresholds calibrated
     // for the former large tactical scene made the initial view incorrectly
@@ -152,6 +158,7 @@ public sealed class RailWorldBridge : MonoBehaviour
     private RailWorldCameraController worldCameraController;
     private RailGameDecorationLayer gameDecorationLayer;
     private OsmMapContextLayer osmMapContextLayer;
+    private KoreaTerrainLayer koreaTerrainLayer;
     private GameObject statusMarker;
     private string selectedStationID;
     private float stationDetailScale = 1f;
@@ -170,6 +177,12 @@ public sealed class RailWorldBridge : MonoBehaviour
     private float lastReportedZoomRatio = -1f;
     private Vector3 initialViewportCenter;
     private float initialViewportOrthographicSize = 3.5f;
+    // Native and Unity must agree on one service clock. In normal use this is
+    // wall time; a diagnostic epoch starts at an explicitly chosen test time
+    // and advances monotonically with the Unity player.
+    private bool hasSimulationEpoch;
+    private double simulationEpochAtReceipt;
+    private double simulationRealtimeAtReceipt;
 
     [Serializable]
     private sealed class DatasetPayload
@@ -255,6 +268,7 @@ public sealed class RailWorldBridge : MonoBehaviour
     [Serializable]
     private sealed class RealtimePayload
     {
+        public double simulationEpoch;
         public RailTrain[] trains;
     }
 
@@ -753,7 +767,7 @@ public sealed class RailWorldBridge : MonoBehaviour
         {
             return;
         }
-        var epochNow = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0;
+        var epochNow = SimulationEpochNow();
         foreach (var item in trainMotionByID)
         {
             if (!trainMarkers.TryGetValue(item.Key, out var marker)) continue;
@@ -845,9 +859,11 @@ public sealed class RailWorldBridge : MonoBehaviour
             return;
         }
 
+        SetSimulationEpoch(payload.simulationEpoch);
+
         var retained = new HashSet<string>();
         var invalidRows = new HashSet<string>();
-        var epochNow = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0;
+        var epochNow = SimulationEpochNow();
         foreach (var train in payload.trains)
         {
             if (train == null || string.IsNullOrEmpty(train.stableID))
@@ -932,7 +948,7 @@ public sealed class RailWorldBridge : MonoBehaviour
         motion.canInterpolate = true;
         if (trainMarkers.TryGetValue(stableID, out var marker))
         {
-            RenderTrainMotion(motion, marker, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0);
+            RenderTrainMotion(motion, marker, SimulationEpochNow());
         }
     }
 
@@ -1124,6 +1140,17 @@ public sealed class RailWorldBridge : MonoBehaviour
             osmMapContextLayer = gameObject.AddComponent<OsmMapContextLayer>();
         }
         osmMapContextLayer.Rebuild();
+
+        // The Seoul-only OSM context above remains useful for detailed roads
+        // and parks.  This separate physical layer supplies a single
+        // source-backed tourist-map base for the complete rail corridor:
+        // Natural Earth relief, coast, rivers, lakes, and named mountains.
+        koreaTerrainLayer = GetComponent<KoreaTerrainLayer>();
+        if (koreaTerrainLayer == null)
+        {
+            koreaTerrainLayer = gameObject.AddComponent<KoreaTerrainLayer>();
+        }
+        koreaTerrainLayer.Rebuild();
 
         statusMarker = CreateStationPart(
             "selected-station",
@@ -2031,12 +2058,13 @@ public sealed class RailWorldBridge : MonoBehaviour
         var mode = ResolveTrainPresentationMode();
         ReconcileTrainPresentation(mode);
         // Keep the two-car model legible without allowing 200+ trains to
-        // cover the actual vector network at an overview zoom.
-        // Ease the footprint continuously with zoom.  No mode boundary swaps
-        // the mesh, material, or train silhouette.
-        var zoomT = Mathf.InverseLerp(OverviewOrthographicSize, DetailOrthographicSize,
-            worldCamera.orthographicSize);
-        var screenPoints = Mathf.Lerp(TrainScreenPointsAtOverview, TrainScreenPointsAtDetail, zoomT);
+        // cover the actual vector network at an overview zoom.  The x5
+        // boundary is expressed in the same ratio reported to the native
+        // host, so it stays correct when the source dataset changes its
+        // initial framing.  Above x5 the footprint is held exactly at the
+        // existing readable size; below x5 it eases through two compact
+        // overview steps.  No mode boundary swaps the mesh or silhouette.
+        var screenPoints = TrainScreenPointsForCurrentZoom();
         var screenScale = RailVehicleMeshFactory.ScreenFixedScale(worldCamera, screenPoints);
         foreach (var item in trainMarkers)
         {
@@ -2051,6 +2079,8 @@ public sealed class RailWorldBridge : MonoBehaviour
             RailVehicleMeshFactory.SetCompactPresentation(item.Value, false);
         }
         UpdateStationPresentation();
+        var zoomT = Mathf.InverseLerp(OverviewOrthographicSize, DetailOrthographicSize,
+            worldCamera.orthographicSize);
         foreach (var item in stationMarkers)
         {
             if (item.Value == null || !item.Value.activeSelf)
@@ -2073,6 +2103,30 @@ public sealed class RailWorldBridge : MonoBehaviour
         }
         UpdateBoundaryLOD();
         UpdateStationLabelLOD();
+    }
+
+    private float TrainScreenPointsForCurrentZoom()
+    {
+        var zoomRatio = Mathf.Max(1f,
+            overviewReferenceOrthographicSize / Mathf.Max(0.0001f, worldCamera.orthographicSize));
+        if (zoomRatio >= TrainZoomScaleThreshold)
+        {
+            return TrainScreenPointsAtZoomThreshold;
+        }
+
+        // A piecewise ramp gives the player a gentle, predictable reduction
+        // while pinching out, with no sudden size jump at the x5 boundary.
+        if (zoomRatio >= 2f)
+        {
+            return Mathf.Lerp(
+                TrainScreenPointsAtMidZoom,
+                TrainScreenPointsAtZoomThreshold,
+                Mathf.InverseLerp(2f, TrainZoomScaleThreshold, zoomRatio));
+        }
+        return Mathf.Lerp(
+            TrainScreenPointsAtOverview,
+            TrainScreenPointsAtMidZoom,
+            Mathf.InverseLerp(1f, 2f, zoomRatio));
     }
 
     private void UpdateStationEntranceSignScale(GameObject stationRoot)
@@ -2581,9 +2635,30 @@ public sealed class RailWorldBridge : MonoBehaviour
         return true;
     }
 
+    private void SetSimulationEpoch(double epoch)
+    {
+        if (double.IsNaN(epoch) || double.IsInfinity(epoch) || epoch <= 0d)
+        {
+            return;
+        }
+        simulationEpochAtReceipt = epoch;
+        simulationRealtimeAtReceipt = Time.realtimeSinceStartupAsDouble;
+        hasSimulationEpoch = true;
+    }
+
+    private double SimulationEpochNow()
+    {
+        if (hasSimulationEpoch)
+        {
+            return simulationEpochAtReceipt +
+                Math.Max(0d, Time.realtimeSinceStartupAsDouble - simulationRealtimeAtReceipt);
+        }
+        return DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0;
+    }
+
     private void UpdateTrainMotion(RailTrain train, RouteProjection projection)
     {
-        var epochNow = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0;
+        var epochNow = SimulationEpochNow();
         var sourceProjection = projection;
         var isScheduleEstimate = string.Equals(train.status, "scheduleEstimate", StringComparison.OrdinalIgnoreCase);
         // The native schedule estimator intentionally sends the last scheduled
