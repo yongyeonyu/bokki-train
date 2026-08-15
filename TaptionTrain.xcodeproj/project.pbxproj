@@ -23,6 +23,11 @@
 		958D9B601D0D5F83206DE99C /* seoul-neighborhoods.geojson in Resources */ = {isa = PBXBuildFile; fileRef = 8E73A75EDF3E49EF54565163 /* seoul-neighborhoods.geojson */; };
 		9FA41246BD8505852BDF70D8 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1B6ED2E5E46938F831F2A289 /* Foundation.framework */; };
 		A0B86FC14F53530F0FD45638 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1B6ED2E5E46938F831F2A289 /* Foundation.framework */; };
+		A1B2C3D4E5F60718293A4B5C /* RailRealtimeSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B5E /* RailRealtimeSnapshot.swift */; };
+		B1C3D5E7F90123456789ABCD /* Metro3DMapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1C3D5E7F90123456789ABCE /* Metro3DMapView.swift */; };
+		C7D2A41B5E6F708192A3B4C5 /* RailRoutePathSnapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7D2A41B5E6F708192A3B4C6 /* RailRoutePathSnapper.swift */; };
+		A1B2C3D4E5F60718293A4B5D /* RailRealtimeSnapshotTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B5F /* RailRealtimeSnapshotTests.swift */; };
+		C7D2A41B5E6F708192A3B4C7 /* RailRoutePathSnapperTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7D2A41B5E6F708192A3B4C8 /* RailRoutePathSnapperTests.swift */; };
 		ADB4276CD8A9F61488369559 /* PlaceholderFeatureView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C563DF35B8C719E670CD79C6 /* PlaceholderFeatureView.swift */; };
 		C0B93D86D7040B30E3802104 /* AppInfoView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61976CC3549FEDCC385172D3 /* AppInfoView.swift */; };
 		CD6AACB28D2F95576D6326B8 /* TrainBottomNavigationBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE0BC859E9B811223589CCDE /* TrainBottomNavigationBar.swift */; };
@@ -71,6 +76,11 @@
 		8E73A75EDF3E49EF54565163 /* seoul-neighborhoods.geojson */ = {isa = PBXFileReference; includeInIndex = 1; name = "seoul-neighborhoods.geojson"; path = "Resources/seoul-neighborhoods.geojson"; sourceTree = "<group>"; };
 		9B948A5E22A844F860291DA1 /* HomeMapView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = HomeMapView.swift; path = Map/HomeMapView.swift; sourceTree = "<group>"; };
 		9D3A254206A3C90A2D792B89 /* TaptionTrainUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = TaptionTrainUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A1B2C3D4E5F60718293A4B5E /* RailRealtimeSnapshot.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RailRealtimeSnapshot.swift; path = Realtime/RailRealtimeSnapshot.swift; sourceTree = "<group>"; };
+		B1C3D5E7F90123456789ABCE /* Metro3DMapView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = Metro3DMapView.swift; path = Map/Metro3DMapView.swift; sourceTree = "<group>"; };
+		C7D2A41B5E6F708192A3B4C6 /* RailRoutePathSnapper.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RailRoutePathSnapper.swift; path = Map/RailRoutePathSnapper.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293A4B5F /* RailRealtimeSnapshotTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RailRealtimeSnapshotTests.swift; path = RailRealtimeSnapshotTests.swift; sourceTree = "<group>"; };
+		C7D2A41B5E6F708192A3B4C8 /* RailRoutePathSnapperTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RailRoutePathSnapperTests.swift; sourceTree = "<group>"; };
 		C01F76C55FDC55FFC5549B7D /* AppShellView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AppShellView.swift; path = App/AppShellView.swift; sourceTree = "<group>"; };
 		C8EACF9FD5F49F0B5A9EAA01 /* metropolitan-rail.json */ = {isa = PBXFileReference; includeInIndex = 1; name = "metropolitan-rail.json"; path = "Resources/metropolitan-rail.json"; sourceTree = "<group>"; };
 		C563DF35B8C719E670CD79C6 /* PlaceholderFeatureView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = PlaceholderFeatureView.swift; path = UI/PlaceholderFeatureView.swift; sourceTree = "<group>"; };
@@ -131,6 +141,8 @@
 			isa = PBXGroup;
 			children = (
 				0426D3F0F41ABFF741C2AC00 /* TaptionTrainTests.swift */,
+				C7D2A41B5E6F708192A3B4C8 /* RailRoutePathSnapperTests.swift */,
+				A1B2C3D4E5F60718293A4B5F /* RailRealtimeSnapshotTests.swift */,
 			);
 			name = TaptionTrainTests;
 			path = TaptionTrainTests;
@@ -167,9 +179,12 @@
 				D4E998478C4CF2EE475F527E /* LaunchContainerView.swift */,
 				33DFEC922FAD5C47734E1B92 /* TaptionTrainApp.swift */,
 				41DCDAD0BE537FE6B8AF52F7 /* BoundaryMapView.swift */,
+				B1C3D5E7F90123456789ABCE /* Metro3DMapView.swift */,
+				C7D2A41B5E6F708192A3B4C6 /* RailRoutePathSnapper.swift */,
 				7C27E23C95570A843B73894E /* BoundaryResources.swift */,
 				9B948A5E22A844F860291DA1 /* HomeMapView.swift */,
 				20AA1D43E6F8FB127A630A01 /* RailMapFeature.swift */,
+				A1B2C3D4E5F60718293A4B5E /* RailRealtimeSnapshot.swift */,
 				61976CC3549FEDCC385172D3 /* AppInfoView.swift */,
 				C563DF35B8C719E670CD79C6 /* PlaceholderFeatureView.swift */,
 				FE0BC859E9B811223589CCDE /* TrainBottomNavigationBar.swift */,
@@ -324,6 +339,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				EDDA714CC3A2217621E41DCC /* TaptionTrainTests.swift in Sources */,
+				A1B2C3D4E5F60718293A4B5D /* RailRealtimeSnapshotTests.swift in Sources */,
+				C7D2A41B5E6F708192A3B4C7 /* RailRoutePathSnapperTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -338,9 +355,12 @@
 				5BC49F5E121725A5669815A7 /* LaunchContainerView.swift in Sources */,
 				26FF9B843E1179E090C2CA18 /* TaptionTrainApp.swift in Sources */,
 				E742F511B3CAA36A1D7048F3 /* BoundaryMapView.swift in Sources */,
+				B1C3D5E7F90123456789ABCD /* Metro3DMapView.swift in Sources */,
+				C7D2A41B5E6F708192A3B4C5 /* RailRoutePathSnapper.swift in Sources */,
 				5DCDEEE3EE6FE1E0A407E182 /* BoundaryResources.swift in Sources */,
 				F6CF1C8CBCA2549B383A4AD5 /* HomeMapView.swift in Sources */,
 				5FE6F8B1764DFEC62E804011 /* RailMapFeature.swift in Sources */,
+				A1B2C3D4E5F60718293A4B5C /* RailRealtimeSnapshot.swift in Sources */,
 				C0B93D86D7040B30E3802104 /* AppInfoView.swift in Sources */,
 				ADB4276CD8A9F61488369559 /* PlaceholderFeatureView.swift in Sources */,
 				CD6AACB28D2F95576D6326B8 /* TrainBottomNavigationBar.swift in Sources */,

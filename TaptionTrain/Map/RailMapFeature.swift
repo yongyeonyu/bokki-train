@@ -9,6 +9,36 @@ struct RailLine: Decodable, Identifiable, Equatable {
     let colorHex: String
 }
 
+/// A visual vehicle profile used by the 3D game-style renderer. Car counts
+/// are representative formations for the line family; individual operators
+/// can mix series and formations, so the UI does not present these as a live
+/// fleet inventory.
+struct RailVehicleSpec: Identifiable, Equatable {
+    let id: String
+    let title: String
+    let operatorName: String
+    let lineIDs: [String]
+    let carCount: Int
+    let bodyHex: String
+    let accentHex: String
+    let designNote: String
+    let sourceURL: String
+    let isExpress: Bool
+}
+
+struct RailServiceVariant: Identifiable, Equatable {
+    let id: String
+    let title: String
+    let lineID: String
+    let stationNames: [String]
+    let carCount: Int
+    let bodyHex: String
+    let accentHex: String
+    let designNote: String
+    let sourceURL: String
+    let isExpress: Bool
+}
+
 struct RailStation: Decodable, Identifiable, Equatable {
     let id: String
     let name: String
@@ -31,21 +61,13 @@ struct RailDataset: Decodable {
     let lines: [RailLine]
     let routeLabels: [String: [String]]
     let stations: [RailStation]
+    let routeShapes: [String: [[[Double]]]]?
+    let routeShapeSources: [String: [String]]?
+    let shapeSource: String?
+    let colorSource: String?
 
     var lineByID: [String: RailLine] {
         Dictionary(uniqueKeysWithValues: lines.map { ($0.id, $0) })
-    }
-}
-
-enum RailMapStage: String {
-    case nearby = "주변 3km"
-    case seoul = "서울권 전체"
-    case metro = "수도권 전체"
-
-    static func resolve(distance: CLLocationDistance) -> RailMapStage {
-        if distance <= 7_500 { return .nearby }
-        if distance <= 95_000 { return .seoul }
-        return .metro
     }
 }
 
@@ -56,14 +78,30 @@ final class RailFeatureModel: NSObject, ObservableObject, CLLocationManagerDeleg
     @Published var query = ""
     @Published private(set) var currentLocation: CLLocationCoordinate2D?
     @Published private(set) var permissionMessage: String?
-    @Published private(set) var stage: RailMapStage = .nearby
     @Published private(set) var lastDataRefresh = Date()
     @Published private(set) var locationVersion = UUID()
+    /// A single immutable snapshot is published per provider update. The map
+    /// consumes its ID diff; animation never mutates this value every frame.
+    @Published private(set) var realtimeSnapshot: RailTrainFeedSnapshot?
+    @Published private(set) var realtimeFeedState: RailRealtimeFeedState = .notConfigured
+    @Published private(set) var realtimeRevision = 0
+    @Published private(set) var mapViewportDescription = "확대 1.00, 이동 0 0"
+    @Published private(set) var routeOrigin: RailStation?
+    @Published private(set) var routeDestination: RailStation?
+    @Published private(set) var routeOptions: [RailRouteOption] = []
+    @Published private(set) var selectedRouteOptionID: String?
+    @Published private(set) var routeResult: RailJourneyResult?
 
     private let manager = CLLocationManager()
     private let lastLocationKey = "TaptionTrain.lastLocation"
     private let zoomKey = "TaptionTrain.lastZoomDistance"
     private let calendar = Calendar(identifier: .gregorian)
+    private var decodedRouteShapeCache: [String: [[CLLocationCoordinate2D]]] = [:]
+    private var lastPersistedZoomDistance: CLLocationDistance?
+    private lazy var stationByID: [String: RailStation] = Dictionary(
+        grouping: dataset.stations,
+        by: \.id
+    ).compactMapValues(\.first)
 
     override init() {
         super.init()
@@ -102,6 +140,28 @@ final class RailFeatureModel: NSObject, ObservableObject, CLLocationManagerDeleg
         selectedStation?.line
     }
 
+    var activeRouteLineIDs: Set<String> {
+        if let routeResult {
+            return Set(routeResult.legs.map(\.line))
+        }
+        if let selectedRouteLine {
+            return [selectedRouteLine]
+        }
+        return []
+    }
+
+    var activeRouteStationIDs: Set<String> {
+        if let routeResult {
+            return Set(routeResult.legs.flatMap { $0.stations.map(\.id) })
+        }
+        guard let selectedRouteLine else { return [] }
+        return Set(dataset.stations.filter { $0.line == selectedRouteLine }.map(\.id))
+    }
+
+    var hasActiveRoute: Bool {
+        !activeRouteLineIDs.isEmpty
+    }
+
     func startLocationFlow() {
         guard !ProcessInfo.processInfo.arguments.contains("-UITestDisableLocation") else {
             currentLocation = initialCenter
@@ -126,9 +186,162 @@ final class RailFeatureModel: NSObject, ObservableObject, CLLocationManagerDeleg
         locationVersion = UUID()
     }
 
-    func saveZoomDistance(_ distance: CLLocationDistance) {
+    /// Applies one provider snapshot without rebuilding any static map layer.
+    /// A partial snapshot keeps the provider's previous trains; a complete
+    /// snapshot removes only trains belonging to that same provider.
+    func applyRealtimeSnapshot(
+        _ snapshot: RailTrainFeedSnapshot,
+        receivedAt: Date = Date(),
+        freshnessPolicy: RailTrainFreshnessPolicy = .default
+    ) {
+        let previous = Dictionary(
+            grouping: realtimeSnapshot?.trains ?? [],
+            by: \.train
+        ).compactMapValues(\.first)
+        let diff = RailTrainDeltaReconciler.reconcile(
+            previous: previous,
+            snapshot: snapshot,
+            now: receivedAt,
+            freshnessPolicy: freshnessPolicy
+        )
+        let current = diff.current.values.sorted { $0.train < $1.train }
+        realtimeSnapshot = RailTrainFeedSnapshot(
+            source: snapshot.source,
+            generatedAt: snapshot.generatedAt,
+            isComplete: snapshot.isComplete,
+            trains: current
+        )
+        realtimeFeedState = Self.feedState(
+            for: current,
+            now: receivedAt,
+            policy: RailRealtimePollingPolicy(
+                foregroundInterval: freshnessPolicy.freshFor,
+                backgroundInterval: 60,
+                staleAfter: freshnessPolicy.staleAfter,
+                unavailableAfter: max(freshnessPolicy.staleAfter, 120)
+            )
+        )
+        realtimeRevision &+= 1
+    }
+
+    func setRealtimeFeedState(_ state: RailRealtimeFeedState) {
+        realtimeFeedState = state
+    }
+
+    func setMapViewportDescription(_ description: String) {
+        guard mapViewportDescription != description else { return }
+        mapViewportDescription = description
+    }
+
+    func setRouteEndpoint(_ station: RailStation, endpoint: RailRouteEndpoint) {
+        switch endpoint {
+        case .origin:
+            routeOrigin = station
+        case .destination:
+            routeDestination = station
+        }
+        routeOptions = makeRouteOptions()
+        selectedRouteOptionID = nil
+        routeResult = nil
+        selectedStation = nil
+    }
+
+    func selectRouteOption(_ option: RailRouteOption) {
+        guard routeOptions.contains(where: { $0.id == option.id }) else { return }
+        selectedRouteOptionID = option.id
+        routeResult = option.result
+    }
+
+    func clearRoute() {
+        routeOrigin = nil
+        routeDestination = nil
+        routeOptions = []
+        selectedRouteOptionID = nil
+        routeResult = nil
+    }
+
+    private func makeRouteOptions() -> [RailRouteOption] {
+        guard let routeOrigin, let routeDestination else { return [] }
+        return RailRoutePlanner.options(
+            from: routeOrigin,
+            to: routeDestination,
+            dataset: dataset
+        )
+    }
+
+    var realtimeTrainCount: Int {
+        realtimeSnapshot?.trains.count ?? 0
+    }
+
+    var realtimeStatusText: String {
+        switch realtimeFeedState {
+        case .notConfigured:
+            return "실시간 연결 준비 중"
+        case .connecting:
+            return "실시간 확인 중"
+        case .live:
+            return "실시간 \(realtimeTrainCount)대"
+        case .stale:
+            return "실시간 갱신 지연"
+        case .unavailable:
+            return "실시간 정보 없음"
+        }
+    }
+
+    /// Converts provider station/segment progress to a map coordinate. A
+    /// provider may send an exact coordinate; station interpolation is only a
+    /// fallback and must remain labelled as an estimate by the UI.
+    func coordinate(for observation: RailTrainObservation) -> CLLocationCoordinate2D? {
+        if let coordinate = observation.position.coordinate {
+            return coordinate
+        }
+        if let stationID = observation.position.stationID {
+            return stationByID[stationID]?.coordinate
+        }
+        guard let previousID = observation.position.previousStationID,
+              let nextID = observation.position.nextStationID,
+              let previous = stationByID[previousID],
+              let next = stationByID[nextID],
+              let progress = observation.position.segmentProgress else {
+            return nil
+        }
+        return CLLocationCoordinate2D(
+            latitude: previous.lat + (next.lat - previous.lat) * progress,
+            longitude: previous.lon + (next.lon - previous.lon) * progress
+        )
+    }
+
+    /// Returns a renderer coordinate projected onto the bundled vector route.
+    /// Provider GPS points can be a few metres off the track; the map must not
+    /// draw those raw points outside the line, so the last step is always a
+    /// nearest-point projection against that train's service line.
+    func routeSnappedCoordinate(for observation: RailTrainObservation) -> CLLocationCoordinate2D? {
+        guard let raw = coordinate(for: observation) else { return nil }
+        let segments = routeShapeSegments(for: observation.lineID)
+        return RailRouteGeometry.nearestPoint(to: raw, in: segments)
+    }
+
+    private static func feedState(
+        for trains: [RailTrainObservation],
+        now: Date,
+        policy: RailRealtimePollingPolicy
+    ) -> RailRealtimeFeedState {
+        guard !trains.isEmpty else { return .live }
+        let latest = trains.map(\.observedAt).max() ?? .distantPast
+        let age = now.timeIntervalSince(latest)
+        if age > policy.unavailableAfter { return .unavailable }
+        if age > policy.staleAfter { return .stale }
+        return .live
+    }
+
+    func persistZoomDistance(_ distance: CLLocationDistance) {
+        guard distance.isFinite, distance > 0 else { return }
+        if let lastPersistedZoomDistance,
+           abs(distance - lastPersistedZoomDistance) / max(lastPersistedZoomDistance, 1) < 0.05 {
+            return
+        }
+        lastPersistedZoomDistance = distance
         UserDefaults.standard.set(distance, forKey: zoomKey)
-        stage = RailMapStage.resolve(distance: distance)
     }
 
     func openLocationSettings() {
@@ -146,8 +359,8 @@ final class RailFeatureModel: NSObject, ObservableObject, CLLocationManagerDeleg
     }
 
     func isStationActive(_ station: RailStation) -> Bool {
-        guard let selectedRouteLine else { return true }
-        return station.line == selectedRouteLine
+        guard hasActiveRoute else { return false }
+        return activeRouteStationIDs.contains(station.id)
     }
 
     func lineColor(_ lineID: String) -> UIColor {
@@ -166,6 +379,32 @@ final class RailFeatureModel: NSObject, ObservableObject, CLLocationManagerDeleg
             lookup[RailDataLoader.normalized(label)]?.first
                 ?? lookup[RailDataLoader.normalized("\(label)역")]?.first
         }
+    }
+
+    func routeShapeSegments(for lineID: String) -> [[CLLocationCoordinate2D]] {
+        if let cached = decodedRouteShapeCache[lineID] {
+            return cached
+        }
+
+        let shapeSegments = dataset.routeShapes?[lineID] ?? []
+        let decodedSegments = shapeSegments
+            .map { segment in
+                segment.compactMap { pair -> CLLocationCoordinate2D? in
+                    guard pair.count == 2 else { return nil }
+                    return CLLocationCoordinate2D(latitude: pair[0], longitude: pair[1])
+                }
+            }
+            .filter { $0.count > 1 }
+
+        if !decodedSegments.isEmpty {
+            decodedRouteShapeCache[lineID] = decodedSegments
+            return decodedSegments
+        }
+
+        let fallback = routeStations(for: lineID).map(\.coordinate)
+        let result = fallback.count > 1 ? [fallback] : []
+        decodedRouteShapeCache[lineID] = result
+        return result
     }
 
     func routeEndLabels(for station: RailStation) -> (up: String, down: String) {
@@ -245,6 +484,60 @@ final class RailFeatureModel: NSObject, ObservableObject, CLLocationManagerDeleg
     }
 }
 
+/// Small, allocation-free geometry helper used only at realtime snapshot
+/// cadence. It works in a local equirectangular projection, which is accurate
+/// enough for nearest-track selection over the 수도권/천안 extent and keeps
+/// provider coordinates intact in the decoder/model layer.
+enum RailRouteGeometry {
+    static func nearestPoint(
+        to coordinate: CLLocationCoordinate2D,
+        in segments: [[CLLocationCoordinate2D]]
+    ) -> CLLocationCoordinate2D? {
+        guard coordinate.latitude.isFinite, coordinate.longitude.isFinite else {
+            return nil
+        }
+
+        let latitudeScale = cos(coordinate.latitude * .pi / 180)
+        guard latitudeScale.isFinite, latitudeScale > 0 else { return nil }
+
+        func project(_ value: CLLocationCoordinate2D) -> (x: Double, y: Double) {
+            (value.longitude * latitudeScale, value.latitude)
+        }
+
+        let target = project(coordinate)
+        var bestDistance = Double.greatestFiniteMagnitude
+        var best: CLLocationCoordinate2D?
+
+        for segment in segments where segment.count > 1 {
+            for (first, second) in zip(segment, segment.dropFirst()) {
+                let a = project(first)
+                let b = project(second)
+                let dx = b.x - a.x
+                let dy = b.y - a.y
+                let lengthSquared = dx * dx + dy * dy
+                let t: Double
+                if lengthSquared > 0 {
+                    t = min(1, max(0, ((target.x - a.x) * dx + (target.y - a.y) * dy) / lengthSquared))
+                } else {
+                    t = 0
+                }
+
+                let projectedX = a.x + dx * t
+                let projectedY = a.y + dy * t
+                let distance = (target.x - projectedX) * (target.x - projectedX)
+                    + (target.y - projectedY) * (target.y - projectedY)
+                guard distance < bestDistance else { continue }
+                bestDistance = distance
+                best = CLLocationCoordinate2D(
+                    latitude: projectedY,
+                    longitude: projectedX / latitudeScale
+                )
+            }
+        }
+        return best
+    }
+}
+
 enum RailDataLoader {
     static func load() -> RailDataset {
         guard let url = Bundle.main.url(forResource: "metropolitan-rail", withExtension: "json"),
@@ -263,7 +556,11 @@ enum RailDataLoader {
                         lat: 37.5547,
                         lon: 126.9707
                     )
-                ]
+                ],
+                routeShapes: nil,
+                routeShapeSources: nil,
+                shapeSource: nil,
+                colorSource: nil
             )
         }
         return dataset
@@ -279,6 +576,428 @@ enum RailDataLoader {
             .replacingOccurrences(of: ".", with: "")
             .replacingOccurrences(of: "-", with: "")
             .lowercased()
+    }
+}
+
+enum RailVehicleCatalog {
+    private static let seoulMetroSource = "https://news.seoul.go.kr/citybuild/archives/200617"
+    private static let arexSource = "https://www.airportrailroad.com/train/express/guide"
+    private static let arexPolicySource = "https://www.airportrailroad.com/policy/transport"
+
+    static let representativeSpecs: [RailVehicleSpec] = [
+        RailVehicleSpec(
+            id: "seoul-1-4",
+            title: "서울교통공사 대표 전동차",
+            operatorName: "서울교통공사·수도권 공동운행",
+            lineIDs: ["1호선", "2호선", "3호선", "4호선"],
+            carCount: 10,
+            bodyHex: "#edf1f5",
+            accentHex: "#4b5563",
+            designNote: "10량 대표 편성 · 은회색 차체와 노선색 띠",
+            sourceURL: seoulMetroSource,
+            isExpress: false
+        ),
+        RailVehicleSpec(
+            id: "seoul-5-7",
+            title: "서울교통공사 대표 전동차",
+            operatorName: "서울교통공사",
+            lineIDs: ["5호선", "6호선", "7호선"],
+            carCount: 8,
+            bodyHex: "#edf1f5",
+            accentHex: "#4b5563",
+            designNote: "8량 대표 편성 · 은회색 차체와 노선색 띠",
+            sourceURL: seoulMetroSource,
+            isExpress: false
+        ),
+        RailVehicleSpec(
+            id: "seoul-8",
+            title: "서울교통공사 대표 전동차",
+            operatorName: "서울교통공사",
+            lineIDs: ["8호선"],
+            carCount: 6,
+            bodyHex: "#edf1f5",
+            accentHex: "#4b5563",
+            designNote: "6량 대표 편성 · 은회색 차체와 노선색 띠",
+            sourceURL: seoulMetroSource,
+            isExpress: false
+        ),
+        RailVehicleSpec(
+            id: "seoul-9",
+            title: "서울교통공사 대표 전동차",
+            operatorName: "서울교통공사",
+            lineIDs: ["9호선"],
+            carCount: 8,
+            bodyHex: "#edf1f5",
+            accentHex: "#4b5563",
+            designNote: "8량 대표 편성 · 은회색 차체와 노선색 띠",
+            sourceURL: seoulMetroSource,
+            isExpress: false
+        ),
+        RailVehicleSpec(
+            id: "regional-commuter",
+            title: "수도권 광역전철 대표 전동차",
+            operatorName: "운영기관별 상이",
+            lineIDs: [],
+            carCount: 8,
+            bodyHex: "#edf1f5",
+            accentHex: "#4b5563",
+            designNote: "대표 8량 축약 모델 · 실제 편성은 운영기관·차종별 상이",
+            sourceURL: "https://www.korail.com/file/cubedata/COMMON/jfile/202506/20/202506201978c644c7a160.pdf",
+            isExpress: false
+        )
+    ]
+
+    static let airportDirect = RailServiceVariant(
+        id: "arex-direct",
+        title: "공항철도 직통열차",
+        lineID: "공항철도",
+        stationNames: ["서울역", "인천공항1터미널역", "인천공항2터미널역"],
+        carCount: 6,
+        bodyHex: "#17324d",
+        accentHex: "#ef7d32",
+        designNote: "6량 고정 · 지정좌석 · 서울역·인천공항1·2터미널 정차",
+        sourceURL: arexSource,
+        isExpress: true
+    )
+
+    static let airportDirectVehicle = RailVehicleSpec(
+        id: "arex-direct-vehicle",
+        title: "공항철도 직통열차",
+        operatorName: "공항철도㈜",
+        lineIDs: ["공항철도"],
+        carCount: 6,
+        bodyHex: "#17324d",
+        accentHex: "#ef7d32",
+        designNote: "6량 고정 · 지정좌석 · 서울역·인천공항1·2터미널 정차",
+        sourceURL: arexSource,
+        isExpress: true
+    )
+
+    static func spec(for lineID: String) -> RailVehicleSpec {
+        if lineID == "공항철도" {
+            return RailVehicleSpec(
+                id: "arex-local",
+                title: "공항철도 일반열차",
+                operatorName: "공항철도㈜",
+                lineIDs: [lineID],
+                carCount: 6,
+                bodyHex: "#edf1f5",
+                accentHex: "#ef7d32",
+                designNote: "6량 전동차 · 공항철도 일반열차",
+                sourceURL: arexPolicySource,
+                isExpress: false
+            )
+        }
+        if let exact = representativeSpecs.first(where: { $0.lineIDs.contains(lineID) }) {
+            return exact
+        }
+        let count = lineID.contains("경전철") || lineID.contains("우이") || lineID.contains("신림") ? 4 : 8
+        return RailVehicleSpec(
+            id: "regional-(lineID)",
+            title: "수도권 광역전철 대표 전동차",
+            operatorName: "운영기관별 상이",
+            lineIDs: [lineID],
+            carCount: count,
+            bodyHex: "#edf1f5",
+            accentHex: "#4b5563",
+            designNote: "(count)량 축약 모델 · 실제 편성은 운영기관·차종별 상이",
+            sourceURL: representativeSpecs[3].sourceURL,
+            isExpress: false
+        )
+    }
+
+    static func isDirectEndpoint(_ station: RailStation) -> Bool {
+        let name = RailDataLoader.normalized(station.name)
+        return airportDirect.stationNames.contains {
+            RailDataLoader.normalized($0) == name
+        }
+    }
+
+    static func isDirectPair(_ origin: RailStation, _ destination: RailStation) -> Bool {
+        guard isDirectEndpoint(origin), isDirectEndpoint(destination) else { return false }
+        let originName = RailDataLoader.normalized(origin.name)
+        let destinationName = RailDataLoader.normalized(destination.name)
+        let seoul = RailDataLoader.normalized("서울역")
+        let airportNames = Set(airportDirect.stationNames.dropFirst().map(RailDataLoader.normalized))
+        return (originName == seoul && airportNames.contains(destinationName))
+            || (destinationName == seoul && airportNames.contains(originName))
+    }
+}
+
+enum RailRouteEndpoint: Equatable {
+    case origin
+    case destination
+}
+
+enum RailRoutePreference: String, CaseIterable, Identifiable {
+    case fewestTransfers
+    case fewestStops
+    case fastest
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .fewestTransfers: return "최단 환승"
+        case .fewestStops: return "최단 경로"
+        case .fastest: return "최단 시간"
+        }
+    }
+
+    var subtitle: String {
+        switch self {
+        case .fewestTransfers: return "환승 횟수가 가장 적은 경로"
+        case .fewestStops: return "지나는 역이 가장 적은 경로"
+        case .fastest: return "예상 이동 시간이 가장 짧은 경로"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .fewestTransfers: return "arrow.triangle.branch"
+        case .fewestStops: return "point.topleft.down.curvedto.point.bottomright.up"
+        case .fastest: return "clock.fill"
+        }
+    }
+}
+
+struct RailJourneyLeg: Identifiable, Equatable {
+    let id: String
+    let line: String
+    let stations: [RailStation]
+}
+
+struct RailJourneyResult: Identifiable, Equatable {
+    let id: String
+    let origin: RailStation
+    let destination: RailStation
+    let legs: [RailJourneyLeg]
+    let serviceVariantID: String?
+
+    var stopCount: Int {
+        max(0, legs.reduce(0) { $0 + max(0, $1.stations.count - 1) })
+    }
+
+    var transferCount: Int {
+        max(0, legs.count - 1)
+    }
+
+    var estimatedMinutes: Int {
+        if serviceVariantID == RailVehicleCatalog.airportDirect.id {
+            return 43
+        }
+        return max(1, stopCount * 2 + transferCount * 5 + 2)
+    }
+}
+
+struct RailRouteOption: Identifiable, Equatable {
+    let preference: RailRoutePreference
+    let result: RailJourneyResult
+    let serviceVariantID: String?
+
+    init(
+        preference: RailRoutePreference,
+        result: RailJourneyResult,
+        serviceVariantID: String? = nil
+    ) {
+        self.preference = preference
+        self.result = result
+        self.serviceVariantID = serviceVariantID ?? result.serviceVariantID
+    }
+
+    var id: String {
+        "\(preference.rawValue)|\(serviceVariantID ?? "metro")|\(result.id)"
+    }
+
+    var title: String {
+        serviceVariantID == RailVehicleCatalog.airportDirect.id
+            ? RailVehicleCatalog.airportDirect.title
+            : preference.title
+    }
+
+    var subtitle: String {
+        serviceVariantID == RailVehicleCatalog.airportDirect.id
+            ? RailVehicleCatalog.airportDirect.designNote
+            : preference.subtitle
+    }
+
+    var systemImage: String {
+        serviceVariantID == RailVehicleCatalog.airportDirect.id
+            ? "airplane"
+            : preference.systemImage
+    }
+
+    var estimatedMinutes: Int { result.estimatedMinutes }
+}
+
+enum RailRoutePlanner {
+    private struct Edge {
+        let stationID: String
+        let cost: Int
+    }
+
+    static func plan(
+        from origin: RailStation,
+        to destination: RailStation,
+        dataset: RailDataset,
+        preference: RailRoutePreference = .fewestTransfers
+    ) -> RailJourneyResult? {
+        guard origin.id != destination.id else { return nil }
+
+        let stationByID = Dictionary(uniqueKeysWithValues: dataset.stations.map { ($0.id, $0) })
+        var adjacency = Dictionary(
+            uniqueKeysWithValues: dataset.stations.map { ($0.id, [Edge]()) }
+        )
+
+        func addEdge(from first: RailStation, to second: RailStation, isTransfer: Bool) {
+            let cost: Int
+            switch preference {
+            case .fewestTransfers:
+                cost = isTransfer ? 1_000 : 1
+            case .fewestStops:
+                cost = 1
+            case .fastest:
+                cost = isTransfer ? 5 : 2
+            }
+            adjacency[first.id, default: []].append(Edge(stationID: second.id, cost: cost))
+        }
+
+        for line in dataset.lines {
+            let ordered = orderedStations(for: line.id, dataset: dataset)
+            for pair in zip(ordered, ordered.dropFirst()) {
+                addEdge(from: pair.0, to: pair.1, isTransfer: false)
+                addEdge(from: pair.1, to: pair.0, isTransfer: false)
+            }
+        }
+
+        let transferGroups = Dictionary(grouping: dataset.stations) { station in
+            "\(RailDataLoader.normalized(station.name))|\(Int(station.lat * 1000))|\(Int(station.lon * 1000))"
+        }
+        for group in transferGroups.values where Set(group.map(\.line)).count > 1 {
+            for first in group {
+                for second in group where first.id != second.id {
+                    addEdge(from: first, to: second, isTransfer: true)
+                }
+            }
+        }
+
+        guard adjacency[origin.id] != nil, adjacency[destination.id] != nil else { return nil }
+        var distances = Dictionary(
+            uniqueKeysWithValues: adjacency.keys.map { ($0, Int.max) }
+        )
+        var previous: [String: String] = [:]
+        var remaining = Set(adjacency.keys)
+        distances[origin.id] = 0
+
+        while let current = remaining.min(by: {
+            (distances[$0] ?? Int.max) < (distances[$1] ?? Int.max)
+        }) {
+            remaining.remove(current)
+            guard let currentDistance = distances[current], currentDistance < Int.max else { break }
+            if current == destination.id { break }
+            for edge in adjacency[current, default: []] where remaining.contains(edge.stationID) {
+                let nextDistance = currentDistance + edge.cost
+                guard nextDistance < (distances[edge.stationID] ?? Int.max) else { continue }
+                distances[edge.stationID] = nextDistance
+                previous[edge.stationID] = current
+            }
+        }
+
+        guard distances[destination.id] ?? Int.max < Int.max else { return nil }
+        var pathIDs = [destination.id]
+        var current = destination.id
+        while current != origin.id {
+            guard let parent = previous[current] else { return nil }
+            current = parent
+            pathIDs.append(current)
+        }
+        let path = pathIDs.reversed().compactMap { stationByID[$0] }
+        guard path.count == pathIDs.count else { return nil }
+
+        var legs: [RailJourneyLeg] = []
+        var currentLine = path[0].line
+        var currentStations = [path[0]]
+        for station in path.dropFirst() {
+            if station.line == currentLine {
+                currentStations.append(station)
+            } else {
+                legs.append(
+                    RailJourneyLeg(
+                        id: "\(currentLine)-\(legs.count)",
+                        line: currentLine,
+                        stations: currentStations
+                    )
+                )
+                currentLine = station.line
+                currentStations = [station]
+            }
+        }
+        legs.append(
+            RailJourneyLeg(
+                id: "\(currentLine)-\(legs.count)",
+                line: currentLine,
+                stations: currentStations
+            )
+        )
+
+        return RailJourneyResult(
+            id: "\(origin.id)->\(destination.id)|\(pathIDs.reversed().joined(separator: ","))",
+            origin: origin,
+            destination: destination,
+            legs: legs,
+            serviceVariantID: nil
+        )
+    }
+
+    static func options(
+        from origin: RailStation,
+        to destination: RailStation,
+        dataset: RailDataset
+    ) -> [RailRouteOption] {
+        var options: [RailRouteOption] = RailRoutePreference.allCases.compactMap { preference in
+            guard let result = plan(
+                from: origin,
+                to: destination,
+                dataset: dataset,
+                preference: preference
+            ) else { return nil }
+            return RailRouteOption(preference: preference, result: result)
+        }
+
+        if RailVehicleCatalog.isDirectPair(origin, destination) {
+            let direct = RailJourneyResult(
+                id: "\(origin.id)->\(destination.id)|arex-direct",
+                origin: origin,
+                destination: destination,
+                legs: [
+                    RailJourneyLeg(
+                        id: "arex-direct-0",
+                        line: RailVehicleCatalog.airportDirect.lineID,
+                        stations: [origin, destination]
+                    )
+                ],
+                serviceVariantID: RailVehicleCatalog.airportDirect.id
+            )
+            options.append(
+                RailRouteOption(
+                    preference: .fastest,
+                    result: direct,
+                    serviceVariantID: RailVehicleCatalog.airportDirect.id
+                )
+            )
+        }
+        return options
+    }
+
+    private static func orderedStations(for lineID: String, dataset: RailDataset) -> [RailStation] {
+        let rows = dataset.stations.filter { $0.line == lineID }
+        let lookup = Dictionary(grouping: rows, by: { RailDataLoader.normalized($0.name) })
+        let labels = dataset.routeLabels[lineID] ?? []
+        let ordered = labels.compactMap { label in
+            lookup[RailDataLoader.normalized(label)]?.first
+                ?? lookup[RailDataLoader.normalized("\(label)역")]?.first
+        }
+        return ordered.count >= 2 ? ordered : rows
     }
 }
 
@@ -344,6 +1063,9 @@ final class RailStationAnnotationView: MKAnnotationView {
 
     func configure(with annotation: RailStationAnnotation, color: UIColor) {
         self.annotation = annotation
+        frame = annotation.showsLabel
+            ? CGRect(x: 0, y: 0, width: 86, height: 34)
+            : CGRect(x: 0, y: 0, width: 14, height: 14)
         dot.backgroundColor = annotation.active ? color : .systemGray3
         label.text = annotation.station.name.replacingOccurrences(of: "역", with: "")
         label.isHidden = !annotation.showsLabel
@@ -361,7 +1083,7 @@ final class RailCurrentLocationAnnotationView: MKAnnotationView {
         super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
         frame = CGRect(x: 0, y: 0, width: 32, height: 32)
         layer.cornerRadius = 16
-        layer.backgroundColor = UIColor.systemBlue.cgColor
+        layer.backgroundColor = UIColor.label.cgColor
         layer.borderColor = UIColor.white.cgColor
         layer.borderWidth = 4
         layer.shadowColor = UIColor.black.cgColor
@@ -377,9 +1099,109 @@ final class RailCurrentLocationAnnotationView: MKAnnotationView {
     }
 }
 
+/// Persistent, renderer-only marker. Its identity survives snapshots so a
+/// provider update changes coordinates in place instead of remove/add churn.
+final class RailTrainAnnotation: NSObject, MKAnnotation {
+    let train: RailTrainID
+    private(set) var observation: RailTrainObservation
+    dynamic var coordinate: CLLocationCoordinate2D
+
+    var title: String? {
+        "열차 \(observation.trainID)"
+    }
+
+    var subtitle: String? {
+        switch observation.status {
+        case .realTime: return "실시간"
+        case .scheduleEstimate: return "시간표 추정"
+        case .stale: return "마지막 확인"
+        case .unavailable: return "정보 없음"
+        }
+    }
+
+    init(train: RailTrainObservation, coordinate: CLLocationCoordinate2D) {
+        self.train = train.train
+        self.observation = train
+        self.coordinate = coordinate
+        super.init()
+    }
+
+    func update(
+        with observation: RailTrainObservation,
+        coordinate: CLLocationCoordinate2D
+    ) {
+        self.observation = observation
+        self.coordinate = coordinate
+    }
+}
+
+final class RailTrainAnnotationView: MKAnnotationView {
+    static let reuseIdentifier = "RailTrainAnnotationView"
+
+    private let dot = UIView()
+    private let direction = UIImageView()
+
+    override init(annotation: MKAnnotation?, reuseIdentifier: String?) {
+        super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
+        frame = CGRect(x: 0, y: 0, width: 24, height: 24)
+        centerOffset = CGPoint(x: 0, y: -2)
+        dot.translatesAutoresizingMaskIntoConstraints = false
+        dot.layer.cornerRadius = 8
+        dot.layer.borderWidth = 2
+        dot.layer.borderColor = UIColor.white.cgColor
+        direction.translatesAutoresizingMaskIntoConstraints = false
+        direction.contentMode = .scaleAspectFit
+        direction.tintColor = .white
+        addSubview(dot)
+        addSubview(direction)
+        NSLayoutConstraint.activate([
+            dot.centerXAnchor.constraint(equalTo: centerXAnchor),
+            dot.centerYAnchor.constraint(equalTo: centerYAnchor),
+            dot.widthAnchor.constraint(equalToConstant: 16),
+            dot.heightAnchor.constraint(equalToConstant: 16),
+            direction.centerXAnchor.constraint(equalTo: dot.centerXAnchor),
+            direction.centerYAnchor.constraint(equalTo: dot.centerYAnchor),
+            direction.widthAnchor.constraint(equalToConstant: 10),
+            direction.heightAnchor.constraint(equalToConstant: 10)
+        ])
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        nil
+    }
+
+    func configure(with annotation: RailTrainAnnotation, color: UIColor) {
+        self.annotation = annotation
+        let markerColor: UIColor
+        switch annotation.observation.status {
+        case .realTime:
+            markerColor = color
+        case .scheduleEstimate:
+            markerColor = .systemOrange
+        case .stale:
+            markerColor = .systemGray
+        case .unavailable:
+            markerColor = .systemGray3
+        }
+        dot.backgroundColor = markerColor
+        direction.image = UIImage(
+            systemName: annotation.observation.direction == .down
+                || annotation.observation.direction == .counterclockwise
+                ? "chevron.down"
+                : "chevron.up"
+        )
+        accessibilityLabel = annotation.title
+        accessibilityValue = annotation.subtitle
+        isEnabled = annotation.observation.status != .unavailable
+        alpha = annotation.observation.status == .stale ? 0.62 : 1
+    }
+}
+
 struct StationScheduleView: View {
     @ObservedObject var model: RailFeatureModel
     let station: RailStation
+    let openRoute: () -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var now = Date()
     @State private var highlightedID: String?
@@ -405,6 +1227,22 @@ struct StationScheduleView: View {
             .navigationTitle(station.displayName)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItemGroup(placement: .topBarLeading) {
+                    Button("출발") {
+                        model.setRouteEndpoint(station, endpoint: .origin)
+                        dismiss()
+                        openRoute()
+                    }
+                    .accessibilityIdentifier("schedule.originButton")
+
+                    Button("도착") {
+                        model.setRouteEndpoint(station, endpoint: .destination)
+                        dismiss()
+                        openRoute()
+                    }
+                    .disabled(model.routeOrigin == nil || model.routeOrigin?.id == station.id)
+                    .accessibilityIdentifier("schedule.destinationButton")
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("닫기") { dismiss() }
                 }
@@ -425,8 +1263,14 @@ struct StationScheduleView: View {
             model.moveSelectedDateToToday()
         } label: {
             HStack {
-                Text(dateText(model.selectedDate))
-                    .font(.system(size: 17, weight: .bold, design: .rounded))
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(dateText(model.selectedDate))
+                        .font(.system(size: 17, weight: .bold, design: .rounded))
+                    Text(timeText(now))
+                        .font(.system(size: 15, weight: .semibold, design: .rounded).monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .accessibilityLabel("현재 시각 \(timeText(now))")
+                }
                 Spacer()
                 Text(model.dayType(for: model.selectedDate))
                     .font(.caption.weight(.semibold))
@@ -588,6 +1432,13 @@ struct StationScheduleView: View {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "ko_KR")
         formatter.dateFormat = "HH:mm:ss"
+        return formatter.string(from: date)
+    }
+
+    private func timeText(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "ko_KR")
+        formatter.dateFormat = "HH:mm"
         return formatter.string(from: date)
     }
 }

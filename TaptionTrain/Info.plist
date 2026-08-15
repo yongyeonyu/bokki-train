@@ -24,6 +24,19 @@
     <string>$(ADMOB_APPLICATION_ID)</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.travel</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSExceptionDomains</key>
+		<dict>
+			<key>swopenapi.seoul.go.kr</key>
+			<dict>
+				<key>NSExceptionAllowsInsecureHTTPLoads</key>
+				<true/>
+				<key>NSIncludesSubdomains</key>
+				<false/>
+			</dict>
+		</dict>
+	</dict>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>현재 위치 주변의 수도권 철도역과 노선을 먼저 보여주기 위해 위치 권한을 사용합니다.</string>
 	<key>SKAdNetworkItems</key>

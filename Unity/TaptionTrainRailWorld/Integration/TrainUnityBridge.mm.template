@@ -1,0 +1,56 @@
+#import "TrainUnityBridge.h"
+
+// This source is deliberately a template, not an app-target source: the
+// framework header exists only after this project's own iOS export is linked.
+#import <UnityFramework/UnityFramework.h>
+
+@implementation TrainUnityBridge {
+    UnityFramework *_unityFramework;
+}
+
+- (BOOL)isReady {
+    return _unityFramework != nil;
+}
+
+- (BOOL)startEmbeddedWithLaunchOptions:(NSDictionary *)launchOptions {
+    if (_unityFramework != nil) {
+        return YES;
+    }
+
+    _unityFramework = [UnityFramework getInstance];
+    if (_unityFramework == nil) {
+        return NO;
+    }
+
+    // The Data bundle must come from the exact same iOS export as this
+    // UnityFramework target. The host app's bundle identifier remains
+    // com.taption.train; never copy Tycoon Data here.
+    [_unityFramework setDataBundleId:[[NSBundle mainBundle] bundleIdentifier]];
+    [_unityFramework runEmbeddedWithArgc:0 argv:NULL appLaunchOpts:launchOptions ?: @{}];
+    return YES;
+}
+
+- (void)sendDatasetJSON:(NSString *)json {
+    [self sendMethod:@"ReceiveDatasetJson" payload:json];
+}
+
+- (void)sendRealtimeJSON:(NSString *)json {
+    [self sendMethod:@"ReceiveRealtimeJson" payload:json];
+}
+
+- (void)selectStationID:(NSString *)stationID {
+    [self sendMethod:@"SelectStation" payload:stationID];
+}
+
+- (void)setDetailLevel:(NSString *)level {
+    [self sendMethod:@"SetDetailLevel" payload:level];
+}
+
+- (void)sendMethod:(NSString *)method payload:(NSString *)payload {
+    if (_unityFramework == nil || payload.length == 0) {
+        return;
+    }
+    UnitySendMessage("TaptionTrainRailWorldBridge", method.UTF8String, payload.UTF8String);
+}
+
+@end

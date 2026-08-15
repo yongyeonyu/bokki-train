@@ -41,6 +41,11 @@ final class TaptionTrainUITests: XCTestCase {
         map.pinch(withScale: 2.0, velocity: 1.0)
         let valueAfterPinch = waitForValueChange(of: map, from: valueAfterPan)
         XCTAssertNotNil(valueAfterPinch)
+
+        let zoomIn = app.buttons["map.zoomIn"]
+        XCTAssertTrue(zoomIn.waitForExistence(timeout: 2))
+        zoomIn.tap()
+        XCTAssertNotNil(waitForValueChange(of: map, from: valueAfterPinch))
     }
 
     private func waitForValueChange(

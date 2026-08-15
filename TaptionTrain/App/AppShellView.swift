@@ -31,13 +31,13 @@ struct AppShellView: View {
         case .home:
             HomeMapView(model: railModel) {
                 isInfoPresented = true
+            } openRoute: {
+                selectedTab = .route
             }
         case .route:
-            PlaceholderFeatureView(
-                title: "경로",
-                message: "출발역과 도착역을 잇는 경로 탐색을 준비하고 있어요.",
-                systemImage: "arrow.triangle.turn.up.right.diamond.fill"
-            )
+            RoutePlannerView(model: railModel) {
+                selectedTab = .home
+            }
         case .watch:
             PlaceholderFeatureView(
                 title: "관전",

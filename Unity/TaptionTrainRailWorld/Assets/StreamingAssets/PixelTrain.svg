@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 16" shape-rendering="crispEdges">
+  <!-- Train car: the renderer repeats this SVG twice as a two-car consist. -->
+  <rect x="1" y="2" width="30" height="12" fill="#101827" data-role="outline"/>
+  <rect x="3" y="4" width="26" height="8" fill="#F5F8FF" data-role="body"/>
+  <!-- The native line colour replaces this neutral stripe at runtime. -->
+  <rect x="4" y="5" width="24" height="2" fill="#FFFFFF" data-role="line"/>
+  <rect x="6" y="8" width="5" height="2" fill="#47C7F5" data-role="window"/>
+  <rect x="13" y="8" width="5" height="2" fill="#47C7F5" data-role="window"/>
+  <rect x="20" y="8" width="5" height="2" fill="#47C7F5" data-role="window"/>
+  <!-- Freshness/status tint replaces this pixel at runtime. -->
+  <rect x="28" y="5" width="2" height="2" fill="#1AA65C" data-role="status"/>
+</svg>

@@ -1,0 +1,19 @@
+#import <Foundation/Foundation.h>
+
+NS_ASSUME_NONNULL_BEGIN
+
+/// Add this pair to the native host only after the Train-specific Unity export
+/// has been generated and its UnityFramework target is linked by Xcode.
+@interface TrainUnityBridge : NSObject
+
+@property (nonatomic, readonly, getter=isReady) BOOL ready;
+
+- (BOOL)startEmbeddedWithLaunchOptions:(nullable NSDictionary *)launchOptions;
+- (void)sendDatasetJSON:(NSString *)json;
+- (void)sendRealtimeJSON:(NSString *)json;
+- (void)selectStationID:(NSString *)stationID;
+- (void)setDetailLevel:(NSString *)level;
+
+@end
+
+NS_ASSUME_NONNULL_END
