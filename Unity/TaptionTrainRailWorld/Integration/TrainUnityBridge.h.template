@@ -1,4 +1,5 @@
 #import <Foundation/Foundation.h>
+#import <UIKit/UIKit.h>
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -9,11 +10,48 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, readonly, getter=isReady) BOOL ready;
 
 - (BOOL)startEmbeddedWithLaunchOptions:(nullable NSDictionary *)launchOptions;
+- (BOOL)startFullScreenWithLaunchOptions:(nullable NSDictionary *)launchOptions;
+- (void)leaveFullScreen;
+- (void)applicationDidBecomeActive;
+- (void)applicationWillResignActive;
+- (void)applicationDidEnterBackground;
+- (void)applicationWillEnterForeground;
+- (void)unload;
 - (void)sendDatasetJSON:(NSString *)json;
 - (void)sendRealtimeJSON:(NSString *)json;
+- (void)sendTrainProgressJSON:(NSString *)json;
 - (void)selectStationID:(NSString *)stationID;
 - (void)setDetailLevel:(NSString *)level;
+- (void)sendViewportJSON:(NSString *)json;
+- (void)sendMapCommand:(NSString *)command;
 
 @end
+
+/// JSON contract sent to RailWorldBridge.
+///
+/// Dataset:
+/// {
+///   "bundleDate":"YYYY-MM-DD",
+///   "lines":[{"id":"1","colorHex":"#0052A4"}],
+///   "stations":[{"id":"1|station","name":"역","line":"1",
+///                 "lat":37.5,"lon":127.0,"isMajor":true,"isTransfer":false}],
+///   "routeShapes":[{"lineID":"1","segments":[[
+///     {"lat":37.5,"lon":127.0},{"lat":37.51,"lon":127.01}
+///   ]]}]
+/// }
+///
+/// Realtime/schedule estimate:
+/// {"trains":[{"stableID":"TOPIS|123","lineID":"1","lat":37.5,
+///   "lon":127.0,"direction":"up","status":"realTime"}]}
+///
+/// Optional bounded phase correction (never a free-space coordinate):
+/// {"trains":[{"stableID":"TOPIS|123","sampledAt":0,"progress":0.5}]}
+///
+/// Coordinates must be finite Korean lat/lon values. The host resolves a
+/// station row to the exact bundled route coordinate; Unity projects every
+/// accepted train onto its line's supplied segment and drops off-route rows.
+///
+/// Viewport commands: `zoomIn`, `zoomOut`, or `reset`. These only alter the
+/// camera and never rebuild the vector network or train state.
 
 NS_ASSUME_NONNULL_END

@@ -5,6 +5,7 @@ final class TaptionTrainUITests: XCTestCase {
 
     override func setUpWithError() throws {
         continueAfterFailure = false
+        XCUIDevice.shared.orientation = .portrait
         app = XCUIApplication()
         app.launchArguments.append("-UITestDisableAds")
         app.launchArguments.append("-UITestHoldSplash")
@@ -46,6 +47,29 @@ final class TaptionTrainUITests: XCTestCase {
         XCTAssertTrue(zoomIn.waitForExistence(timeout: 2))
         zoomIn.tap()
         XCTAssertNotNil(waitForValueChange(of: map, from: valueAfterPinch))
+    }
+
+    func testUnityRailSurfaceCapture() {
+        app.launch()
+
+        XCTAssertTrue(
+            app.descendants(matching: .any)["launch.trainLogo"]
+                .waitForExistence(timeout: 2)
+        )
+        let railWorld = app.descendants(matching: .any)["home.unityRailMap"]
+        XCTAssertTrue(railWorld.waitForExistence(timeout: 8))
+
+        // Verify the native host made it past the launch overlay before
+        // treating a Unity surface as screen evidence. XCUIScreen can capture
+        // the device's foreground after the test host tears down, while the
+        // app-scoped screenshot below stays bound to Taption Train.
+        XCTAssertTrue(app.staticTexts["수도권 전체"].waitForExistence(timeout: 8))
+        RunLoop.current.run(until: Date().addingTimeInterval(2))
+
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = "unity-rail-surface"
+        attachment.lifetime = .keepAlways
+        add(attachment)
     }
 
     private func waitForValueChange(

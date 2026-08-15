@@ -43,6 +43,26 @@ final class RailRealtimeSnapshotTests: XCTestCase {
         XCTAssertEqual(train.status, .realTime)
     }
 
+    func testDecoderCarriesOperationalEndpointsAndNextUpdate() throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let data = Data(
+            """
+            {"source":"TOPIS","generatedAt":1800000000,"trains":[{
+              "trainID":"T-1","lineID":"2호선","stationID":"201",
+              "previousStationID":"201","nextStationID":"202",
+              "segmentProgress":0.25,"nextUpdateAt":1800000030,
+              "observedAt":1800000000,"status":"live"
+            }]}
+            """.utf8
+        )
+        let train = try XCTUnwrap(RailTrainSnapshotDecoder.decode(data, receivedAt: now).trains.first)
+        XCTAssertEqual(train.train.stableValue, "TOPIS::T-1")
+        XCTAssertEqual(train.position.previousStationID, "201")
+        XCTAssertEqual(train.position.nextStationID, "202")
+        XCTAssertEqual(train.position.segmentProgress, 0.25)
+        XCTAssertEqual(train.nextUpdateAt, now.addingTimeInterval(30))
+    }
+
     func testCompleteSnapshotRemovesOnlyItsOwnSourceAndPartialSnapshotDoesNotRemove() {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         let policy = RailTrainFreshnessPolicy(freshFor: 30, staleAfter: 120)
@@ -174,6 +194,139 @@ final class RailRealtimeSnapshotTests: XCTestCase {
         XCTAssertEqual(model.realtimeSnapshot?.trains.first?.train, observation.train)
     }
 
+    func testHybridSnapshotKeepsTOPISRowsAndAddsOnlyUncoveredScheduleLines() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let realtime = observation(source: "TOPIS", value: "live-2", observedAt: now)
+        let sameLineEstimate = observation(source: "SCHEDULE", value: "estimate-2", observedAt: now)
+        let fallbackEstimate = RailTrainObservation(
+            train: .init(source: "SCHEDULE", value: "estimate-1"),
+            lineID: "1호선",
+            direction: .up,
+            position: .init(stationID: "1호선|서울"),
+            observedAt: now,
+            receivedAt: now,
+            freshness: .fresh,
+            status: .realTime
+        )
+
+        let hybrid = RailHybridSnapshotComposer.compose(
+            realtime: RailTrainFeedSnapshot(
+                source: "TOPIS",
+                generatedAt: now,
+                isComplete: false,
+                trains: [realtime],
+                coveredLineIDs: ["2호선"]
+            ),
+            schedule: RailTrainFeedSnapshot(
+                source: "SCHEDULE",
+                generatedAt: now,
+                isComplete: true,
+                trains: [sameLineEstimate, fallbackEstimate]
+            ),
+            allLineIDs: ["1호선", "2호선"]
+        )
+
+        XCTAssertEqual(hybrid.trains.first(where: { $0.train == realtime.train }), realtime)
+        XCTAssertNil(hybrid.trains.first(where: { $0.train == sameLineEstimate.train }))
+        XCTAssertEqual(
+            hybrid.trains.first(where: { $0.train == fallbackEstimate.train })?.status,
+            .scheduleEstimate
+        )
+    }
+
+    func testHybridFallbackReplacesStaleTOPISRowWhenScheduleCoversFailedLine() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let staleLiveOne = observation(source: "TOPIS", value: "old-1", observedAt: now)
+        let currentLiveTwo = observation(source: "TOPIS", value: "live-2", observedAt: now)
+        let estimateOne = RailTrainObservation(
+            train: .init(source: "SCHEDULE", value: "estimate-1"),
+            lineID: "1호선",
+            direction: .up,
+            position: .init(stationID: "1호선|서울"),
+            observedAt: now,
+            receivedAt: now,
+            freshness: .fresh,
+            status: .scheduleEstimate
+        )
+
+        let hybrid = RailHybridSnapshotComposer.compose(
+            realtime: .init(
+                source: "TOPIS",
+                generatedAt: now,
+                isComplete: false,
+                trains: [currentLiveTwo],
+                coveredLineIDs: ["2호선"]
+            ),
+            schedule: .init(
+                source: "SCHEDULE",
+                generatedAt: now,
+                isComplete: true,
+                trains: [estimateOne],
+                coveredLineIDs: ["1호선"]
+            ),
+            allLineIDs: ["1호선", "2호선"]
+        )
+
+        XCTAssertTrue(hybrid.replacementSources?.contains("TOPIS") == true)
+        let diff = RailTrainDeltaReconciler.reconcile(
+            previous: [staleLiveOne.train: staleLiveOne],
+            snapshot: hybrid,
+            now: now
+        )
+        XCTAssertEqual(diff.removed, [staleLiveOne.train])
+        XCTAssertNotNil(diff.current[estimateOne.train])
+    }
+
+    func testHybridCompleteReplacementRemovesEstimateWhenTOPISLaterCoversItsLine() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let liveTwo = observation(source: "TOPIS", value: "live-2", observedAt: now)
+        let estimatedOne = RailTrainObservation(
+            train: .init(source: "SCHEDULE", value: "estimate-1"),
+            lineID: "1호선",
+            direction: .up,
+            position: .init(stationID: "1호선|서울"),
+            observedAt: now,
+            receivedAt: now,
+            freshness: .fresh,
+            status: .scheduleEstimate
+        )
+        let model = RailFeatureModel()
+        model.applyRealtimeSnapshot(
+            RailHybridSnapshotComposer.compose(
+                realtime: .init(
+                    source: "TOPIS",
+                    generatedAt: now,
+                    isComplete: true,
+                    trains: [liveTwo],
+                    coveredLineIDs: ["2호선"]
+                ),
+                schedule: .init(source: "SCHEDULE", generatedAt: now, isComplete: true, trains: [estimatedOne]),
+                allLineIDs: ["1호선", "2호선"]
+            ),
+            receivedAt: now
+        )
+        XCTAssertNotNil(model.realtimeSnapshot?.trains.first(where: { $0.train == estimatedOne.train }))
+
+        let later = now.addingTimeInterval(10)
+        model.applyRealtimeSnapshot(
+            RailHybridSnapshotComposer.compose(
+                realtime: .init(
+                    source: "TOPIS",
+                    generatedAt: later,
+                    isComplete: true,
+                    trains: [liveTwo],
+                    coveredLineIDs: ["1호선", "2호선"]
+                ),
+                schedule: .init(source: "SCHEDULE", generatedAt: later, isComplete: true, trains: []),
+                allLineIDs: ["1호선", "2호선"]
+            ),
+            receivedAt: later
+        )
+
+        XCTAssertNotNil(model.realtimeSnapshot?.trains.first(where: { $0.train == liveTwo.train }))
+        XCTAssertNil(model.realtimeSnapshot?.trains.first(where: { $0.train == estimatedOne.train }))
+    }
+
     func testSeoulPayloadMapsStationRowsToOnRouteObservation() throws {
         let receivedAt = Date(timeIntervalSince1970: 1_786_716_000)
         let data = Data(
@@ -208,6 +361,57 @@ final class RailRealtimeSnapshotTests: XCTestCase {
         XCTAssertEqual(train.position.stationID, "2호선|강남")
         XCTAssertEqual(train.direction, .up)
         XCTAssertEqual(train.status, .realTime)
+    }
+
+    func testTOPISOperationalStatusesResolveAdjacentStationsWithoutUsingTerminalName() throws {
+        let receivedAt = Date(timeIntervalSince1970: 1_786_716_000)
+        func decoded(status: String) throws -> RailTrainObservation {
+            let data = Data(
+                """
+                {
+                  "realtimePositionList": [{
+                    "subwayNm": "2호선",
+                    "statnNm": "현재역",
+                    "statnTnm": "종착역이지다음역이아님",
+                    "trainNo": "2042-\(status)",
+                    "updnLine": "내선",
+                    "trainSttus": "\(status)",
+                    "lastRecptnDt": "2026-08-14 23:00:00"
+                  }]
+                }
+                """.utf8
+            )
+            return try XCTUnwrap(
+                SeoulSubwayRealtimePayloadDecoder.decode(
+                    data,
+                    lineID: "2호선",
+                    apiLineName: "2호선",
+                    receivedAt: receivedAt,
+                    stationID: { _, _ in "current" },
+                    adjacentStations: { _, _ in (previous: "previous", next: "next") }
+                ).first
+            )
+        }
+
+        let entering = try decoded(status: "0")
+        XCTAssertEqual(entering.position.previousStationID, "previous")
+        XCTAssertEqual(entering.position.nextStationID, "current")
+        XCTAssertEqual(entering.position.segmentProgress, 0.82)
+
+        let arriving = try decoded(status: "1")
+        XCTAssertEqual(arriving.position.previousStationID, "previous")
+        XCTAssertEqual(arriving.position.nextStationID, "current")
+        XCTAssertEqual(arriving.position.segmentProgress, 1)
+
+        let departing = try decoded(status: "2")
+        XCTAssertEqual(departing.position.previousStationID, "current")
+        XCTAssertEqual(departing.position.nextStationID, "next")
+        XCTAssertEqual(departing.position.segmentProgress, 0.04)
+
+        let previousDeparture = try decoded(status: "3")
+        XCTAssertEqual(previousDeparture.position.previousStationID, "current")
+        XCTAssertEqual(previousDeparture.position.nextStationID, "next")
+        XCTAssertEqual(previousDeparture.position.segmentProgress, 0.20)
     }
 
     func testTOPISStationObservationSnapsOnlyToItsResolvedLineVector() throws {
@@ -252,6 +456,98 @@ final class RailRealtimeSnapshotTests: XCTestCase {
             freshness: observation.freshness,
             status: observation.status
         )))
+    }
+
+    func testOperationEndpointsTakePrecedenceOverStaleStationCoordinate() throws {
+        let model = RailFeatureModel()
+        let stations = Array(model.routeStations(for: "2호선").prefix(2))
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let observation = RailTrainObservation(
+            train: .init(source: "TOPIS", value: "motion"),
+            lineID: "2호선",
+            direction: .up,
+            position: .init(
+                stationID: stations[0].id,
+                previousStationID: stations[0].id,
+                nextStationID: stations[1].id,
+                segmentProgress: 0.5,
+                latitude: stations[0].lat,
+                longitude: stations[0].lon
+            ),
+            observedAt: now,
+            receivedAt: now,
+            freshness: .fresh,
+            status: .realTime
+        )
+        let coordinate = try XCTUnwrap(model.coordinate(for: observation))
+        XCTAssertEqual(coordinate.latitude, (stations[0].lat + stations[1].lat) / 2, accuracy: 0.000001)
+        XCTAssertEqual(coordinate.longitude, (stations[0].lon + stations[1].lon) / 2, accuracy: 0.000001)
+    }
+
+    func testScheduleEstimateKeepsSafeSuppliedVectorCoordinate() throws {
+        let model = RailFeatureModel()
+        let stations = Array(model.routeStations(for: "2호선").prefix(3))
+        let vectorCoordinate = try XCTUnwrap(
+            model.routeShapeSegments(for: "2호선").first?.dropFirst().first
+        )
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let observation = RailTrainObservation(
+            train: .init(source: "SCHEDULE", value: "vector-position"),
+            lineID: "2호선",
+            direction: .up,
+            position: .init(
+                previousStationID: stations[0].id,
+                nextStationID: stations[1].id,
+                segmentProgress: 0.5,
+                latitude: vectorCoordinate.latitude,
+                longitude: vectorCoordinate.longitude
+            ),
+            observedAt: now,
+            receivedAt: now,
+            scheduleWindow: .init(startAt: now.addingTimeInterval(-4), endAt: now.addingTimeInterval(4)),
+            freshness: .fresh,
+            status: .scheduleEstimate
+        )
+
+        let coordinate = try XCTUnwrap(model.coordinate(for: observation))
+        XCTAssertEqual(coordinate.latitude, vectorCoordinate.latitude, accuracy: 0.000001)
+        XCTAssertEqual(coordinate.longitude, vectorCoordinate.longitude, accuracy: 0.000001)
+    }
+
+    @MainActor
+    func testScheduleEstimateRefreshPreservesWindowAndUnityIdentityPayload() throws {
+        let model = RailFeatureModel()
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let coordinate = try XCTUnwrap(model.routeShapeSegments(for: "2호선").first?.first)
+        let window = RailTrainScheduleWindow(
+            startAt: now.addingTimeInterval(-4),
+            endAt: now.addingTimeInterval(4)
+        )
+        let source = RailTrainObservation(
+            train: .init(source: "SCHEDULE", value: "bridge-window"),
+            lineID: "2호선",
+            direction: .clockwise,
+            position: .init(latitude: coordinate.latitude, longitude: coordinate.longitude),
+            observedAt: now,
+            receivedAt: now,
+            scheduleWindow: window,
+            freshness: .fresh,
+            status: .scheduleEstimate
+        )
+        let refreshed = source.refreshed(at: now.addingTimeInterval(8), policy: .init(freshFor: 30, staleAfter: 120))
+        XCTAssertEqual(refreshed.scheduleWindow, window)
+
+        model.applyRealtimeSnapshot(.init(source: "SCHEDULE", generatedAt: now, isComplete: true, trains: [refreshed]), receivedAt: now.addingTimeInterval(8))
+        let json = try XCTUnwrap(UnityRailWorldRuntime.realtimeJSON(from: model))
+        let root = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])
+        let payload = try XCTUnwrap((root["trains"] as? [[String: Any]])?.first)
+        XCTAssertEqual(payload["stableID"] as? String, "SCHEDULE::bridge-window")
+        XCTAssertEqual(payload["status"] as? String, RailTrainStatus.scheduleEstimate.rawValue)
+        XCTAssertEqual(payload["direction"] as? String, RailTrainDirection.clockwise.rawValue)
+        XCTAssertEqual(payload["scheduleWindow"] as? [String: Double], [
+            "startAt": window.startAt.timeIntervalSince1970,
+            "endAt": window.endAt.timeIntervalSince1970
+        ])
     }
 
     func testSeoulPayloadTreatsNoDataAsSuccessfulEmptyResponse() throws {

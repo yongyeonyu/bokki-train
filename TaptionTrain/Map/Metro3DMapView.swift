@@ -36,7 +36,7 @@ struct Metro3DMapView: UIViewRepresentable {
 }
 
 final class Metro3DSceneView: SCNView, UIGestureRecognizerDelegate {
-    private enum StationLOD {
+    private enum StationLOD: Equatable {
         case overview
         case standard
         case detail
@@ -73,11 +73,19 @@ final class Metro3DSceneView: SCNView, UIGestureRecognizerDelegate {
     private var stationLOD: StationLOD = .overview
     private var routeStrokeBucket = -1
     private var lastScreenMetricsScale: Float = -1
+    private var lastAppliedTrainCameraScale: Float = -1
+    private var lastInteractiveMetricScale: Float = -1
+    private var cameraDisplayLink: CADisplayLink?
+    private var hasPendingCameraPresentation = false
+    private var pendingScreenMetricsUpdate = false
+    private var pendingForcedScreenMetricsUpdate = false
+    private var pendingLabelLayoutUpdate = false
     private var hasAppliedInitialLayout = false
     private var trainNodesByID: [String: SCNNode] = [:]
     private var trainLinesByID: [String: String] = [:]
     private var trainBaseScales: [ObjectIdentifier: Float] = [:]
-    private var pixelTrainSpriteCache: [String: UIImage] = [:]
+    private var trainHaloImageCache: [String: UIImage] = [:]
+    private var trainSilhouetteImageCache: [String: UIImage] = [:]
     private var liveObservationsByID: [String: RailTrainObservation] = [:]
     private var liveRouteSnapsByID: [String: RailRoutePathSnap] = [:]
     private var previewTrainNodes: [String: SCNNode] = [:]
@@ -92,13 +100,11 @@ final class Metro3DSceneView: SCNView, UIGestureRecognizerDelegate {
     private let panSensitivity: Float = 1.45
     private let stationLabelScaleMultiplier: CGFloat = 3
     private let defaultCameraScale: Float = 1_200
-    // TrainRootTab.watch is rendered by TrainBottomNavigationBar at 19pt
-    // inside a 22pt-high tab slot.
-    // Measure the current SF Symbol canvas instead of assuming its glyph is a
-    // square, then use exactly half of that measured screen span for the
-    // two-car token below.
-    private let watchMenuTramPointSize: CGFloat = 19
     private let trainTokenModelSpan: Float = 29.2 // 15pt car pitch + 14.2pt widest car stripe
+    private let trainTokenMinimumPointSpan: CGFloat = 24
+    // Keep the token just above the route ribbon. A large Y offset projects
+    // away from the line under the intentionally tilted orthographic camera.
+    private let trainTrackHeight: Float = 2.05
     private let labelCellSize = CGSize(width: 132, height: 54)
     private var lastReportedZoomRatio: Float = -1
     var onZoomRatioChange: ((Float) -> Void)?
@@ -200,6 +206,7 @@ final class Metro3DSceneView: SCNView, UIGestureRecognizerDelegate {
         let maximumRefresh = UIScreen.main.maximumFramesPerSecond
         preferredFramesPerSecond = min(maximumRefresh, 120)
         antialiasingMode = maximumRefresh >= 120 ? .none : .multisampling2X
+        configureCameraDisplayLink(maximumRefresh: maximumRefresh)
         accessibilityIdentifier = "home.boundaryMap"
         accessibilityLabel = "3D 수도권 철도 지도. 드래그와 핀치로 이동하고 크게 확대할 수 있습니다."
 
@@ -220,6 +227,27 @@ final class Metro3DSceneView: SCNView, UIGestureRecognizerDelegate {
         addSubview(zoomOutButton)
         addSubview(resetButton)
         isAccessibilityElement = true
+    }
+
+    deinit {
+        cameraDisplayLink?.invalidate()
+    }
+
+    private func configureCameraDisplayLink(maximumRefresh: Int) {
+        let displayRate = min(maximumRefresh, 120)
+        let link = CADisplayLink(target: self, selector: #selector(presentPendingCameraUpdate))
+        if #available(iOS 15.0, *) {
+            link.preferredFrameRateRange = CAFrameRateRange(
+                minimum: 30,
+                maximum: Float(displayRate),
+                preferred: Float(displayRate)
+            )
+        } else {
+            link.preferredFramesPerSecond = displayRate
+        }
+        link.add(to: .main, forMode: .common)
+        link.isPaused = true
+        cameraDisplayLink = link
     }
 
     private func makeGesture<T: UIGestureRecognizer>(_ gesture: T) -> T {
@@ -708,9 +736,14 @@ final class Metro3DSceneView: SCNView, UIGestureRecognizerDelegate {
         }
     }
 
-    private func updateStationLOD() {
+    private func updateStationLOD(recomputeLabelLayout: Bool = true) {
         let next = stationLOD(for: cameraScale)
+        let lodChanged = next != stationLOD
         stationLOD = next
+        // Collision projection across every label is intentionally deferred
+        // while a high-rate pinch is in progress. It runs when the LOD changes
+        // or on the final gesture frame, never for every input sample.
+        guard recomputeLabelLayout || lodChanged else { return }
         updateStationLabelVisibility()
         updateBoundaryLabelVisibility()
     }
@@ -782,6 +815,16 @@ final class Metro3DSceneView: SCNView, UIGestureRecognizerDelegate {
         // SCNText uses font points as world units. In an orthographic camera,
         // multiplying by cameraScale/viewportHeight keeps the glyph at 9pt
         // on screen while the map itself zooms.
+        return max(0.001, cameraScale / viewportHeight)
+    }
+
+    private var trainWorldScale: Float {
+        // Unlike labels, trains must use the map's actual on-screen height.
+        // The old shared 800pt floor shrank an 18pt token to roughly 12–14pt
+        // inside the shorter iPhone map viewport, which made it look like a
+        // station dot. Orthographic scale / view height is the exact
+        // world-unit-to-screen-point conversion.
+        let viewportHeight = Float(bounds.height > 1 ? bounds.height : 800)
         return max(0.001, cameraScale / viewportHeight)
     }
 
@@ -979,7 +1022,8 @@ final class Metro3DSceneView: SCNView, UIGestureRecognizerDelegate {
                 id: id,
                 to: routePosition.snap,
                 heading: routePosition.heading,
-                lineSegments: model.routeShapeSegments(for: observation.lineID)
+                lineSegments: model.routeShapeSegments(for: observation.lineID),
+                duration: observation.status == .scheduleEstimate ? 7.5 : 1.2
             )
         }
     }
@@ -1022,7 +1066,8 @@ final class Metro3DSceneView: SCNView, UIGestureRecognizerDelegate {
         id: String,
         to target: RailRoutePathSnap,
         heading: Float?,
-        lineSegments: [[CLLocationCoordinate2D]]
+        lineSegments: [[CLLocationCoordinate2D]],
+        duration: TimeInterval
     ) {
         let previous = liveRouteSnapsByID[id]
         liveRouteSnapsByID[id] = target
@@ -1039,7 +1084,7 @@ final class Metro3DSceneView: SCNView, UIGestureRecognizerDelegate {
             if let heading {
                 node.eulerAngles.y = heading
             }
-            node.position = worldPoint(for: target.coordinate, y: 18)
+            node.position = worldPoint(for: target.coordinate, y: trainTrackHeight)
             return
         }
 
@@ -1057,8 +1102,9 @@ final class Metro3DSceneView: SCNView, UIGestureRecognizerDelegate {
             if let heading { node.eulerAngles.y = heading }
             return
         }
-        let action = SCNAction.customAction(duration: 0.65) { node, elapsed in
-            let distance = total * Float(elapsed / 0.65)
+        let motionDuration = max(0.2, duration)
+        let action = SCNAction.customAction(duration: motionDuration) { node, elapsed in
+            let distance = total * Float(elapsed / CGFloat(motionDuration))
             var consumed: Float = 0
             for (index, length) in lengths.enumerated() {
                 if distance <= consumed + length || index == lengths.count - 1 {
@@ -1082,7 +1128,7 @@ final class Metro3DSceneView: SCNView, UIGestureRecognizerDelegate {
     }
 
     private func liveRoutePoints(from coordinates: [CLLocationCoordinate2D]) -> [SCNVector3]? {
-        let points = coordinates.map { worldPoint(for: $0, y: 18) }
+        let points = coordinates.map { worldPoint(for: $0, y: trainTrackHeight) }
         guard points.allSatisfy({ $0.x.isFinite && $0.y.isFinite && $0.z.isFinite }) else { return nil }
         return points
     }
@@ -1097,7 +1143,7 @@ final class Metro3DSceneView: SCNView, UIGestureRecognizerDelegate {
         case .realTime:
             alpha = 1
         case .scheduleEstimate:
-            alpha = 0.58
+            alpha = 0.88
         case .stale:
             alpha = 0.34
         case .unavailable:
@@ -1107,6 +1153,26 @@ final class Metro3DSceneView: SCNView, UIGestureRecognizerDelegate {
             ? 0.22
             : 1
         node.opacity = alpha * routeAlpha
+
+        // Keep the two-car sprite at its deliberately compact size, while
+        // making the feed state unmistakable in dense station clusters.
+        // This does not move or scale the validated rail coordinate.
+        let haloColor: UIColor
+        switch observation.status {
+        case .realTime:
+            haloColor = model.lineColor(observation.lineID)
+        case .scheduleEstimate:
+            haloColor = .systemOrange
+        case .stale:
+            haloColor = .systemGray
+        case .unavailable:
+            haloColor = .systemGray3
+        }
+        if let material = node.childNode(withName: "train-halo", recursively: false)?.geometry?.firstMaterial {
+            let texture = trainHaloImage(color: haloColor)
+            material.diffuse.contents = texture
+            material.emission.contents = texture
+        }
     }
 
     private func showPreviewTrains(from model: RailFeatureModel) {
@@ -1130,7 +1196,7 @@ final class Metro3DSceneView: SCNView, UIGestureRecognizerDelegate {
             // rail geometry. Preview tokens are admitted only after an actual
             // bundled vector path is found, so their first rendered frame is
             // on the same route as the ribbon and live-train snapper.
-            guard let points = previewRoutePoints(for: id, model: model, y: 18) else { continue }
+            guard let points = previewRoutePoints(for: id, model: model, y: trainTrackHeight) else { continue }
             let spec = RailVehicleCatalog.spec(for: id)
             let train = makeTrainNode(spec: spec, color: model.lineColor(id), lineID: id)
             train.position = points[0]
@@ -1145,7 +1211,7 @@ final class Metro3DSceneView: SCNView, UIGestureRecognizerDelegate {
 
         let directID = "공항철도-직통"
         if previewTrainNodes[directID] == nil,
-           let points = previewRoutePoints(for: "공항철도", model: model, y: 23) {
+           let points = previewRoutePoints(for: "공항철도", model: model, y: trainTrackHeight) {
             let direct = makeTrainNode(
                 spec: RailVehicleCatalog.airportDirectVehicle,
                 color: UIColor.metroHex(RailVehicleCatalog.airportDirect.accentHex),
@@ -1250,104 +1316,80 @@ final class Metro3DSceneView: SCNView, UIGestureRecognizerDelegate {
     }
 
     private lazy var trainTokenBaseScale: Float = {
-        let configuration = UIImage.SymbolConfiguration(
-            pointSize: watchMenuTramPointSize,
-            weight: .bold
-        )
-        let symbolSize = UIImage(systemName: "tram.fill", withConfiguration: configuration)?.size
-            ?? CGSize(width: watchMenuTramPointSize, height: watchMenuTramPointSize)
-        // The menu glyph's half-size target is 9.5pt; retain a small 11pt
-        // ceiling if a future SF Symbol metrics update changes its canvas.
-        let targetScreenSpan = min(11, max(9.5, max(symbolSize.width, symbolSize.height) * 0.5))
-        return Float(targetScreenSpan) / trainTokenModelSpan
+        // A 10–18pt token was indistinguishable from a station on iPhone.
+        // Keep the entire two-car silhouette at 24pt on screen at
+        // every zoom level; halo is a separate, slightly larger status cue.
+        Float(trainTokenMinimumPointSpan) / trainTokenModelSpan
     }()
 
-    private func makeTrainNode(spec: RailVehicleSpec, color: UIColor, lineID: String) -> SCNNode {
+    private func makeTrainNode(spec: RailVehicleSpec, color: UIColor, lineID _: String) -> SCNNode {
         let root = SCNNode()
         // Live, preview, and AREX direct all share this one measured base
         // span; `labelWorldScale` then makes it zoom invariant.
         trainBaseScales[ObjectIdentifier(root)] = trainTokenBaseScale
         applyScreenFixedTrainScale(to: root)
-        // A single camera-facing plane is much more legible than tiny 3D box
-        // roofs at the overview distance. Its SVG-derived pixel art contains
-        // exactly two separated cars and keeps the same 29.2-unit span used
-        // by the measured 9.5–11pt screen-size contract.
+        // A camera-facing, high-contrast silhouette remains readable under the
+        // tilted orthographic camera. The texture contains exactly two cars;
+        // unlike tiny 3D roofs, its outline cannot disappear into the map.
         let sprite = SCNPlane(width: CGFloat(trainTokenModelSpan), height: 13)
-        let material = SCNMaterial()
-        let texture = pixelTrainSprite(spec: spec, lineID: lineID, lineColor: color)
-        material.diffuse.contents = texture
-        material.emission.contents = texture
-        material.lightingModel = .constant
-        material.isDoubleSided = true
-        material.transparency = 1
-        material.blendMode = .alpha
-        material.diffuse.minificationFilter = .nearest
-        material.diffuse.magnificationFilter = .nearest
-        material.diffuse.mipFilter = .none
-        sprite.materials = [material]
+        let spriteMaterial = SCNMaterial()
+        let spriteTexture = trainSilhouetteImage(spec: spec, lineColor: color)
+        spriteMaterial.diffuse.contents = spriteTexture
+        spriteMaterial.emission.contents = spriteTexture
+        spriteMaterial.lightingModel = .constant
+        spriteMaterial.isDoubleSided = true
+        spriteMaterial.blendMode = .alpha
+        spriteMaterial.transparency = 1
+        spriteMaterial.readsFromDepthBuffer = false
+        spriteMaterial.writesToDepthBuffer = false
+        spriteMaterial.diffuse.minificationFilter = .nearest
+        spriteMaterial.diffuse.magnificationFilter = .nearest
+        spriteMaterial.diffuse.mipFilter = .none
+        sprite.materials = [spriteMaterial]
         let spriteNode = SCNNode(geometry: sprite)
-        // Live rows can overlap dense station clusters. Render the token over
-        // the station marker without moving its validated route coordinate.
-        spriteNode.renderingOrder = 20
+        // The token is an overlay, but its x/z position is still the snapped
+        // route coordinate and its y is only 2 world units above the ribbon.
+        spriteNode.renderingOrder = 100
         spriteNode.constraints = [SCNBillboardConstraint()]
         root.addChildNode(spriteNode)
+
+        // The two-car sprite itself stays at the requested minimum size. This
+        // larger halo is only a status indicator so dense station clusters do
+        // not bury the train underneath an identically colored station.
+        let halo = SCNPlane(width: 36, height: 36)
+        let haloMaterial = SCNMaterial()
+        let haloTexture = trainHaloImage(color: color)
+        haloMaterial.diffuse.contents = haloTexture
+        haloMaterial.emission.contents = haloTexture
+        haloMaterial.lightingModel = .constant
+        haloMaterial.isDoubleSided = true
+        haloMaterial.blendMode = .alpha
+        haloMaterial.readsFromDepthBuffer = false
+        haloMaterial.writesToDepthBuffer = false
+        halo.materials = [haloMaterial]
+        let haloNode = SCNNode(geometry: halo)
+        haloNode.name = "train-halo"
+        haloNode.renderingOrder = 90
+        haloNode.constraints = [SCNBillboardConstraint()]
+        root.addChildNode(haloNode)
         return root
     }
 
-    /// The source is deliberately SVG-shaped (rectangles only, so it remains
-    /// crisp at pixel boundaries). UIKit currently does not guarantee SVG
-    /// decoding on every iOS deployment target, therefore the exact same
-    /// geometry has a deterministic Core Graphics raster fallback.
-    private func pixelTrainSprite(spec: RailVehicleSpec, lineID: String, lineColor: UIColor) -> UIImage {
+    private func trainSilhouetteImage(spec: RailVehicleSpec, lineColor: UIColor) -> UIImage {
         let lineHex = pixelHex(lineColor)
-        let key = "\(spec.id)|\(lineID)|\(lineHex)"
-        if let cached = pixelTrainSpriteCache[key] { return cached }
+        let key = "\(spec.id)|\(lineHex)"
+        if let cached = trainSilhouetteImageCache[key] { return cached }
 
-        let svg = pixelTrainSVG(spec: spec, lineID: lineID, lineHex: lineHex)
-        let image = UIImage(data: Data(svg.utf8))
-            ?? rasterizedPixelTrain(spec: spec, lineID: lineID, lineColor: lineColor)
-        pixelTrainSpriteCache[key] = image
-        return image
-    }
-
-    private func pixelTrainSVG(spec: RailVehicleSpec, lineID: String, lineHex: String) -> String {
-        let body = spec.bodyHex
-        let front = spec.isExpress ? "#ef7d32" : lineHex
-        let roof = lineID.contains("경전철") || lineID.contains("우이") || lineID.contains("신림")
-            ? lineHex
-            : "#202938"
-        return """
-        <svg xmlns="http://www.w3.org/2000/svg" width="116" height="52" viewBox="0 0 116 52">
-          <rect width="116" height="52" fill="none"/>
-          <g shape-rendering="crispEdges">
-            <rect x="3" y="11" width="52" height="30" fill="#172033"/>
-            <rect x="7" y="8" width="44" height="34" fill="\(body)"/>
-            <rect x="7" y="8" width="44" height="5" fill="\(roof)"/>
-            <rect x="7" y="34" width="44" height="6" fill="\(lineHex)"/>
-            <rect x="13" y="17" width="8" height="9" fill="#172033"/><rect x="25" y="17" width="8" height="9" fill="#172033"/><rect x="37" y="17" width="8" height="9" fill="#172033"/>
-            <rect x="51" y="14" width="5" height="20" fill="\(front)"/>
-            <rect x="61" y="11" width="52" height="30" fill="#172033"/>
-            <rect x="65" y="8" width="44" height="34" fill="\(body)"/>
-            <rect x="65" y="8" width="44" height="5" fill="\(roof)"/>
-            <rect x="65" y="34" width="44" height="6" fill="\(lineHex)"/>
-            <rect x="71" y="17" width="8" height="9" fill="#172033"/><rect x="83" y="17" width="8" height="9" fill="#172033"/><rect x="95" y="17" width="8" height="9" fill="#172033"/>
-            <rect x="60" y="14" width="5" height="20" fill="\(front)"/>
-            <rect x="9" y="43" width="18" height="3" fill="#172033"/><rect x="33" y="43" width="18" height="3" fill="#172033"/><rect x="67" y="43" width="18" height="3" fill="#172033"/><rect x="91" y="43" width="18" height="3" fill="#172033"/>
-          </g>
-        </svg>
-        """
-    }
-
-    private func rasterizedPixelTrain(spec: RailVehicleSpec, lineID: String, lineColor: UIColor) -> UIImage {
         let size = CGSize(width: 116, height: 52)
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         format.opaque = false
         let body = UIColor.metroHex(spec.bodyHex)
-        let dark = UIColor(red: 0.09, green: 0.125, blue: 0.2, alpha: 1)
-        let roof = lineID.contains("경전철") || lineID.contains("우이") || lineID.contains("신림") ? lineColor : dark
-        let front = spec.isExpress ? UIColor(red: 0.94, green: 0.49, blue: 0.2, alpha: 1) : lineColor
-        return UIGraphicsImageRenderer(size: size, format: format).image { renderer in
+        let dark = UIColor(red: 0.035, green: 0.055, blue: 0.10, alpha: 1)
+        let front = spec.isExpress
+            ? UIColor(red: 0.94, green: 0.49, blue: 0.20, alpha: 1)
+            : lineColor
+        let image = UIGraphicsImageRenderer(size: size, format: format).image { renderer in
             let context = renderer.cgContext
             context.setShouldAntialias(false)
             for origin in [CGFloat(7), 65] {
@@ -1355,9 +1397,8 @@ final class Metro3DSceneView: SCNView, UIGestureRecognizerDelegate {
                 context.fill(CGRect(x: origin - 4, y: 11, width: 52, height: 30))
                 body.setFill()
                 context.fill(CGRect(x: origin, y: 8, width: 44, height: 34))
-                roof.setFill()
-                context.fill(CGRect(x: origin, y: 8, width: 44, height: 5))
                 lineColor.setFill()
+                context.fill(CGRect(x: origin, y: 8, width: 44, height: 5))
                 context.fill(CGRect(x: origin, y: 34, width: 44, height: 6))
                 dark.setFill()
                 for window in [6, 18, 30] {
@@ -1370,6 +1411,78 @@ final class Metro3DSceneView: SCNView, UIGestureRecognizerDelegate {
                 context.fill(CGRect(x: origin + 26, y: 43, width: 18, height: 3))
             }
         }
+        trainSilhouetteImageCache[key] = image
+        return image
+    }
+
+    private func make3DTrainCar(
+        bodyColor: UIColor,
+        lineColor: UIColor,
+        isExpress: Bool,
+        facesOutward: Float
+    ) -> SCNNode {
+        let car = SCNNode()
+        let body = SCNBox(width: 14, height: 6.6, length: 9.6, chamferRadius: 1.4)
+        body.firstMaterial = makeMaterial(color: bodyColor, alpha: 1)
+        body.firstMaterial?.emission.contents = bodyColor.withAlphaComponent(0.12)
+        let bodyNode = SCNNode(geometry: body)
+        bodyNode.renderingOrder = 20
+        car.addChildNode(bodyNode)
+
+        // Top-mounted elements stay visible under the mostly top-down camera
+        // while retaining depth and the exact two-car silhouette.
+        let roof = SCNBox(width: 13.2, height: 0.72, length: 8.8, chamferRadius: 0.25)
+        roof.firstMaterial = makeMaterial(color: lineColor, alpha: 1)
+        roof.firstMaterial?.emission.contents = lineColor.withAlphaComponent(0.46)
+        let roofNode = SCNNode(geometry: roof)
+        roofNode.position.y = 3.55
+        roofNode.renderingOrder = 21
+        car.addChildNode(roofNode)
+
+        let glass = SCNBox(width: 9.8, height: 0.35, length: 7.5, chamferRadius: 0.15)
+        glass.firstMaterial = makeMaterial(
+            color: UIColor(red: 0.07, green: 0.13, blue: 0.21, alpha: 1),
+            alpha: 0.96
+        )
+        let glassNode = SCNNode(geometry: glass)
+        glassNode.position.y = 3.98
+        glassNode.renderingOrder = 22
+        car.addChildNode(glassNode)
+
+        let cab = SCNBox(width: 0.85, height: 3.4, length: 7.8, chamferRadius: 0.25)
+        let cabColor = isExpress
+            ? UIColor(red: 0.94, green: 0.49, blue: 0.2, alpha: 1)
+            : lineColor
+        cab.firstMaterial = makeMaterial(color: cabColor, alpha: 1)
+        cab.firstMaterial?.emission.contents = cabColor.withAlphaComponent(0.55)
+        let cabNode = SCNNode(geometry: cab)
+        cabNode.position = SCNVector3(facesOutward * 6.55, 0.2, 0)
+        cabNode.renderingOrder = 22
+        car.addChildNode(cabNode)
+        return car
+    }
+
+    private func trainHaloImage(color: UIColor) -> UIImage {
+        let key = pixelHex(color)
+        if let cached = trainHaloImageCache[key] { return cached }
+        let size = CGSize(width: 64, height: 64)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = false
+        let image = UIGraphicsImageRenderer(size: size, format: format).image { renderer in
+            let context = renderer.cgContext
+            let outer = CGRect(x: 3, y: 3, width: 58, height: 58)
+            context.setFillColor(color.withAlphaComponent(0.22).cgColor)
+            context.fillEllipse(in: outer)
+            context.setStrokeColor(UIColor.white.withAlphaComponent(0.92).cgColor)
+            context.setLineWidth(3)
+            context.strokeEllipse(in: outer.insetBy(dx: 3, dy: 3))
+            context.setStrokeColor(color.withAlphaComponent(0.9).cgColor)
+            context.setLineWidth(3)
+            context.strokeEllipse(in: outer.insetBy(dx: 9, dy: 9))
+        }
+        trainHaloImageCache[key] = image
+        return image
     }
 
     private func pixelHex(_ color: UIColor) -> String {
@@ -1383,7 +1496,7 @@ final class Metro3DSceneView: SCNView, UIGestureRecognizerDelegate {
 
     private func applyScreenFixedTrainScale(to train: SCNNode) {
         let base = trainBaseScales[ObjectIdentifier(train)] ?? 1
-        let scale = base * labelWorldScale
+        let scale = base * trainWorldScale
         train.scale = SCNVector3(scale, scale, scale)
     }
 
@@ -1446,7 +1559,8 @@ final class Metro3DSceneView: SCNView, UIGestureRecognizerDelegate {
     private func updateCamera(
         animated: Bool,
         updateScreenMetrics: Bool = true,
-        forceScreenMetrics: Bool = false
+        forceScreenMetrics: Bool = false,
+        recomputeLabelLayout: Bool = true
     ) {
         let offset = SCNVector3(0, 1_900, 900)
         let target = mapCenter
@@ -1460,12 +1574,17 @@ final class Metro3DSceneView: SCNView, UIGestureRecognizerDelegate {
             self.cameraNode.position = target + offset
             self.cameraNode.look(at: target, up: SCNVector3(0, 1, 0), localFront: SCNVector3(0, 0, -1))
             self.cameraNode.camera?.orthographicScale = CGFloat(self.cameraScale)
-            self.updateTrainTokenScale()
+            // Panning does not change the inverse scale. Avoid walking every
+            // train node for 240Hz pan input; scale changes are coalesced by
+            // the display link below and rendered at most at 120Hz.
+            if self.lastAppliedTrainCameraScale != self.cameraScale {
+                self.lastAppliedTrainCameraScale = self.cameraScale
+                self.updateTrainTokenScale()
+            }
             if shouldUpdateScreenMetrics {
                 self.lastScreenMetricsScale = self.cameraScale
-                self.updateStationLOD()
                 self.updateStationLabelScale()
-                self.updateBoundaryLabelVisibility()
+                self.updateStationLOD(recomputeLabelLayout: recomputeLabelLayout)
             }
             self.updateAccessibilityValue()
         }
@@ -1481,9 +1600,64 @@ final class Metro3DSceneView: SCNView, UIGestureRecognizerDelegate {
         }
     }
 
+    /// UIKit can deliver touch samples faster than SceneKit's 120Hz display.
+    /// Store only the newest camera state and commit it once per display tick.
+    private func enqueueCameraPresentation(
+        updateScreenMetrics: Bool = false,
+        forceScreenMetrics: Bool = false,
+        recomputeLabelLayout: Bool = false
+    ) {
+        hasPendingCameraPresentation = true
+        pendingScreenMetricsUpdate = pendingScreenMetricsUpdate || updateScreenMetrics
+        pendingForcedScreenMetricsUpdate = pendingForcedScreenMetricsUpdate || forceScreenMetrics
+        pendingLabelLayoutUpdate = pendingLabelLayoutUpdate || recomputeLabelLayout
+        cameraDisplayLink?.isPaused = false
+    }
+
+    @objc private func presentPendingCameraUpdate() {
+        guard hasPendingCameraPresentation else {
+            cameraDisplayLink?.isPaused = true
+            return
+        }
+        let updateMetrics = pendingScreenMetricsUpdate
+        let forceMetrics = pendingForcedScreenMetricsUpdate
+        let layout = pendingLabelLayoutUpdate
+        hasPendingCameraPresentation = false
+        pendingScreenMetricsUpdate = false
+        pendingForcedScreenMetricsUpdate = false
+        pendingLabelLayoutUpdate = false
+        updateCamera(
+            animated: false,
+            updateScreenMetrics: updateMetrics,
+            forceScreenMetrics: forceMetrics,
+            recomputeLabelLayout: layout
+        )
+        cameraDisplayLink?.isPaused = !hasPendingCameraPresentation
+    }
+
+    private func flushCameraPresentation(
+        updateScreenMetrics: Bool,
+        forceScreenMetrics: Bool = false,
+        recomputeLabelLayout: Bool = false
+    ) {
+        hasPendingCameraPresentation = false
+        pendingScreenMetricsUpdate = false
+        pendingForcedScreenMetricsUpdate = false
+        pendingLabelLayoutUpdate = false
+        cameraDisplayLink?.isPaused = true
+        updateCamera(
+            animated: false,
+            updateScreenMetrics: updateScreenMetrics,
+            forceScreenMetrics: forceScreenMetrics,
+            recomputeLabelLayout: recomputeLabelLayout
+        )
+    }
+
     private func updateAccessibilityValue() {
         let zoomRatio = defaultCameraScale / cameraScale
-        accessibilityValue = "3D 확대 \(String(format: "%.1f", zoomRatio))배, 이동 \(String(format: "%.0f", mapCenter.x)) \(String(format: "%.0f", mapCenter.z)), 열차 \(model?.realtimeTrainCount ?? 0)대 실시간"
+        let liveCount = model?.realTimeTrainCount ?? 0
+        let estimateCount = model?.scheduleEstimateTrainCount ?? 0
+        accessibilityValue = "3D 확대 \(String(format: "%.1f", zoomRatio))배, 이동 \(String(format: "%.0f", mapCenter.x)) \(String(format: "%.0f", mapCenter.z)), 실시간 열차 \(liveCount)대, 시간표 추정 열차 \(estimateCount)대"
         if abs(lastReportedZoomRatio - zoomRatio) > 0.001 {
             lastReportedZoomRatio = zoomRatio
             onZoomRatioChange?(zoomRatio)
@@ -1508,27 +1682,48 @@ final class Metro3DSceneView: SCNView, UIGestureRecognizerDelegate {
     }
 
     @objc private func handlePan(_ gesture: UIPanGestureRecognizer) {
-        guard gesture.state == .changed else { return }
-        let translation = gesture.translation(in: self)
-        gesture.setTranslation(.zero, in: self)
-        let worldPerPoint = cameraScale / Float(max(bounds.height, 1))
-        mapCenter.x -= Float(translation.x) * worldPerPoint * panSensitivity
-        mapCenter.z -= Float(translation.y) * worldPerPoint * panSensitivity
-        // Panning only changes the camera transform. Zoom-only label, LOD,
-        // and route-mesh work is skipped so high-refresh input stays light.
-        updateCamera(animated: false, updateScreenMetrics: false)
+        switch gesture.state {
+        case .changed:
+            let translation = gesture.translation(in: self)
+            gesture.setTranslation(.zero, in: self)
+            let worldPerPoint = cameraScale / Float(max(bounds.height, 1))
+            mapCenter.x -= Float(translation.x) * worldPerPoint * panSensitivity
+            mapCenter.z -= Float(translation.y) * worldPerPoint * panSensitivity
+            // Panning changes only the camera transform. No label layout or
+            // route-mesh work is scheduled for individual touch samples.
+            enqueueCameraPresentation()
+        case .ended, .cancelled, .failed:
+            flushCameraPresentation(updateScreenMetrics: false)
+        default:
+            break
+        }
     }
 
     @objc private func handlePinch(_ gesture: UIPinchGestureRecognizer) {
-        guard gesture.state == .changed || gesture.state == .ended else { return }
-        if gesture.state == .ended {
-            updateCamera(animated: false, forceScreenMetrics: true)
+        if gesture.state == .began {
+            lastInteractiveMetricScale = cameraScale
+            return
+        }
+        guard gesture.state == .changed || gesture.state == .ended
+            || gesture.state == .cancelled || gesture.state == .failed else { return }
+        if gesture.state == .ended || gesture.state == .cancelled || gesture.state == .failed {
+            flushCameraPresentation(
+                updateScreenMetrics: true,
+                forceScreenMetrics: true,
+                recomputeLabelLayout: true
+            )
+            lastInteractiveMetricScale = -1
             if let model { refreshRouteStrokeWidthIfNeeded(from: model) }
             return
         }
         cameraScale = min(maximumCameraScale, max(minimumCameraScale, cameraScale / Float(gesture.scale)))
         gesture.scale = 1
-        updateCamera(animated: false)
+        let shouldRefreshScales = lastInteractiveMetricScale <= 0
+            || abs(cameraScale - lastInteractiveMetricScale) / max(lastInteractiveMetricScale, 1) >= 0.08
+        if shouldRefreshScales { lastInteractiveMetricScale = cameraScale }
+        // Input can arrive at 240Hz; present transforms at display rate and
+        // refresh all station/boundary scales only after an 8% zoom change.
+        enqueueCameraPresentation(updateScreenMetrics: shouldRefreshScales)
     }
 
     @objc private func handleDoubleTap(_ gesture: UITapGestureRecognizer) {

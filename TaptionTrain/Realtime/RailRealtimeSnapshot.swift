@@ -106,6 +106,14 @@ protocol RailRealtimeFeedClient {
     func fetchSnapshot() async throws -> RailTrainFeedSnapshot
 }
 
+/// A timetable-backed adapter for lines for which a realtime provider has no
+/// current coverage. Its rows remain explicitly labelled `scheduleEstimate`.
+/// The app intentionally ships no fabricated default implementation: callers
+/// must provide an approved schedule source before estimates are displayed.
+protocol RailScheduleEstimateFeedClient {
+    func fetchScheduleSnapshot(for lineIDs: Set<String>) async throws -> RailTrainFeedSnapshot
+}
+
 enum RailTrainFreshness: String, Codable, Hashable, Sendable {
     case fresh
     case delayed
@@ -181,6 +189,19 @@ struct RailTrainPosition: Codable, Equatable, Hashable, Sendable {
     }
 }
 
+/// The time window used by the renderer to interpolate a train between two
+/// known operational points.  For live feeds it is optional; timetable rows
+/// always carry the departure-to-arrival window used for estimation.
+struct RailTrainScheduleWindow: Codable, Equatable, Hashable, Sendable {
+    let startAt: Date
+    let endAt: Date
+
+    init(startAt: Date, endAt: Date) {
+        self.startAt = min(startAt, endAt)
+        self.endAt = max(startAt, endAt)
+    }
+}
+
 /// Renderer-independent, normalized state for one train at one instant.
 struct RailTrainObservation: Codable, Equatable, Hashable, Sendable, Identifiable {
     let train: RailTrainID
@@ -190,6 +211,8 @@ struct RailTrainObservation: Codable, Equatable, Hashable, Sendable, Identifiabl
     let position: RailTrainPosition
     let observedAt: Date
     let receivedAt: Date
+    let nextUpdateAt: Date?
+    let scheduleWindow: RailTrainScheduleWindow?
     let freshness: RailTrainFreshness
     let status: RailTrainStatus
 
@@ -205,6 +228,8 @@ struct RailTrainObservation: Codable, Equatable, Hashable, Sendable, Identifiabl
         position: RailTrainPosition = .init(),
         observedAt: Date,
         receivedAt: Date,
+        nextUpdateAt: Date? = nil,
+        scheduleWindow: RailTrainScheduleWindow? = nil,
         freshness: RailTrainFreshness,
         status: RailTrainStatus
     ) {
@@ -215,6 +240,8 @@ struct RailTrainObservation: Codable, Equatable, Hashable, Sendable, Identifiabl
         self.position = position
         self.observedAt = observedAt
         self.receivedAt = receivedAt
+        self.nextUpdateAt = nextUpdateAt
+        self.scheduleWindow = scheduleWindow
         self.freshness = freshness
         self.status = status
     }
@@ -238,6 +265,8 @@ struct RailTrainObservation: Codable, Equatable, Hashable, Sendable, Identifiabl
             position: position,
             observedAt: observedAt,
             receivedAt: receivedAt,
+            nextUpdateAt: nextUpdateAt,
+            scheduleWindow: scheduleWindow,
             freshness: newFreshness,
             status: newStatus
         )
@@ -251,6 +280,29 @@ struct RailTrainFeedSnapshot: Codable, Equatable, Sendable {
     let generatedAt: Date
     let isComplete: Bool
     let trains: [RailTrainObservation]
+    /// Lines for which this response was successfully received, including
+    /// successful empty responses. This separates an empty line from a failed
+    /// request and is what permits safe schedule fallback for failed lines.
+    let coveredLineIDs: Set<String>?
+    /// Explicit source scopes replaced by this aggregate snapshot. The normal
+    /// source-only reconciliation remains the default when this is nil.
+    let replacementSources: Set<String>?
+
+    init(
+        source: String,
+        generatedAt: Date,
+        isComplete: Bool,
+        trains: [RailTrainObservation],
+        coveredLineIDs: Set<String>? = nil,
+        replacementSources: Set<String>? = nil
+    ) {
+        self.source = source
+        self.generatedAt = generatedAt
+        self.isComplete = isComplete
+        self.trains = trains
+        self.coveredLineIDs = coveredLineIDs
+        self.replacementSources = replacementSources
+    }
 }
 
 enum RailTrainSnapshotDecodingError: Error, Equatable {
@@ -309,6 +361,11 @@ enum RailTrainSnapshotDecoder {
                 ),
                 observedAt: wire.observedAt ?? payload.generatedAt ?? receivedAt,
                 receivedAt: receivedAt,
+                nextUpdateAt: wire.nextUpdateAt,
+                scheduleWindow: wire.scheduleStartAt.flatMap { start in
+                    guard let end = wire.scheduleEndAt else { return nil }
+                    return RailTrainScheduleWindow(startAt: start, endAt: end)
+                },
                 freshness: .unknown,
                 status: rawStatus
             )
@@ -343,6 +400,9 @@ enum RailTrainSnapshotDecoder {
         let latitude: Double?
         let longitude: Double?
         let observedAt: Date?
+        let nextUpdateAt: Date?
+        let scheduleStartAt: Date?
+        let scheduleEndAt: Date?
         let status: RailTrainStatus?
     }
 
@@ -405,9 +465,17 @@ enum RailTrainDeltaReconciler {
         }
 
         var removed: [RailTrainID] = []
-        if snapshot.isComplete {
+        let replacedSources: Set<String>
+        if let replacementSources = snapshot.replacementSources {
+            replacedSources = replacementSources
+        } else if snapshot.isComplete {
+            replacedSources = [snapshot.source]
+        } else {
+            replacedSources = []
+        }
+        if !replacedSources.isEmpty {
             let received = Set(snapshot.trains.map(\.train))
-            removed = current.keys.filter { $0.source == snapshot.source && !received.contains($0) }.sorted()
+            removed = current.keys.filter { replacedSources.contains($0.source) && !received.contains($0) }.sorted()
             removed.forEach { current.removeValue(forKey: $0) }
         }
 
@@ -423,6 +491,59 @@ enum RailTrainDeltaReconciler {
             updated: updated.sorted { $0.after.train < $1.after.train },
             removed: removed,
             current: current
+        )
+    }
+}
+
+/// Combines approved timetable estimates with a line-scoped realtime result.
+/// A realtime row always wins; an estimate is admitted only for a line that
+/// the realtime adapter explicitly did not cover during this poll.
+enum RailHybridSnapshotComposer {
+    static let source = "HYBRID"
+
+    static func compose(
+        realtime: RailTrainFeedSnapshot,
+        schedule: RailTrainFeedSnapshot,
+        allLineIDs: Set<String>
+    ) -> RailTrainFeedSnapshot {
+        let realtimeRows = realtime.trains
+        let coveredLineIDs = realtime.coveredLineIDs ?? Set(realtimeRows.map(\.lineID))
+        let fallbackLineIDs = allLineIDs.subtracting(coveredLineIDs)
+        let protectedLineIDs = Set(realtimeRows.map(\.lineID))
+        let estimates = schedule.trains.compactMap { observation -> RailTrainObservation? in
+            guard fallbackLineIDs.contains(observation.lineID),
+                  !protectedLineIDs.contains(observation.lineID) else { return nil }
+            return RailTrainObservation(
+                train: observation.train,
+                lineID: observation.lineID,
+                variantID: observation.variantID,
+                direction: observation.direction,
+                position: observation.position,
+                observedAt: observation.observedAt,
+                receivedAt: observation.receivedAt,
+                nextUpdateAt: observation.nextUpdateAt,
+                scheduleWindow: observation.scheduleWindow,
+                freshness: observation.freshness,
+                status: .scheduleEstimate
+            )
+        }
+
+        let scheduleCoveredLineIDs = schedule.coveredLineIDs ?? Set(schedule.trains.map(\.lineID))
+        var replacementSources = Set<String>()
+        // A partial TOPIS cycle is safe to replace only when the schedule
+        // snapshot explicitly covers every missed line. This prevents a stale
+        // live marker and its timetable replacement from being shown together.
+        if realtime.isComplete || (schedule.isComplete && scheduleCoveredLineIDs.isSuperset(of: fallbackLineIDs)) {
+            replacementSources.insert(realtime.source)
+        }
+        if schedule.isComplete { replacementSources.insert(schedule.source) }
+        return RailTrainFeedSnapshot(
+            source: source,
+            generatedAt: max(realtime.generatedAt, schedule.generatedAt),
+            isComplete: false,
+            trains: (realtimeRows + estimates).sorted { $0.train < $1.train },
+            coveredLineIDs: coveredLineIDs,
+            replacementSources: replacementSources.isEmpty ? nil : replacementSources
         )
     }
 }
@@ -558,7 +679,8 @@ enum SeoulSubwayRealtimePayloadDecoder {
         lineID: String,
         apiLineName: String,
         receivedAt: Date,
-        stationID: (String, String) -> String?
+        stationID: (String, String) -> String?,
+        adjacentStations: ((String, RailTrainDirection) -> (previous: String?, next: String?))? = nil
     ) throws -> [RailTrainObservation] {
         guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             throw SeoulSubwayRealtimeFeedError.invalidResponse
@@ -590,14 +712,36 @@ enum SeoulSubwayRealtimePayloadDecoder {
                 return nil
             }
             let observedAt = parseDate(string(row["lastRecptnDt"]) ?? string(row["recptnDt"])) ?? receivedAt
+            // TOPIS reports the station at which the train was last observed.
+            // It does not provide an adjacent station field (`statnTnm` is
+            // the terminal), so the pair is resolved from our verified route
+            // ordering and the direction/status values below.
+            let trainStatus = string(row["trainSttus"])
+            let operation = trainStatus.flatMap { status -> (previous: String?, next: String?, progress: Double?)? in
+                guard let endpoints = adjacentStations?(resolvedStationID, SeoulSubwayRealtimeCatalog.direction(string(row["updnLine"]))) else { return nil }
+                switch status {
+                // 0=진입, 1=도착, 2=출발, 3=전역출발.
+                case "0": return (endpoints.previous, resolvedStationID, 0.82)
+                case "1": return (endpoints.previous, resolvedStationID, 1)
+                case "2": return (resolvedStationID, endpoints.next, 0.04)
+                case "3": return (resolvedStationID, endpoints.next, 0.20)
+                default: return nil
+                }
+            }
             let value = "\(apiLineName)::\(trainNo)"
             return RailTrainObservation(
                 train: RailTrainID(source: "TOPIS", value: value),
                 lineID: lineID,
                 direction: SeoulSubwayRealtimeCatalog.direction(string(row["updnLine"])),
-                position: RailTrainPosition(stationID: resolvedStationID),
+                position: RailTrainPosition(
+                    stationID: resolvedStationID,
+                    previousStationID: operation?.previous,
+                    nextStationID: operation?.next,
+                    segmentProgress: operation?.progress
+                ),
                 observedAt: observedAt,
                 receivedAt: receivedAt,
+                nextUpdateAt: observedAt.addingTimeInterval(30),
                 freshness: .unknown,
                 status: .realTime
             ).refreshed(at: receivedAt, policy: .default)
@@ -634,6 +778,7 @@ final class SeoulSubwayRealtimeFeedClient: RailRealtimeFeedClient {
     private let session: URLSession
     private let lines: [(id: String, apiName: String)]
     private let stationLookup: [String: String]
+    private let orderedStationIDs: [String: [String]]
 
     init(
         dataset: RailDataset,
@@ -654,6 +799,17 @@ final class SeoulSubwayRealtimeFeedClient: RailRealtimeFeedClient {
             lookup[key] = station.id
         }
         self.stationLookup = lookup
+        self.orderedStationIDs = Dictionary(uniqueKeysWithValues: dataset.lines.map { line in
+            let lookupForLine = dataset.stations.filter { $0.line == line.id }
+            let labels = dataset.routeLabels[line.id] ?? []
+            var byName: [String: String] = [:]
+            for station in lookupForLine {
+                let key = SeoulSubwayRealtimeCatalog.normalized(station.name)
+                if byName[key] == nil { byName[key] = station.id }
+            }
+            let ordered = labels.compactMap { byName[SeoulSubwayRealtimeCatalog.normalized($0)] }
+            return (line.id, ordered.isEmpty ? lookupForLine.map(\.id) : ordered)
+        })
     }
 
     func fetchSnapshot() async throws -> RailTrainFeedSnapshot {
@@ -662,6 +818,7 @@ final class SeoulSubwayRealtimeFeedClient: RailRealtimeFeedClient {
 
         let receivedAt = Date()
         var observations: [RailTrainObservation] = []
+        var successfulLineIDs = Set<String>()
         var successfulLines = 0
         var lastError: Error?
 
@@ -675,8 +832,25 @@ final class SeoulSubwayRealtimeFeedClient: RailRealtimeFeedClient {
                     receivedAt: receivedAt
                 ) { [stationLookup] lineID, name in
                     stationLookup["\(lineID)|\(SeoulSubwayRealtimeCatalog.normalized(name))"]
+                } adjacentStations: { [orderedStationIDs] stationID, direction in
+                    guard let stations = orderedStationIDs[line.id],
+                          let index = stations.firstIndex(of: stationID),
+                          stations.count > 1 else { return (nil, nil) }
+                    let forward = direction == .down || direction == .counterclockwise
+                    let wraps = line.id == "2호선"
+                    func station(at candidate: Int) -> String? {
+                        if wraps {
+                            let wrapped = (candidate % stations.count + stations.count) % stations.count
+                            return stations[wrapped]
+                        }
+                        return stations.indices.contains(candidate) ? stations[candidate] : nil
+                    }
+                    let previous = station(at: forward ? index - 1 : index + 1)
+                    let next = station(at: forward ? index + 1 : index - 1)
+                    return (previous, next)
                 }
                 observations.append(contentsOf: parsed)
+                successfulLineIDs.insert(line.id)
                 successfulLines += 1
             } catch {
                 lastError = error
@@ -690,7 +864,8 @@ final class SeoulSubwayRealtimeFeedClient: RailRealtimeFeedClient {
             source: "TOPIS",
             generatedAt: receivedAt,
             isComplete: successfulLines == lines.count,
-            trains: observations.sorted { $0.train < $1.train }
+            trains: observations.sorted { $0.train < $1.train },
+            coveredLineIDs: successfulLineIDs
         )
     }
 
@@ -727,43 +902,87 @@ extension RailRealtimePollingPolicy {
 final class RailRealtimePollingController {
     private let model: RailFeatureModel
     private let client: RailRealtimeFeedClient
+    private let scheduleClient: RailScheduleEstimateFeedClient
     private let policy: RailRealtimePollingPolicy
-    private var task: Task<Void, Never>?
+    private let scheduleRefreshInterval: TimeInterval
+    private var realtimeTask: Task<Void, Never>?
+    private var scheduleTask: Task<Void, Never>?
+    private var lastRealtimeSnapshot: RailTrainFeedSnapshot?
+    /// Separates an in-flight first TOPIS request from a provider failure.
+    /// While the first request is pending we avoid briefly replacing a
+    /// supported live line with an estimate; once it completes or fails, every
+    /// uncovered line is eligible for the timetable fallback.
+    private var hasCompletedRealtimeFetch = false
     private var generation = 0
 
     init(
         model: RailFeatureModel,
         client: RailRealtimeFeedClient? = nil,
-        policy: RailRealtimePollingPolicy = .seoulOfficialKey
+        scheduleClient: RailScheduleEstimateFeedClient? = nil,
+        policy: RailRealtimePollingPolicy = .seoulOfficialKey,
+        scheduleRefreshInterval: TimeInterval = 8
     ) {
         self.model = model
         self.client = client ?? SeoulSubwayRealtimeFeedClient(dataset: model.dataset)
+        self.scheduleClient = scheduleClient ?? BundledRailScheduleEstimateFeedClient(
+            dataset: model.dataset,
+            now: Self.diagnosticScheduleClock
+        )
         self.policy = policy
+        self.scheduleRefreshInterval = max(5, scheduleRefreshInterval)
     }
 
     func start() {
-        guard task == nil else { return }
-        guard RailRealtimeKeyStore.shared.read() != nil || !(client is SeoulSubwayRealtimeFeedClient) else {
+        guard realtimeTask == nil, scheduleTask == nil else { return }
+        generation &+= 1
+        let currentGeneration = generation
+
+        // Schedule estimates are still useful when the user has not entered a
+        // TOPIS key. They remain orange `시간표 추정` rows rather than being
+        // promoted to realtime.
+        scheduleTask = Task { [weak self] in
+            await self?.runSchedule(generation: currentGeneration)
+        }
+
+        guard hasRealtimeCredentials else {
             model.setRealtimeFeedState(.notConfigured)
             return
         }
-        generation &+= 1
-        let currentGeneration = generation
-        task = Task { [weak self] in
-            await self?.run(generation: currentGeneration)
+        realtimeTask = Task { [weak self] in
+            await self?.runRealtime(generation: currentGeneration)
         }
     }
 
     func stop() {
         generation &+= 1
-        task?.cancel()
-        task = nil
+        realtimeTask?.cancel()
+        scheduleTask?.cancel()
+        realtimeTask = nil
+        scheduleTask = nil
     }
 
-    private func run(generation currentGeneration: Int) async {
+    private var hasRealtimeCredentials: Bool {
+        !(client is SeoulSubwayRealtimeFeedClient) || RailRealtimeKeyStore.shared.read() != nil
+    }
+
+    /// Used exclusively by the device visual-capture harness. It lets the
+    /// renderer be checked against a daytime timetable when the physical test
+    /// device is connected after the network has stopped service. Production
+    /// launches do not carry this argument and always use the wall clock.
+    private static var diagnosticScheduleClock: () -> Date {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: "-RailScheduleEpoch"),
+              arguments.indices.contains(index + 1),
+              let epoch = TimeInterval(arguments[index + 1]) else {
+            return Date.init
+        }
+        return { Date(timeIntervalSince1970: epoch) }
+    }
+
+    private func runRealtime(generation currentGeneration: Int) async {
         defer {
             if generation == currentGeneration {
-                task = nil
+                realtimeTask = nil
             }
         }
         while !Task.isCancelled {
@@ -771,18 +990,22 @@ final class RailRealtimePollingController {
             do {
                 let snapshot = try await client.fetchSnapshot()
                 guard !Task.isCancelled, generation == currentGeneration else { return }
-                model.applyRealtimeSnapshot(
-                    snapshot,
-                    receivedAt: Date(),
-                    freshnessPolicy: .init(freshFor: policy.staleAfter, staleAfter: policy.unavailableAfter)
-                )
+                hasCompletedRealtimeFetch = true
+                lastRealtimeSnapshot = snapshot
+                await refreshHybridSnapshot(generation: currentGeneration)
             } catch is CancellationError {
                 return
             } catch SeoulSubwayRealtimeFeedError.notConfigured {
+                hasCompletedRealtimeFetch = true
                 model.setRealtimeFeedState(.notConfigured)
-                return
+                await refreshHybridSnapshot(generation: currentGeneration)
             } catch {
+                hasCompletedRealtimeFetch = true
                 model.setRealtimeFeedState(model.realtimeSnapshot == nil ? .unavailable : .stale)
+                // A provider error must not leave its supported lines blank:
+                // use clearly labelled timetable estimates until a later poll
+                // succeeds, while retaining no invented off-route coordinates.
+                await refreshHybridSnapshot(generation: currentGeneration)
             }
 
             do {
@@ -793,5 +1016,70 @@ final class RailRealtimePollingController {
         }
     }
 
-    deinit { task?.cancel() }
+    private func runSchedule(generation currentGeneration: Int) async {
+        defer {
+            if generation == currentGeneration {
+                scheduleTask = nil
+            }
+        }
+        while !Task.isCancelled {
+            await refreshHybridSnapshot(generation: currentGeneration)
+            do {
+                try await Task.sleep(for: .seconds(scheduleRefreshInterval))
+            } catch {
+                return
+            }
+        }
+    }
+
+    private func refreshHybridSnapshot(generation currentGeneration: Int) async {
+        guard !Task.isCancelled, generation == currentGeneration else { return }
+        let generatedAt = Date()
+        let realtime = lastRealtimeSnapshot ?? RailTrainFeedSnapshot(
+            source: "TOPIS",
+            generatedAt: generatedAt,
+            isComplete: false,
+            trains: [],
+            coveredLineIDs: []
+        )
+        let allLineIDs = Set(model.dataset.lines.map(\.id))
+        let coveredLineIDs = realtime.coveredLineIDs ?? Set(realtime.trains.map(\.lineID))
+        let fallbackLineIDs: Set<String>
+        if lastRealtimeSnapshot == nil, hasRealtimeCredentials, !hasCompletedRealtimeFetch {
+            // Avoid briefly presenting a timetable estimate for a line that is
+            // about to receive TOPIS data during the initial network request.
+            fallbackLineIDs = allLineIDs.subtracting(Set(SeoulSubwayRealtimeCatalog.supportedLineIDs))
+        } else {
+            fallbackLineIDs = allLineIDs.subtracting(coveredLineIDs)
+        }
+
+        do {
+            let schedule = try await scheduleClient.fetchScheduleSnapshot(for: fallbackLineIDs)
+            guard !Task.isCancelled, generation == currentGeneration else { return }
+            let hybrid = RailHybridSnapshotComposer.compose(
+                realtime: realtime,
+                schedule: schedule,
+                allLineIDs: allLineIDs
+            )
+            model.applyRealtimeSnapshot(
+                hybrid,
+                receivedAt: Date(),
+                freshnessPolicy: .init(freshFor: policy.staleAfter, staleAfter: policy.unavailableAfter)
+            )
+            if !hasRealtimeCredentials {
+                model.setRealtimeFeedState(.notConfigured)
+            }
+        } catch {
+            // Keep the last valid realtime snapshot on screen if schedule
+            // projection fails. Do not manufacture positions off the line.
+            if realtime.trains.isEmpty {
+                model.setRealtimeFeedState(.unavailable)
+            }
+        }
+    }
+
+    deinit {
+        realtimeTask?.cancel()
+        scheduleTask?.cancel()
+    }
 }

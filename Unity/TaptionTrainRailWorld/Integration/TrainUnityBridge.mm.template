@@ -30,6 +30,62 @@
     return YES;
 }
 
+- (BOOL)startFullScreenWithLaunchOptions:(NSDictionary *)launchOptions {
+    if (![self startEmbeddedWithLaunchOptions:launchOptions]) {
+        return NO;
+    }
+
+    // Unity owns the map surface while this mode is active. The host must not
+    // attach a second Unity view or create a second UnityFramework instance.
+    [_unityFramework showUnityWindow];
+    [_unityFramework pause:false];
+    return YES;
+}
+
+- (void)leaveFullScreen {
+    if (_unityFramework == nil) {
+        return;
+    }
+
+    // Keep the framework warm for a fast return to the map, but stop its
+    // render loop while the native host owns the foreground surface.
+    [_unityFramework pause:true];
+}
+
+- (void)applicationDidBecomeActive {
+    if (_unityFramework != nil) {
+        [_unityFramework showUnityWindow];
+        [_unityFramework pause:false];
+    }
+}
+
+- (void)applicationWillResignActive {
+    if (_unityFramework != nil) {
+        [_unityFramework pause:true];
+    }
+}
+
+- (void)applicationDidEnterBackground {
+    if (_unityFramework != nil) {
+        [_unityFramework pause:true];
+    }
+}
+
+- (void)applicationWillEnterForeground {
+    if (_unityFramework != nil) {
+        [_unityFramework showUnityWindow];
+    }
+}
+
+- (void)unload {
+    if (_unityFramework == nil) {
+        return;
+    }
+
+    [_unityFramework unloadApplication];
+    _unityFramework = nil;
+}
+
 - (void)sendDatasetJSON:(NSString *)json {
     [self sendMethod:@"ReceiveDatasetJson" payload:json];
 }
@@ -38,12 +94,24 @@
     [self sendMethod:@"ReceiveRealtimeJson" payload:json];
 }
 
+- (void)sendTrainProgressJSON:(NSString *)json {
+    [self sendMethod:@"ReceiveTrainProgressJson" payload:json];
+}
+
 - (void)selectStationID:(NSString *)stationID {
     [self sendMethod:@"SelectStation" payload:stationID];
 }
 
 - (void)setDetailLevel:(NSString *)level {
     [self sendMethod:@"SetDetailLevel" payload:level];
+}
+
+- (void)sendViewportJSON:(NSString *)json {
+    [self sendMethod:@"ReceiveViewportJson" payload:json];
+}
+
+- (void)sendMapCommand:(NSString *)command {
+    [self sendMethod:@"ReceiveMapCommand" payload:command];
 }
 
 - (void)sendMethod:(NSString *)method payload:(NSString *)payload {

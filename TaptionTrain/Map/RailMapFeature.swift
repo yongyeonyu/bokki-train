@@ -273,14 +273,33 @@ final class RailFeatureModel: NSObject, ObservableObject, CLLocationManagerDeleg
         realtimeSnapshot?.trains.count ?? 0
     }
 
+    var realTimeTrainCount: Int {
+        realtimeSnapshot?.trains.filter { $0.status == .realTime }.count ?? 0
+    }
+
+    var scheduleEstimateTrainCount: Int {
+        realtimeSnapshot?.trains.filter { $0.status == .scheduleEstimate }.count ?? 0
+    }
+
     var realtimeStatusText: String {
+        let live = realTimeTrainCount
+        let estimated = scheduleEstimateTrainCount
+        if live > 0, estimated > 0 {
+            return "실시간 \(live)대 · 시간표 추정 \(estimated)대"
+        }
+        if live > 0 {
+            return "실시간 \(live)대"
+        }
+        if estimated > 0 {
+            return "시간표 추정 \(estimated)대"
+        }
         switch realtimeFeedState {
         case .notConfigured:
             return "실시간 연결 준비 중"
         case .connecting:
             return "실시간 확인 중"
         case .live:
-            return "실시간 \(realtimeTrainCount)대"
+            return "실시간 없음"
         case .stale:
             return "실시간 갱신 지연"
         case .unavailable:
@@ -292,23 +311,43 @@ final class RailFeatureModel: NSObject, ObservableObject, CLLocationManagerDeleg
     /// provider may send an exact coordinate; station interpolation is only a
     /// fallback and must remain labelled as an estimate by the UI.
     func coordinate(for observation: RailTrainObservation) -> CLLocationCoordinate2D? {
+        // Timetable estimates already carry a position projected onto the
+        // source-backed route vector.  Keep that coordinate when it can be
+        // safely associated with this line; rebuilding a station-to-station
+        // chord here can jump across a bend or onto the wrong branch.
+        if observation.status == .scheduleEstimate,
+           let supplied = observation.position.coordinate,
+           let segments = routeShapeSegmentsIfAvailable(for: observation.lineID),
+           RailRoutePathSnapper.snap(supplied, onto: segments, maximumDistance: 250) != nil {
+            return supplied
+        }
+
+        // When an operation feed gives both endpoints and progress, prefer
+        // those authoritative rail points over a station-only snapshot. This
+        // is what lets the renderer animate between stations instead of
+        // appearing frozen at the last reported station.
+        if let previousID = observation.position.previousStationID,
+           let nextID = observation.position.nextStationID,
+           let previous = stationByID[previousID],
+           let next = stationByID[nextID],
+           let progress = observation.position.segmentProgress {
+            return CLLocationCoordinate2D(
+                latitude: previous.lat + (next.lat - previous.lat) * progress,
+                longitude: previous.lon + (next.lon - previous.lon) * progress
+            )
+        }
         if let coordinate = observation.position.coordinate {
             return coordinate
         }
         if let stationID = observation.position.stationID {
             return stationByID[stationID]?.coordinate
         }
-        guard let previousID = observation.position.previousStationID,
-              let nextID = observation.position.nextStationID,
-              let previous = stationByID[previousID],
-              let next = stationByID[nextID],
-              let progress = observation.position.segmentProgress else {
-            return nil
-        }
-        return CLLocationCoordinate2D(
-            latitude: previous.lat + (next.lat - previous.lat) * progress,
-            longitude: previous.lon + (next.lon - previous.lon) * progress
-        )
+        return nil
+    }
+
+    private func routeShapeSegmentsIfAvailable(for lineID: String) -> [[CLLocationCoordinate2D]]? {
+        let segments = routeShapeSegments(for: lineID)
+        return segments.isEmpty ? nil : segments
     }
 
     /// Returns a renderer coordinate projected onto the bundled vector route.

@@ -10,6 +10,7 @@
 		0A9F1D0AB0727B6A43F23190 /* AppShellView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C01F76C55FDC55FFC5549B7D /* AppShellView.swift */; };
 		18752D1914EC2709D746EACE /* TrainLaunchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6DA2B3BA7ED33900E63EB088 /* TrainLaunchView.swift */; };
 		1A01238B0F74ED3E68373D25 /* AdMobConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B038D9B29F35876171180E6 /* AdMobConfiguration.swift */; };
+		1A623601940C7F263FCF2877 /* UnityRailMapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F40F7BAA848787D8FAD34DC1 /* UnityRailMapView.swift */; };
 		26FF9B843E1179E090C2CA18 /* TaptionTrainApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33DFEC922FAD5C47734E1B92 /* TaptionTrainApp.swift */; };
 		3DE27E8A8416AAFBD2DBB985 /* korea-municipalities.geojson in Resources */ = {isa = PBXBuildFile; fileRef = 82E5DB24E18D059A51EF3372 /* korea-municipalities.geojson */; };
 		420A785D3FE455A36BAB827A /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F28348601DA631B2B9A7ECFB /* Assets.xcassets */; };
@@ -20,24 +21,30 @@
 		614CDF7283AE332E087C13D2 /* TrainRootTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = 616043EDF2AEADDE751559BA /* TrainRootTab.swift */; };
 		6AF704C34F8144AF88A44537 /* GoogleMobileAds in Frameworks */ = {isa = PBXBuildFile; productRef = 38FB2116460556E134191A57 /* GoogleMobileAds */; };
 		709C34617B1ABDD6D8A54EDD /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1B6ED2E5E46938F831F2A289 /* Foundation.framework */; };
+		8B9421929D71CD525F499B91 /* UnityFramework.framework in Embed Unity Framework */ = {isa = PBXBuildFile; fileRef = 18620ACC56F5247D16712F6E /* UnityFramework.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		958D9B601D0D5F83206DE99C /* seoul-neighborhoods.geojson in Resources */ = {isa = PBXBuildFile; fileRef = 8E73A75EDF3E49EF54565163 /* seoul-neighborhoods.geojson */; };
 		9FA41246BD8505852BDF70D8 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1B6ED2E5E46938F831F2A289 /* Foundation.framework */; };
 		A0B86FC14F53530F0FD45638 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1B6ED2E5E46938F831F2A289 /* Foundation.framework */; };
 		A1B2C3D4E5F60718293A4B5C /* RailRealtimeSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B5E /* RailRealtimeSnapshot.swift */; };
-		B1C3D5E7F90123456789ABCD /* Metro3DMapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1C3D5E7F90123456789ABCE /* Metro3DMapView.swift */; };
-		C7D2A41B5E6F708192A3B4C5 /* RailRoutePathSnapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7D2A41B5E6F708192A3B4C6 /* RailRoutePathSnapper.swift */; };
 		A1B2C3D4E5F60718293A4B5D /* RailRealtimeSnapshotTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B5F /* RailRealtimeSnapshotTests.swift */; };
-		C7D2A41B5E6F708192A3B4C7 /* RailRoutePathSnapperTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7D2A41B5E6F708192A3B4C8 /* RailRoutePathSnapperTests.swift */; };
 		ADB4276CD8A9F61488369559 /* PlaceholderFeatureView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C563DF35B8C719E670CD79C6 /* PlaceholderFeatureView.swift */; };
+		B1C3D5E7F90123456789ABCD /* Metro3DMapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1C3D5E7F90123456789ABCE /* Metro3DMapView.swift */; };
+		BE5223270EF2E7F3F24384CD /* TrainUnityFrameworkHost.mm in Sources */ = {isa = PBXBuildFile; fileRef = E2672F9B0F86122F4BD3A125 /* TrainUnityFrameworkHost.mm */; };
 		C0B93D86D7040B30E3802104 /* AppInfoView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61976CC3549FEDCC385172D3 /* AppInfoView.swift */; };
+		C7D2A41B5E6F708192A3B4C5 /* RailRoutePathSnapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7D2A41B5E6F708192A3B4C6 /* RailRoutePathSnapper.swift */; };
+		C7D2A41B5E6F708192A3B4C7 /* RailRoutePathSnapperTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7D2A41B5E6F708192A3B4C8 /* RailRoutePathSnapperTests.swift */; };
 		CD6AACB28D2F95576D6326B8 /* TrainBottomNavigationBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE0BC859E9B811223589CCDE /* TrainBottomNavigationBar.swift */; };
 		CF937A10BD206D6E0E94F101 /* metropolitan-rail.json in Resources */ = {isa = PBXBuildFile; fileRef = C8EACF9FD5F49F0B5A9EAA01 /* metropolitan-rail.json */; };
+		D2E4A6C8F0123456789ABCD1 /* RailScheduledTrainEstimatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2E4A6C8F0123456789ABCD2 /* RailScheduledTrainEstimatorTests.swift */; };
+		D2E4A6C8F0123456789ABCDE /* RailScheduledTrainEstimator.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2E4A6C8F0123456789ABCD0 /* RailScheduledTrainEstimator.swift */; };
 		D63F081D696D07D8C24DB10A /* korea-provinces.geojson in Resources */ = {isa = PBXBuildFile; fileRef = F3AE007EB338F96E5A28E66E /* korea-provinces.geojson */; };
 		E1E5106A694F506800D53491 /* AdMobService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 451BB03DDD5B72C84401A387 /* AdMobService.swift */; };
 		E742F511B3CAA36A1D7048F3 /* BoundaryMapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41DCDAD0BE537FE6B8AF52F7 /* BoundaryMapView.swift */; };
 		ECD67E5DFE0DB3B40D84F087 /* TaptionTrainUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFB5F5A37EB020EE9EF3303F /* TaptionTrainUITests.swift */; };
 		EDDA714CC3A2217621E41DCC /* TaptionTrainTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0426D3F0F41ABFF741C2AC00 /* TaptionTrainTests.swift */; };
+		F23A6F96BB6C39E91E6A5E71 /* Data in Resources */ = {isa = PBXBuildFile; fileRef = B46736EEC8371ADA7665593E /* Data */; };
 		F6CF1C8CBCA2549B383A4AD5 /* HomeMapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B948A5E22A844F860291DA1 /* HomeMapView.swift */; };
+		F8FAB33111B74A18FEC37019 /* UnityFramework.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 18620ACC56F5247D16712F6E /* UnityFramework.framework */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -48,6 +55,27 @@
 			remoteGlobalIDString = 0AB5B4A6B2CCB3FE8F38003A;
 			remoteInfo = TaptionTrain;
 		};
+		1A9141485369D587E839B8A5 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = B62D5D69AFC504B176CD1937 /* Unity-iPhone.xcodeproj */;
+			proxyType = 1;
+			remoteGlobalIDString = 9D25AB9C213FB47800354C27;
+			remoteInfo = UnityFramework;
+		};
+		327F60CDB73F87FFCD590BB2 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = B62D5D69AFC504B176CD1937 /* Unity-iPhone.xcodeproj */;
+			proxyType = 2;
+			remoteGlobalIDString = 7F4E05A02717216D00A2CBE4;
+			remoteInfo = Subproject;
+		};
+		6F8AB1E3F5DB706E780E79DE /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = B62D5D69AFC504B176CD1937 /* Unity-iPhone.xcodeproj */;
+			proxyType = 2;
+			remoteGlobalIDString = 9D25AB9D213FB47800354C27;
+			remoteInfo = Subproject;
+		};
 		C36A11B002C425691880118A /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 12F8F33F6A2E118B5742CA52 /* Project object */;
@@ -55,7 +83,35 @@
 			remoteGlobalIDString = 0AB5B4A6B2CCB3FE8F38003A;
 			remoteInfo = TaptionTrain;
 		};
+		CEC601BC55936646E6B167EC /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = B62D5D69AFC504B176CD1937 /* Unity-iPhone.xcodeproj */;
+			proxyType = 2;
+			remoteGlobalIDString = 1D6058910D05DD3D006BFB54;
+			remoteInfo = Subproject;
+		};
+		F623EEFE539F9AF056FF5165 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = B62D5D69AFC504B176CD1937 /* Unity-iPhone.xcodeproj */;
+			proxyType = 2;
+			remoteGlobalIDString = 5623C57317FDCB0800090B9E;
+			remoteInfo = Subproject;
+		};
 /* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		83D9203F769BA0FB9319C67D /* Embed Unity Framework */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 10;
+			files = (
+				8B9421929D71CD525F499B91 /* UnityFramework.framework in Embed Unity Framework */,
+			);
+			name = "Embed Unity Framework";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		0426D3F0F41ABFF741C2AC00 /* TaptionTrainTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TaptionTrainTests.swift; sourceTree = "<group>"; };
@@ -77,17 +133,25 @@
 		9B948A5E22A844F860291DA1 /* HomeMapView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = HomeMapView.swift; path = Map/HomeMapView.swift; sourceTree = "<group>"; };
 		9D3A254206A3C90A2D792B89 /* TaptionTrainUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = TaptionTrainUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A1B2C3D4E5F60718293A4B5E /* RailRealtimeSnapshot.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RailRealtimeSnapshot.swift; path = Realtime/RailRealtimeSnapshot.swift; sourceTree = "<group>"; };
-		B1C3D5E7F90123456789ABCE /* Metro3DMapView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = Metro3DMapView.swift; path = Map/Metro3DMapView.swift; sourceTree = "<group>"; };
-		C7D2A41B5E6F708192A3B4C6 /* RailRoutePathSnapper.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RailRoutePathSnapper.swift; path = Map/RailRoutePathSnapper.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A4B5F /* RailRealtimeSnapshotTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RailRealtimeSnapshotTests.swift; path = RailRealtimeSnapshotTests.swift; sourceTree = "<group>"; };
-		C7D2A41B5E6F708192A3B4C8 /* RailRoutePathSnapperTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RailRoutePathSnapperTests.swift; sourceTree = "<group>"; };
+		B1C3D5E7F90123456789ABCE /* Metro3DMapView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = Metro3DMapView.swift; path = Map/Metro3DMapView.swift; sourceTree = "<group>"; };
+		B46736EEC8371ADA7665593E /* Data */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder; name = Data; path = Unity/TaptionTrainRailWorld/Builds/iOS/Data; sourceTree = "<group>"; };
+		B62D5D69AFC504B176CD1937 /* Unity-iPhone.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = "Unity-iPhone.xcodeproj"; path = "Unity/TaptionTrainRailWorld/Builds/iOS/Unity-iPhone.xcodeproj"; sourceTree = "<group>"; };
+		B8C37D924BB72810DF480ABC /* TaptionTrain-Bridging-Header.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; name = "TaptionTrain-Bridging-Header.h"; path = "Integration/TaptionTrain-Bridging-Header.h"; sourceTree = "<group>"; };
 		C01F76C55FDC55FFC5549B7D /* AppShellView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AppShellView.swift; path = App/AppShellView.swift; sourceTree = "<group>"; };
-		C8EACF9FD5F49F0B5A9EAA01 /* metropolitan-rail.json */ = {isa = PBXFileReference; includeInIndex = 1; name = "metropolitan-rail.json"; path = "Resources/metropolitan-rail.json"; sourceTree = "<group>"; };
 		C563DF35B8C719E670CD79C6 /* PlaceholderFeatureView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = PlaceholderFeatureView.swift; path = UI/PlaceholderFeatureView.swift; sourceTree = "<group>"; };
+		C6975425F6BF07BB2A7F98BE /* TrainUnityFrameworkHost.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; name = TrainUnityFrameworkHost.h; path = Integration/TrainUnityFrameworkHost.h; sourceTree = "<group>"; };
+		C7D2A41B5E6F708192A3B4C6 /* RailRoutePathSnapper.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RailRoutePathSnapper.swift; path = Map/RailRoutePathSnapper.swift; sourceTree = "<group>"; };
+		C7D2A41B5E6F708192A3B4C8 /* RailRoutePathSnapperTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RailRoutePathSnapperTests.swift; sourceTree = "<group>"; };
+		C8EACF9FD5F49F0B5A9EAA01 /* metropolitan-rail.json */ = {isa = PBXFileReference; includeInIndex = 1; name = "metropolitan-rail.json"; path = "Resources/metropolitan-rail.json"; sourceTree = "<group>"; };
 		D070BD672203534C2AB06268 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		D2E4A6C8F0123456789ABCD0 /* RailScheduledTrainEstimator.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RailScheduledTrainEstimator.swift; path = Realtime/RailScheduledTrainEstimator.swift; sourceTree = "<group>"; };
+		D2E4A6C8F0123456789ABCD2 /* RailScheduledTrainEstimatorTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RailScheduledTrainEstimatorTests.swift; sourceTree = "<group>"; };
 		D4E998478C4CF2EE475F527E /* LaunchContainerView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = LaunchContainerView.swift; path = App/LaunchContainerView.swift; sourceTree = "<group>"; };
+		E2672F9B0F86122F4BD3A125 /* TrainUnityFrameworkHost.mm */ = {isa = PBXFileReference; includeInIndex = 1; name = TrainUnityFrameworkHost.mm; path = Integration/TrainUnityFrameworkHost.mm; sourceTree = "<group>"; };
 		F28348601DA631B2B9A7ECFB /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		F3AE007EB338F96E5A28E66E /* korea-provinces.geojson */ = {isa = PBXFileReference; includeInIndex = 1; name = "korea-provinces.geojson"; path = "Resources/korea-provinces.geojson"; sourceTree = "<group>"; };
+		F40F7BAA848787D8FAD34DC1 /* UnityRailMapView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = UnityRailMapView.swift; path = Integration/UnityRailMapView.swift; sourceTree = "<group>"; };
 		FE0BC859E9B811223589CCDE /* TrainBottomNavigationBar.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = TrainBottomNavigationBar.swift; path = UI/TrainBottomNavigationBar.swift; sourceTree = "<group>"; };
 		FFB5F5A37EB020EE9EF3303F /* TaptionTrainUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TaptionTrainUITests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -99,6 +163,7 @@
 			files = (
 				709C34617B1ABDD6D8A54EDD /* Foundation.framework in Frameworks */,
 				6AF704C34F8144AF88A44537 /* GoogleMobileAds in Frameworks */,
+				F8FAB33111B74A18FEC37019 /* UnityFramework.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -125,6 +190,7 @@
 			isa = PBXGroup;
 			children = (
 				1ED9578B00998DEF530D8D66 /* iOS */,
+				B62D5D69AFC504B176CD1937 /* Unity-iPhone.xcodeproj */,
 			);
 			name = Frameworks;
 			sourceTree = "<group>";
@@ -143,6 +209,7 @@
 				0426D3F0F41ABFF741C2AC00 /* TaptionTrainTests.swift */,
 				C7D2A41B5E6F708192A3B4C8 /* RailRoutePathSnapperTests.swift */,
 				A1B2C3D4E5F60718293A4B5F /* RailRealtimeSnapshotTests.swift */,
+				D2E4A6C8F0123456789ABCD2 /* RailScheduledTrainEstimatorTests.swift */,
 			);
 			name = TaptionTrainTests;
 			path = TaptionTrainTests;
@@ -156,6 +223,7 @@
 				90F93E29333D6EC8EB826F2F /* TaptionTrain */,
 				37F63665819D5301B358F134 /* TaptionTrainTests */,
 				E70ED9D0743BB1196D5741C6 /* TaptionTrainUITests */,
+				B46736EEC8371ADA7665593E /* Data */,
 			);
 			sourceTree = "<group>";
 		};
@@ -165,6 +233,10 @@
 				54FAC4A4EBF7CE9CCA6E8781 /* TaptionTrain.app */,
 				4454F1999203F8197757A5DB /* TaptionTrainTests.xctest */,
 				9D3A254206A3C90A2D792B89 /* TaptionTrainUITests.xctest */,
+				D996276A7699C8C91148DE9C /* Unity-Target-New.app */,
+				E6BC03848BB5779BA726969D /* Unity-iPhone Tests.xctest */,
+				18620ACC56F5247D16712F6E /* UnityFramework.framework */,
+				A54F297F30916B451C424A7D /* libGameAssembly.a */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -185,6 +257,7 @@
 				9B948A5E22A844F860291DA1 /* HomeMapView.swift */,
 				20AA1D43E6F8FB127A630A01 /* RailMapFeature.swift */,
 				A1B2C3D4E5F60718293A4B5E /* RailRealtimeSnapshot.swift */,
+				D2E4A6C8F0123456789ABCD0 /* RailScheduledTrainEstimator.swift */,
 				61976CC3549FEDCC385172D3 /* AppInfoView.swift */,
 				C563DF35B8C719E670CD79C6 /* PlaceholderFeatureView.swift */,
 				FE0BC859E9B811223589CCDE /* TrainBottomNavigationBar.swift */,
@@ -196,6 +269,10 @@
 				F3AE007EB338F96E5A28E66E /* korea-provinces.geojson */,
 				C8EACF9FD5F49F0B5A9EAA01 /* metropolitan-rail.json */,
 				8E73A75EDF3E49EF54565163 /* seoul-neighborhoods.geojson */,
+				E2672F9B0F86122F4BD3A125 /* TrainUnityFrameworkHost.mm */,
+				F40F7BAA848787D8FAD34DC1 /* UnityRailMapView.swift */,
+				C6975425F6BF07BB2A7F98BE /* TrainUnityFrameworkHost.h */,
+				B8C37D924BB72810DF480ABC /* TaptionTrain-Bridging-Header.h */,
 			);
 			name = TaptionTrain;
 			path = TaptionTrain;
@@ -220,10 +297,12 @@
 				46909C1D8B62DFEDFAEDC730 /* Sources */,
 				6A2DA19BC594C5F603C60B02 /* Frameworks */,
 				BD4DF6C272AA2B1780F17860 /* Resources */,
+				83D9203F769BA0FB9319C67D /* Embed Unity Framework */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				4810C01271BD465529855D92 /* PBXTargetDependency */,
 			);
 			name = TaptionTrain;
 			packageProductDependencies = (
@@ -295,6 +374,12 @@
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 7AB62C6CC2DEB337B5FB8811 /* Products */;
 			projectDirPath = "";
+			projectReferences = (
+				{
+					ProductGroup = 7AB62C6CC2DEB337B5FB8811 /* Products */;
+					ProjectRef = B62D5D69AFC504B176CD1937 /* Unity-iPhone.xcodeproj */;
+				},
+			);
 			projectRoot = "";
 			targets = (
 				0AB5B4A6B2CCB3FE8F38003A /* TaptionTrain */,
@@ -303,6 +388,37 @@
 			);
 		};
 /* End PBXProject section */
+
+/* Begin PBXReferenceProxy section */
+		18620ACC56F5247D16712F6E /* UnityFramework.framework */ = {
+			isa = PBXReferenceProxy;
+			fileType = wrapper.framework;
+			path = UnityFramework.framework;
+			remoteRef = 6F8AB1E3F5DB706E780E79DE /* PBXContainerItemProxy */;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		A54F297F30916B451C424A7D /* libGameAssembly.a */ = {
+			isa = PBXReferenceProxy;
+			fileType = archive.ar;
+			path = libGameAssembly.a;
+			remoteRef = 327F60CDB73F87FFCD590BB2 /* PBXContainerItemProxy */;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		D996276A7699C8C91148DE9C /* Unity-Target-New.app */ = {
+			isa = PBXReferenceProxy;
+			fileType = wrapper.application;
+			path = "Unity-Target-New.app";
+			remoteRef = CEC601BC55936646E6B167EC /* PBXContainerItemProxy */;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		E6BC03848BB5779BA726969D /* Unity-iPhone Tests.xctest */ = {
+			isa = PBXReferenceProxy;
+			fileType = wrapper.cfbundle;
+			path = "Unity-iPhone Tests.xctest";
+			remoteRef = F623EEFE539F9AF056FF5165 /* PBXContainerItemProxy */;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+/* End PBXReferenceProxy section */
 
 /* Begin PBXResourcesBuildPhase section */
 		843DF37C3065BF3896A06CD8 /* Resources */ = {
@@ -328,6 +444,7 @@
 				D63F081D696D07D8C24DB10A /* korea-provinces.geojson in Resources */,
 				CF937A10BD206D6E0E94F101 /* metropolitan-rail.json in Resources */,
 				958D9B601D0D5F83206DE99C /* seoul-neighborhoods.geojson in Resources */,
+				F23A6F96BB6C39E91E6A5E71 /* Data in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -341,6 +458,7 @@
 				EDDA714CC3A2217621E41DCC /* TaptionTrainTests.swift in Sources */,
 				A1B2C3D4E5F60718293A4B5D /* RailRealtimeSnapshotTests.swift in Sources */,
 				C7D2A41B5E6F708192A3B4C7 /* RailRoutePathSnapperTests.swift in Sources */,
+				D2E4A6C8F0123456789ABCD1 /* RailScheduledTrainEstimatorTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -361,11 +479,14 @@
 				F6CF1C8CBCA2549B383A4AD5 /* HomeMapView.swift in Sources */,
 				5FE6F8B1764DFEC62E804011 /* RailMapFeature.swift in Sources */,
 				A1B2C3D4E5F60718293A4B5C /* RailRealtimeSnapshot.swift in Sources */,
+				D2E4A6C8F0123456789ABCDE /* RailScheduledTrainEstimator.swift in Sources */,
 				C0B93D86D7040B30E3802104 /* AppInfoView.swift in Sources */,
 				ADB4276CD8A9F61488369559 /* PlaceholderFeatureView.swift in Sources */,
 				CD6AACB28D2F95576D6326B8 /* TrainBottomNavigationBar.swift in Sources */,
 				18752D1914EC2709D746EACE /* TrainLaunchView.swift in Sources */,
 				614CDF7283AE332E087C13D2 /* TrainRootTab.swift in Sources */,
+				BE5223270EF2E7F3F24384CD /* TrainUnityFrameworkHost.mm in Sources */,
+				1A623601940C7F263FCF2877 /* UnityRailMapView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -380,6 +501,11 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		4810C01271BD465529855D92 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = UnityFramework;
+			targetProxy = 1A9141485369D587E839B8A5 /* PBXContainerItemProxy */;
+		};
 		80EE3DBDA5C54E578B073609 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			name = TaptionTrain;
@@ -402,11 +528,17 @@
 				ADMOB_BANNER_UNIT_ID = "ca-app-pub-3940256099942544/2435281174";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++17";
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 4FWG8XXYM7;
+				ENABLE_BITCODE = NO;
 				ENABLE_PREVIEWS = YES;
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(BUILT_PRODUCTS_DIR)",
+				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = TaptionTrain/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
@@ -422,6 +554,7 @@
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
 				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_OBJC_BRIDGING_HEADER = "TaptionTrain/Integration/TaptionTrain-Bridging-Header.h";
 				SWIFT_STRICT_CONCURRENCY = minimal;
 				TARGETED_DEVICE_FAMILY = 1;
 			};
@@ -434,11 +567,17 @@
 				ADMOB_BANNER_UNIT_ID = "ca-app-pub-3940256099942544/2435281174";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++17";
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 4FWG8XXYM7;
+				ENABLE_BITCODE = NO;
 				ENABLE_PREVIEWS = YES;
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(BUILT_PRODUCTS_DIR)",
+				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = TaptionTrain/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
@@ -454,6 +593,7 @@
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
 				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_OBJC_BRIDGING_HEADER = "TaptionTrain/Integration/TaptionTrain-Bridging-Header.h";
 				SWIFT_STRICT_CONCURRENCY = minimal;
 				TARGETED_DEVICE_FAMILY = 1;
 				VALIDATE_PRODUCT = YES;

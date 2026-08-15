@@ -66,6 +66,92 @@ final class TaptionTrainTests: XCTestCase {
         }
     }
 
+    func testUnityDatasetBridgePreservesOriginalAndEmitsSameLineAlignment() throws {
+        let model = RailFeatureModel()
+        let station = try XCTUnwrap(model.dataset.stations.first { $0.line == "1호선" })
+        let json = try XCTUnwrap(UnityRailDatasetBridge.json(from: model.dataset))
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])
+        XCTAssertEqual(object["contractVersion"] as? String, "station-alignment-v1")
+        let stations = try XCTUnwrap(object["stations"] as? [[String: Any]])
+        let payload = try XCTUnwrap(stations.first { ($0["id"] as? String) == station.id })
+        XCTAssertEqual(try XCTUnwrap(payload["lat"] as? Double), station.lat)
+        XCTAssertEqual(try XCTUnwrap(payload["lon"] as? Double), station.lon)
+        XCTAssertEqual(try XCTUnwrap(payload["originalLat"] as? Double), station.lat)
+        XCTAssertEqual(try XCTUnwrap(payload["originalLon"] as? Double), station.lon)
+        XCTAssertEqual(payload["alignmentSource"] as? String, "bundledOSMRouteShape")
+        let expected = try XCTUnwrap(
+            RailRoutePathSnapper.snap(
+                station.coordinate,
+                onto: model.routeShapeSegments(for: station.line)
+            )
+        )
+        XCTAssertEqual(try XCTUnwrap(payload["alignedLat"] as? Double), expected.coordinate.latitude, accuracy: 0.000_000_1)
+        XCTAssertEqual(try XCTUnwrap(payload["alignedLon"] as? Double), expected.coordinate.longitude, accuracy: 0.000_000_1)
+    }
+
+    func testUnityDatasetBridgeRejectsOriginalWithoutSameLineShape() throws {
+        let dataset = RailDataset(
+            bundleDate: "test",
+            license: "test",
+            lines: [
+                RailLine(id: "A", title: "A", colorHex: "#000000"),
+                RailLine(id: "B", title: "B", colorHex: "#ffffff")
+            ],
+            routeLabels: ["A": ["A역"], "B": ["B역"]],
+            stations: [
+                RailStation(id: "a", name: "A역", line: "A", lat: 37.0, lon: 127.0),
+                RailStation(id: "b", name: "B역", line: "B", lat: 37.0, lon: 127.0)
+            ],
+            routeShapes: ["A": [[[37.0, 127.0], [37.0, 127.01]]]],
+            routeShapeSources: ["A": ["osm"]],
+            shapeSource: "OSM",
+            colorSource: "test"
+        )
+        let json = try XCTUnwrap(UnityRailDatasetBridge.json(from: dataset))
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])
+        let stations = try XCTUnwrap(object["stations"] as? [[String: Any]])
+        let b = try XCTUnwrap(stations.first { ($0["id"] as? String) == "b" })
+        XCTAssertEqual(b["alignmentStatus"] as? String, "rejected")
+        XCTAssertEqual(b["alignmentSource"] as? String, "originalCoordinate")
+        XCTAssertEqual(b["mapVisible"] as? Bool, false)
+        XCTAssertEqual(try XCTUnwrap(b["alignedLat"] as? Double), 37.0)
+        XCTAssertEqual(try XCTUnwrap(b["alignedLon"] as? Double), 127.0)
+    }
+
+    func testUnityDatasetBridgeRejectsForeignSeedRowsInsteadOfMovingThemOntoMetroTrack() throws {
+        let model = RailFeatureModel()
+        let foreignSeed = try XCTUnwrap(model.dataset.stations.first {
+            $0.line == "1호선" && $0.name == "각산역"
+        })
+        let json = try XCTUnwrap(UnityRailDatasetBridge.json(from: model.dataset))
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])
+        let stations = try XCTUnwrap(object["stations"] as? [[String: Any]])
+        let payload = try XCTUnwrap(stations.first { ($0["id"] as? String) == foreignSeed.id })
+        XCTAssertEqual(payload["alignmentStatus"] as? String, "rejected")
+        XCTAssertEqual(payload["mapVisible"] as? Bool, false)
+        XCTAssertEqual(payload["alignedLat"] as? Double, foreignSeed.lat)
+        XCTAssertEqual(payload["alignedLon"] as? Double, foreignSeed.lon)
+
+        let stationOrders = try XCTUnwrap(object["stationOrders"] as? [[String: Any]])
+        let firstLineOrder = try XCTUnwrap(stationOrders.first { ($0["lineID"] as? String) == "1호선" })
+        let ids = firstLineOrder["stationIDs"] as? [String] ?? []
+        XCTAssertFalse(ids.contains(foreignSeed.id))
+    }
+
+    func testUnityDatasetBridgeMarksCloseSameLineProjectionRenderable() throws {
+        let model = RailFeatureModel()
+        let station = try XCTUnwrap(model.dataset.stations.first {
+            $0.line == "2호선" && $0.name == "강남역"
+        })
+        let json = try XCTUnwrap(UnityRailDatasetBridge.json(from: model.dataset))
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])
+        let stations = try XCTUnwrap(object["stations"] as? [[String: Any]])
+        let payload = try XCTUnwrap(stations.first { ($0["id"] as? String) == station.id })
+        XCTAssertEqual(payload["mapVisible"] as? Bool, true)
+        XCTAssertTrue(["verified", "review"].contains(payload["alignmentStatus"] as? String ?? ""))
+        XCTAssertLessThanOrEqual(try XCTUnwrap(payload["alignmentDistanceMeters"] as? Double), 250)
+    }
+
     func testRailVectorBundleKeepsAuditableCoverageAndLicenseContracts() throws {
         let model = RailFeatureModel()
         let shapes = try XCTUnwrap(model.dataset.routeShapes)

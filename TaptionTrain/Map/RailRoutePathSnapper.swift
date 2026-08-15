@@ -26,7 +26,9 @@ enum RailRoutePathSnapper {
         onto segments: [[CLLocationCoordinate2D]],
         maximumDistance: CLLocationDistance = 3_000
     ) -> RailRoutePathSnap? {
-        guard coordinate.latitude.isFinite, coordinate.longitude.isFinite else { return nil }
+        guard isFinite(coordinate), maximumDistance.isFinite, maximumDistance >= 0 else {
+            return nil
+        }
 
         let latitudeScale = 111_132.0
         let longitudeScale = max(1, cos(coordinate.latitude * .pi / 180) * 111_320.0)
@@ -41,6 +43,7 @@ enum RailRoutePathSnapper {
             for pointIndex in 0..<(segment.count - 1) {
                 let first = segment[pointIndex]
                 let second = segment[pointIndex + 1]
+                guard isFinite(first), isFinite(second) else { continue }
                 let a = meters(first)
                 let b = meters(second)
                 let dx = b.x - a.x
@@ -91,24 +94,77 @@ enum RailRoutePathSnapper {
         guard segment.indices.contains(start.pointIndex),
               segment.indices.contains(end.pointIndex),
               start.pointIndex + 1 < segment.count,
-              end.pointIndex + 1 < segment.count else { return nil }
+              end.pointIndex + 1 < segment.count,
+              start.segmentProgress.isFinite,
+              end.segmentProgress.isFinite,
+              (0...1).contains(start.segmentProgress),
+              (0...1).contains(end.segmentProgress) else { return nil }
+
+        // Do not trust a stale or hand-built coordinate carried by a snap.
+        // Reconstruct both endpoints from the referenced source edge so the
+        // first and last animation samples are vector-bound as well.
+        guard isFinite(segment[start.pointIndex]),
+              isFinite(segment[start.pointIndex + 1]),
+              isFinite(segment[end.pointIndex]),
+              isFinite(segment[end.pointIndex + 1]) else { return nil }
 
         let startProgress = Double(start.pointIndex) + start.segmentProgress
         let endProgress = Double(end.pointIndex) + end.segmentProgress
         guard startProgress.isFinite, endProgress.isFinite,
               startProgress != endProgress else { return nil }
 
-        var path = [start.coordinate]
+        var path = [interpolatedCoordinate(
+            on: segment,
+            pointIndex: start.pointIndex,
+            progress: start.segmentProgress
+        )]
         if endProgress > startProgress, start.pointIndex < end.pointIndex {
             for vertexIndex in (start.pointIndex + 1)...end.pointIndex {
+                guard isFinite(segment[vertexIndex]) else { return nil }
                 path.append(segment[vertexIndex])
             }
         } else if endProgress < startProgress, start.pointIndex > end.pointIndex {
             for vertexIndex in stride(from: start.pointIndex, through: end.pointIndex + 1, by: -1) {
+                guard isFinite(segment[vertexIndex]) else { return nil }
                 path.append(segment[vertexIndex])
             }
         }
-        path.append(end.coordinate)
-        return path
+        path.append(interpolatedCoordinate(
+            on: segment,
+            pointIndex: end.pointIndex,
+            progress: end.segmentProgress
+        ))
+
+        // OSM ways can contain repeated nodes. Removing only exact/near-zero
+        // hops prevents a renderer's distance interpolation from dividing by
+        // zero while preserving every non-zero source edge in the path.
+        var compact = [CLLocationCoordinate2D]()
+        compact.reserveCapacity(path.count)
+        for coordinate in path {
+            if let previous = compact.last,
+               CLLocation(latitude: previous.latitude, longitude: previous.longitude)
+                .distance(from: CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)) < 0.001 {
+                continue
+            }
+            compact.append(coordinate)
+        }
+        return compact.count > 1 ? compact : nil
+    }
+
+    private static func isFinite(_ coordinate: CLLocationCoordinate2D) -> Bool {
+        coordinate.latitude.isFinite && coordinate.longitude.isFinite
+    }
+
+    private static func interpolatedCoordinate(
+        on segment: [CLLocationCoordinate2D],
+        pointIndex: Int,
+        progress: Double
+    ) -> CLLocationCoordinate2D {
+        let first = segment[pointIndex]
+        let second = segment[pointIndex + 1]
+        return CLLocationCoordinate2D(
+            latitude: first.latitude + (second.latitude - first.latitude) * progress,
+            longitude: first.longitude + (second.longitude - first.longitude) * progress
+        )
     }
 }

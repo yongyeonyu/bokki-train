@@ -14,6 +14,7 @@ struct AppInfoView: View {
                 Section("지도 데이터") {
                     Text("전국 시·도·시군구 경계: 통계청(KOSTAT) 2013, southkorea/southkorea-maps")
                     Text("서울 동 경계: 서울시/JUSO 2015, southkorea/seoul-maps (Apache-2.0)")
+                    Text("지도 맥락(도로·하천·수면·공원): © OpenStreetMap contributors, ODbL (2026-08-15~16 수집)")
                     Text("현재 경계는 초기 지도 검증용이며 출시 전 최신 공식 자료로 교체할 예정입니다.")
                         .foregroundStyle(.secondary)
                 }

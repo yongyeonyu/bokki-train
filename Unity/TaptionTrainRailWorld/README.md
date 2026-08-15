@@ -22,7 +22,7 @@ The native host sends JSON to the single `TaptionTrainRailWorldBridge` object:
   status. TOPIS current-station rows must first be resolved by the native host
   to the exact bundled station coordinate for the same `lineID`. Each train is
   rendered as two cars only after its source coordinate snaps to the
-  corresponding bundled `routeShapes` segment (within about 3 km); its heading
+  corresponding bundled `routeShapes` segment (within about 1 km); its heading
   follows that segment and reverses for `down`/`counterclockwise`. Trains with
   an unknown line, missing shape, invalid Korean coordinate, or off-route
   source point are omitted rather than being drawn off the railway.
@@ -33,14 +33,15 @@ The native host sends JSON to the single `TaptionTrainRailWorldBridge` object:
 is the only optional native callback and is defined with `DllImport("__Internal")`
 only on a device export.
 
-## Pixel train asset
+## Vehicle mesh
 
-Unity 6000's base project does not include the optional `com.unity.vectorgraphics`
-SVG importer. `Assets/StreamingAssets/PixelTrain.svg` is therefore bundled as
-the source of truth and `RailWorldBridge` safely renders its declared rectangular
-pixels as small cuboids at runtime. This requires no preview package, renders a
-two-car consist, applies each line's supplied colour to the stripe, and retains
-the real-time status pixel. It never affects vector snapping or off-route hiding.
+`RailVehicleMeshFactory` generates a two-car, generic metropolitan-EMU-style
+3D mesh from code (beveled body, roof, glazing, bogies, line stripe and status
+lamp). It uses no copied operational-vehicle photo, logo, livery artwork, FBX,
+or other operator-owned asset; the native dataset injects only the line colour.
+The retained `PixelTrain.svg` is an original source asset from the earlier
+pixel-renderer experiment, not an imported vehicle image. Neither asset path
+affects vector snapping or off-route hiding.
 
 ## Vector validation gate
 
@@ -54,16 +55,33 @@ official order or alter the dataset.
 
 ## Export
 
-Use the installed Unity 6000.3.22f1, and export to a clean absolute directory
-outside this source checkout:
+Use the installed Unity 6000.3.22f1, and export to the ignored build directory
+(or another clean absolute directory outside this Unity source tree):
 
 ```sh
-Unity/TaptionTrainRailWorld/Scripts/export-ios-as-library.sh /tmp/taption-train-railworld-ios
+Unity/TaptionTrainRailWorld/Scripts/export-ios-as-library.sh \
+  "$PWD/Unity/TaptionTrainRailWorld/Builds/iOS"
 ```
 
-The exporter creates a Unity-iPhone Xcode project whose `UnityFramework`,
-`Data`, and generated Frameworks are a matched set. Do not copy a framework,
-Data directory, or IL2CPP output from Taption Tycoon.
+The output directory must be empty. The script fails before Unity starts when
+the directory is inside the source tree but outside ignored `Builds`, or contains stale files, then
+verifies `Unity-iPhone.xcodeproj`, `UnityFramework/UnityFramework.h`,
+`UnityFramework/UnityFramework.tbd`, and `Data` as one matched export. Do not
+copy a framework, Data directory, or IL2CPP output from Taption Tycoon.
+
+## Full-screen lifecycle template
+
+`Integration/TrainUnityBridge.h.template` and `.mm.template` define the
+full-screen host sequence without creating a second Unity runtime:
+
+1. Call `startFullScreenWithLaunchOptions:` once for the Unity-owned surface.
+2. Send the dataset JSON before realtime JSON; both use the contracts documented
+   in the template header and are ignored until the matching route vectors exist.
+3. Forward `applicationWillResignActive`, `applicationDidEnterBackground`,
+   `applicationWillEnterForeground`, and `applicationDidBecomeActive` to pause
+   and resume the same framework instance.
+4. Call `leaveFullScreen` to pause the renderer, and `unload` only when the
+   framework will not be reused.
 
 ## Xcode integration gate
 
