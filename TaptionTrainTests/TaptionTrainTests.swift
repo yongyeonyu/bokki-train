@@ -269,8 +269,16 @@ final class TaptionTrainTests: XCTestCase {
     func testStationDatasetRemainsUnrestrictedByMapDistance() {
         let model = RailFeatureModel()
 
-        XCTAssertEqual(model.dataset.stations.count, 967)
-        XCTAssertTrue(model.dataset.stations.contains { $0.name.contains("천안") })
+        // The registry merges the OSM bundle with the KRIC station catalog, so
+        // the exact count grows whenever that catalog is revised. What this test
+        // pins is that nothing is clipped to the viewport.
+        XCTAssertGreaterThanOrEqual(model.dataset.stations.count, 967)
+
+        // 천안 is roughly 90 km south of Seoul, so a station at that latitude
+        // being present proves the dataset is not limited to a 3 km radius.
+        let cheonan = model.dataset.stations.first { $0.id == "1호선|천안" }
+        XCTAssertNotNil(cheonan)
+        XCTAssertLessThan(cheonan?.lat ?? .infinity, 36.9)
     }
 
     func testRailRoutePlannerFindsLineOneToCheonan() throws {

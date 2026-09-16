@@ -21,6 +21,12 @@ typedef void (^TrainUnityZoomRatioHandler)(float ratio);
 /// This header remains usable when UnityFramework is not linked.
 @interface TrainUnityFrameworkHost : NSObject
 
+/// YES when this build was compiled against a generated UnityFramework export.
+/// The rail world is optional: when this is NO the app hosts its SceneKit
+/// renderer instead, so a checkout without a Unity export still builds and
+/// runs every screen. Ask this before constructing any host instance.
+@property (class, nonatomic, readonly, getter=isUnityFrameworkLinked) BOOL unityFrameworkLinked;
+
 @property (nonatomic, readonly) TrainUnityFrameworkState state;
 @property (nonatomic, readonly, getter=isFrameworkAvailable) BOOL frameworkAvailable;
 @property (nonatomic, readonly, getter=isSurfaceAttached) BOOL surfaceAttached;
@@ -44,6 +50,9 @@ typedef void (^TrainUnityZoomRatioHandler)(float ratio);
 - (void)selectStationID:(NSString *)stationID;
 - (void)setDetailLevel:(NSString *)level;
 - (void)sendViewportJSON:(NSString *)json;
+/// Moves the camera without redefining the launch viewport that `reset`
+/// restores. Used by the watch screen's camera presets.
+- (void)sendFocusJSON:(NSString *)json;
 - (void)sendMapCommand:(NSString *)command;
 - (void)captureDiagnosticScreenshotNamed:(NSString *)fileName;
 

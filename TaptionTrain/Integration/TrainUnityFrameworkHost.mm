@@ -51,6 +51,14 @@ static void TTRunUnityEmbedded(UnityFramework *framework, NSDictionary *launchOp
 
 @implementation TrainUnityFrameworkHost
 
++ (BOOL)isUnityFrameworkLinked {
+#if TT_UNITY_FRAMEWORK_LINKED
+    return YES;
+#else
+    return NO;
+#endif
+}
+
 - (instancetype)init {
     self = [super init];
     if (self) {
@@ -329,6 +337,10 @@ static void TTRunUnityEmbedded(UnityFramework *framework, NSDictionary *launchOp
 
 - (void)sendViewportJSON:(NSString *)json {
     [self sendMethod:@"ReceiveViewportJson" payload:json];
+}
+
+- (void)sendFocusJSON:(NSString *)json {
+    [self sendMethod:@"ReceiveFocusJson" payload:json];
 }
 
 - (void)sendMapCommand:(NSString *)command {

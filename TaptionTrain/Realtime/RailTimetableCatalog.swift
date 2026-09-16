@@ -495,9 +495,39 @@ enum RailTimetableCatalogLoader {
         return try load(data: Data(contentsOf: url), decoder: decoder)
     }
 
-    /// Loads the production KRIC bundle.  The binary string table avoids
-    /// retaining a large raw JSON document and then compiling it into a
-    /// second in-memory timetable at app launch.
+    /// The production KRIC bundle. Decoding is expensive — the binary holds
+    /// tens of thousands of journeys — and the result is immutable, so it is
+    /// decoded at most once per process.
+    ///
+    /// Unit-test bundles are separate from the application bundle, so the
+    /// search walks the production locations first and then every loaded
+    /// bundle. This exercises the exact same binary decoder on-device without
+    /// changing normal app resource lookup.
+    static func loadBundledCatalog(resource name: String = bundledResourceName) -> RailTimetableCatalog? {
+        cacheLock.lock()
+        defer { cacheLock.unlock() }
+        if let cachedCatalog { return cachedCatalog }
+
+        let candidates = [Bundle.main, Bundle(for: RailFeatureModel.self)]
+            + Bundle.allBundles
+            + Bundle.allFrameworks
+        for bundle in candidates {
+            if let catalog = try? loadBinary(resource: name, bundle: bundle) {
+                cachedCatalog = catalog
+                return catalog
+            }
+        }
+        return nil
+    }
+
+    static let bundledResourceName = "metropolitan-timetable-kric-20260630"
+
+    private static let cacheLock = NSLock()
+    private static var cachedCatalog: RailTimetableCatalog?
+
+    /// Loads the production KRIC bundle from raw bytes.  The binary string
+    /// table avoids retaining a large raw JSON document and then compiling it
+    /// into a second in-memory timetable at app launch.
     static func loadBinary(resource name: String, bundle: Bundle = .main) throws -> RailTimetableCatalog {
         guard let url = bundle.url(forResource: name, withExtension: "bin") else {
             throw RailTimetableCatalogError.invalidJourney("missing-resource:\(name)")

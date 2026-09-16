@@ -764,17 +764,41 @@ enum SeoulSubwayRealtimePayloadDecoder {
         return nil
     }
 
+    /// `DateFormatter` construction is far more expensive than parsing, and a
+    /// busy response carries one timestamp per train. The formatter set is
+    /// built once and guarded because a provider poll and a fixture test can
+    /// decode on different queues.
+    private static let formatterLock = NSLock()
+    private static let koreanFormatters: [DateFormatter] = {
+        ["yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd HH:mm", "yyyyMMddHHmmss"].map { format in
+            let formatter = DateFormatter()
+            formatter.locale = Locale(identifier: "ko_KR")
+            formatter.calendar = Calendar(identifier: .gregorian)
+            formatter.timeZone = TimeZone(identifier: "Asia/Seoul")
+            formatter.dateFormat = format
+            return formatter
+        }
+    }()
+
     private static func parseDate(_ value: String?) -> Date? {
         guard let value, !value.isEmpty else { return nil }
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "ko_KR")
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.timeZone = TimeZone(identifier: "Asia/Seoul")
-        for format in ["yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd HH:mm", "yyyyMMddHHmmss"] {
-            formatter.dateFormat = format
-            if let date = formatter.date(from: value) { return date }
+
+        formatterLock.lock()
+        for formatter in koreanFormatters {
+            if let date = formatter.date(from: value) {
+                formatterLock.unlock()
+                return date
+            }
         }
-        return ISO8601DateFormatter().date(from: value)
+        formatterLock.unlock()
+
+        // Provider payloads occasionally carry a full ISO-8601 instant instead
+        // of the documented Korean timestamp.
+        let iso = ISO8601DateFormatter()
+        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let date = iso.date(from: value) { return date }
+        iso.formatOptions = [.withInternetDateTime]
+        return iso.date(from: value)
     }
 }
 
@@ -940,7 +964,10 @@ final class RailRealtimePollingController {
         self.scheduleClient = scheduleClient ?? BundledRailScheduleEstimateFeedClient(
             dataset: model.dataset,
             timetableCatalog: model.timetableCatalog,
-            now: RailTimetableSimulationClock.now
+            // Projection follows the shared playback clock, so the watch
+            // screen's speed and pause controls move the timetable markers
+            // without the estimator knowing anything about the transport.
+            now: { RailPlaybackClock.shared.now() }
         )
         self.policy = policy
         self.realtimeEnabled = realtimeEnabled
@@ -1028,7 +1055,13 @@ final class RailRealtimePollingController {
             }
         }
         while !Task.isCancelled {
-            await refreshHybridSnapshot(generation: currentGeneration)
+            // A frozen watch session cannot change its snapshot, so the
+            // refresh is skipped rather than re-deriving thousands of identical
+            // observations. The loop still wakes so unpausing is picked up
+            // within one interval.
+            if !RailPlaybackClock.shared.isPaused {
+                await refreshHybridSnapshot(generation: currentGeneration)
+            }
             do {
                 try await Task.sleep(for: .seconds(scheduleRefreshInterval))
             } catch {

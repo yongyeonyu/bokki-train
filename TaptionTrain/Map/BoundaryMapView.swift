@@ -387,7 +387,11 @@ final class HTMLRailMapCanvas: UIView, UIGestureRecognizerDelegate {
         stationEntries = model.dataset.stations
             .filter(isStationInDisplayedRegion)
             .map { station in
-            let key = "\(RailDataLoader.normalized(station.name))|\(Int(station.lat * 1000))|\(Int(station.lon * 1000))"
+            // The model's complex key, so the labels collapsed into one
+            // interchange marker match what the route planner treats as a
+            // transfer. Deriving it from rounded coordinates left every
+            // interchange drawn as separate stations with duplicate labels.
+            let key = model.complexKey(for: station)
             return HTMLRailStationEntry(
                 station: station,
                 point: HTMLRailProjection.point(for: station.coordinate),

@@ -14,8 +14,11 @@ struct UnityRailMapView: UIViewRepresentable {
         view.backgroundColor = UIColor(red: 0.94, green: 0.97, blue: 1, alpha: 1)
         view.isMultipleTouchEnabled = true
         view.clipsToBounds = true
-        view.accessibilityIdentifier = "home.unityRailMap"
-        view.accessibilityLabel = "Unity 수도권 철도 지도"
+        // Matches the SceneKit surface so the HUD, VoiceOver and UI tests
+        // describe the map identically whichever renderer is linked.
+        view.accessibilityIdentifier = "home.railMap"
+        view.accessibilityLabel = "수도권 철도 지도. 드래그와 핀치로 이동하고 확대할 수 있습니다."
+        view.isAccessibilityElement = true
         view.runtime = .shared
         return view
     }
@@ -50,7 +53,7 @@ final class UnityRailContainerView: UIView {
 }
 
 @MainActor
-final class UnityRailWorldRuntime: NSObject {
+final class UnityRailWorldRuntime: NSObject, RailWorldMapCommandTarget {
     static let shared = UnityRailWorldRuntime()
 
     private let host = TrainUnityFrameworkHost()
@@ -60,6 +63,13 @@ final class UnityRailWorldRuntime: NSObject {
     private var realtimeRevision: Int?
     private var selectedStationID: String?
     private var viewportSignature: String?
+    /// A focus request that arrived before the bridge reported readiness is
+    /// replayed once, so selecting a train during startup still centres it.
+    private var pendingFocus: RailWorldMapCommand?
+    /// SwiftUI may call updateUIView repeatedly while touch input is being
+    /// coalesced by the host view. Keep a cheap model signature so an
+    /// unchanged model does not re-run bridge bookkeeping on every callback.
+    private var lastModelUpdateSignature: String?
     private var requestedDiagnosticCapture = false
     private var onZoomRatioChanged: ((Float) -> Void)?
 
@@ -74,6 +84,7 @@ final class UnityRailWorldRuntime: NSObject {
             self?.realtimeRevision = nil
             self?.selectedStationID = nil
             self?.viewportSignature = nil
+            self?.lastModelUpdateSignature = nil
         }
         host.stationSelectionHandler = { [weak self] stationID in
             guard let self, let model = self.model,
@@ -107,6 +118,7 @@ final class UnityRailWorldRuntime: NSObject {
         self.model = model
         self.onZoomRatioChanged = onZoomRatioChanged
         mountedView = view
+        RailWorldCommandRouter.shared.register(self)
         guard view.window != nil else { return }
         _ = host.startEmbedded(in: view, launchOptions: [:])
     }
@@ -126,6 +138,49 @@ final class UnityRailWorldRuntime: NSObject {
         host.leaveEmbeddedView()
         mountedView = nil
         onZoomRatioChanged = nil
+        pendingFocus = nil
+        RailWorldCommandRouter.shared.unregister(self)
+    }
+
+    // MARK: - RailWorldMapCommandTarget
+
+    func handle(_ command: RailWorldMapCommand) {
+        switch command {
+        case .zoomIn:
+            zoomIn()
+        case .zoomOut:
+            zoomOut()
+        case .reset:
+            resetMap()
+        case let .focus(coordinate, spanMeters):
+            focus(on: coordinate, spanMeters: spanMeters)
+        }
+    }
+
+    /// Sends one viewport frame to the renderer.
+    ///
+    /// This is a focus, not a baseline: the launch viewport is what the home
+    /// screen's reset returns to, so a preset chosen on the watch screen must
+    /// move the camera without redefining it. Unity therefore gets a separate
+    /// entry point from the one the surface uses when it attaches.
+    func focus(on coordinate: CLLocationCoordinate2D, spanMeters: CLLocationDistance) {
+        guard coordinate.latitude.isFinite, coordinate.longitude.isFinite,
+              spanMeters.isFinite, spanMeters > 0 else {
+            return
+        }
+        // Unity's orthographic size is the half-height of the visible area in
+        // its own world units, matching the launch viewport contract.
+        let orthographicSize = Float(max(0.05, spanMeters / 2 / 111_132))
+        guard let json = Self.viewportJSON(center: coordinate, orthographicSize: orthographicSize) else {
+            return
+        }
+        viewportSignature = String(
+            format: "focus|%.5f|%.5f|%.3f",
+            coordinate.latitude,
+            coordinate.longitude,
+            orthographicSize
+        )
+        host.sendFocusJSON(json)
     }
 
     func zoomIn() {
@@ -142,6 +197,19 @@ final class UnityRailWorldRuntime: NSObject {
 
     func update(from model: RailFeatureModel) {
         self.model = model
+        let updateSignature = [
+            model.dataset.bundleDate,
+            String(model.dataset.lines.count),
+            String(model.dataset.stations.count),
+            String(model.realtimeRevision),
+            model.watchedLineIDs.sorted().joined(separator: ","),
+            model.selectedStation?.id ?? "none",
+            model.routeOrigin?.id ?? "none",
+            model.routeDestination?.id ?? "none",
+            model.routeResult?.id ?? "none"
+        ].joined(separator: "|")
+        guard lastModelUpdateSignature != updateSignature else { return }
+        lastModelUpdateSignature = updateSignature
         let signature = "\(model.dataset.bundleDate)|\(model.dataset.lines.count)|\(model.dataset.stations.count)|\(model.dataset.routeShapes?.count ?? 0)"
         if datasetSignature != signature, let json = Self.datasetJSON(from: model.dataset) {
             datasetSignature = signature
@@ -184,6 +252,10 @@ final class UnityRailWorldRuntime: NSObject {
                 host.selectStationID(stationID)
             }
         }
+
+        // Mirror the viewport into the host view's accessibility value so the
+        // same assertion works for both renderers.
+        mountedView?.accessibilityValue = model.mapViewportDescription
 
         requestDiagnosticCaptureIfNeeded()
     }
@@ -257,7 +329,8 @@ final class UnityRailWorldRuntime: NSObject {
         // epoch; in production it is the current KST service instant.
         let simulationEpoch = (model.realtimeSnapshot?.generatedAt ?? Date()).timeIntervalSince1970
         let trains: [[String: Any]] = (model.realtimeSnapshot?.trains ?? []).compactMap { observation in
-            guard observation.status != .unavailable,
+            guard model.isTrainVisible(observation),
+                  observation.status != .unavailable,
                   observation.status != .stale,
                   observation.freshness != .stale,
                   let coordinate = model.routeSnappedCoordinate(for: observation),
@@ -334,8 +407,13 @@ final class UnityRailWorldRuntime: NSObject {
     /// off the bundled route geometry.
     static func trainProgressJSON(from model: RailFeatureModel) -> String? {
         let trains: [[String: Any]] = (model.realtimeSnapshot?.trains ?? []).compactMap { observation in
-            guard observation.status != .unavailable,
-                  observation.status != .stale,
+            // Timetable estimates already carry an authoritative
+            // departure-to-arrival window in realtimeJSON. Re-applying their
+            // sampled progress through ReceiveTrainProgressJson would reset
+            // the Unity motion clock on every schedule refresh and can look
+            // like a brief stop. Continuous correction is only needed for a
+            // live provider sample.
+            guard observation.status == .realTime,
                   observation.freshness != .stale,
                   let progress = observation.position.segmentProgress,
                   progress.isFinite else {
@@ -374,14 +452,10 @@ enum UnityRailDatasetBridge {
     private static let maximumRenderableAlignmentDistance: CLLocationDistance = 250
 
     static func json(from dataset: RailDataset) -> String? {
-        let groupedStations = Dictionary(grouping: dataset.stations) { station in
-            "\(RailDataLoader.normalized(station.name))|\(Int(station.lat * 1_000))|\(Int(station.lon * 1_000))"
-        }
-        let transferIDs = Set(
-            groupedStations.values
-                .filter { Set($0.map(\.line)).count > 1 }
-                .flatMap { $0.map(\.id) }
-        )
+        // Resolved by name and proximity, not by matching rounded coordinates:
+        // the per-line rows of one interchange never share a position, so the
+        // coordinate comparison marked nothing as a transfer.
+        let transferIDs = RailStationComplex.transferStationIDs(for: dataset.stations)
         let majorNames = Set(
             ["서울역", "강남역", "홍대입구역", "잠실역", "김포공항역", "인천공항1터미널역"]
                 .map(RailDataLoader.normalized)

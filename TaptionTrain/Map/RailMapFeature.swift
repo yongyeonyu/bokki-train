@@ -80,26 +80,9 @@ final class RailFeatureModel: NSObject, ObservableObject, CLLocationManagerDeleg
     /// The KRIC binary is loaded once and then queried by service day.  A
     /// missing/corrupt bundle stays visibly unavailable; it never falls back
     /// to the old generated departure pattern.
-    private(set) lazy var timetableCatalog: RailTimetableCatalog? = {
-        // Unit-test bundles are separate from the application bundle. Search
-        // every loaded bundle after the production locations so the exact
-        // same binary decoder is exercised on-device without changing normal
-        // app resource lookup.
-        let candidates = [Bundle.main, Bundle(for: RailFeatureModel.self)]
-            + Bundle.allBundles
-            + Bundle.allFrameworks
-        for bundle in candidates {
-            if let catalog = try? RailTimetableCatalogLoader.loadBinary(
-                resource: "metropolitan-timetable-kric-20260630",
-                bundle: bundle
-            ) {
-                return catalog
-            }
-        }
-        return nil
-    }()
+    private(set) lazy var timetableCatalog: RailTimetableCatalog? = RailTimetableCatalogLoader.loadBundledCatalog()
     @Published var selectedStation: RailStation?
-    @Published var selectedDate = RailTimetableSimulationClock.now()
+    @Published var selectedDate = RailPlaybackClock.shared.now()
     @Published var query = ""
     @Published private(set) var currentLocation: CLLocationCoordinate2D?
     @Published private(set) var permissionMessage: String?
@@ -116,6 +99,9 @@ final class RailFeatureModel: NSObject, ObservableObject, CLLocationManagerDeleg
     @Published private(set) var routeOptions: [RailRouteOption] = []
     @Published private(set) var selectedRouteOptionID: String?
     @Published private(set) var routeResult: RailJourneyResult?
+    /// Watch-mode line filter. An empty set means every line is shown, which
+    /// keeps the normal home map unfiltered without a separate flag.
+    @Published private(set) var watchedLineIDs: Set<String> = []
 
     private let manager = CLLocationManager()
     private let lastLocationKey = "TaptionTrain.lastLocation"
@@ -123,12 +109,28 @@ final class RailFeatureModel: NSObject, ObservableObject, CLLocationManagerDeleg
     private let calendar = RailTimetableServiceDay.koreanCalendar
     private var decodedRouteShapeCache: [String: [[CLLocationCoordinate2D]]] = [:]
     private var lastPersistedZoomDistance: CLLocationDistance?
-    private lazy var stationByID: [String: RailStation] = Dictionary(
-        grouping: dataset.stations,
-        by: \.id
-    ).compactMapValues(\.first)
+    /// Built once at init. Route planning and realtime snapping both look up
+    /// stations by ID on every pass, so this must not be a re-derived
+    /// dictionary.
+    private let stationByID: [String: RailStation]
+    /// stationID -> interchange cluster, and cluster -> every line serving it.
+    /// Both are built once so describing a station complex is a dictionary
+    /// lookup rather than a scan over all 1,049 stations.
+    private let clusterKeyByStationID: [String: String]
+    private let lineIDsByClusterKey: [String: Set<String>]
+    /// Stations that share a complex with at least one other line. Precomputed
+    /// because the renderers ask this once per station on every rebuild.
+    private let transferStationIDSet: Set<String>
 
     override init() {
+        let dataset = RailDataLoader.load()
+        stationByID = Dictionary(grouping: dataset.stations, by: \.id).compactMapValues(\.first)
+
+        let index = RailStationComplex.index(for: dataset.stations)
+        clusterKeyByStationID = index.keyByStationID
+        lineIDsByClusterKey = index.lineIDsByCluster
+        transferStationIDSet = index.transferStationIDs
+
         super.init()
         manager.delegate = self
         manager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
@@ -267,6 +269,56 @@ final class RailFeatureModel: NSObject, ObservableObject, CLLocationManagerDeleg
 
     func setRealtimeFeedState(_ state: RailRealtimeFeedState) {
         realtimeFeedState = state
+    }
+
+    // MARK: - Watch-mode line filter
+
+    /// True when the watch screen has narrowed the map to specific lines.
+    var isFilteringTrains: Bool { !watchedLineIDs.isEmpty }
+
+    /// Whether a train should be drawn on the rail world. Both renderers call
+    /// this so the filter is applied once, in the model, rather than being
+    /// reimplemented per surface.
+    func isTrainVisible(_ observation: RailTrainObservation) -> Bool {
+        watchedLineIDs.isEmpty || watchedLineIDs.contains(observation.lineID)
+    }
+
+    var visibleTrainObservations: [RailTrainObservation] {
+        (realtimeSnapshot?.trains ?? []).filter(isTrainVisible)
+    }
+
+    func setWatchedLineIDs(_ lineIDs: Set<String>) {
+        let known = lineIDs.intersection(Set(dataset.lines.map(\.id)))
+        guard known != watchedLineIDs else { return }
+        watchedLineIDs = known
+    }
+
+    func clearWatchedLines() {
+        guard !watchedLineIDs.isEmpty else { return }
+        watchedLineIDs = []
+    }
+
+    /// Lines that currently have at least one train, ordered by line ID. The
+    /// watch screen uses this so it never offers a filter that would blank the
+    /// map.
+    var linesWithActiveTrains: [RailLine] {
+        let active = Set((realtimeSnapshot?.trains ?? []).map(\.lineID))
+        return dataset.lines.filter { active.contains($0.id) }
+    }
+
+    // MARK: - Route state
+
+    /// Distinguishes "no endpoints chosen yet" from "endpoints chosen but no
+    /// connection exists", so the route screen can explain the failure instead
+    /// of showing an empty list.
+    var hasRouteEndpoints: Bool { routeOrigin != nil && routeDestination != nil }
+
+    var isRouteUnavailable: Bool {
+        hasRouteEndpoints && routeOrigin?.id != routeDestination?.id && routeOptions.isEmpty
+    }
+
+    var isSameStationRoute: Bool {
+        hasRouteEndpoints && routeOrigin?.id == routeDestination?.id
     }
 
     func setMapViewportDescription(_ description: String) {
@@ -487,8 +539,76 @@ final class RailFeatureModel: NSObject, ObservableObject, CLLocationManagerDeleg
         return result
     }
 
-    func routeEndLabels(for station: RailStation) -> (up: String, down: String) {
-        let rows = routeStations(for: station.line)
+    /// Resolves a station ID against the loaded dataset. Returns nil rather
+    /// than a placeholder, so callers can distinguish "unknown ID" from a real
+    /// station.
+    func station(id: String) -> RailStation? {
+        stationByID[id]
+    }
+
+    /// Walking-distance neighbours of a station, measured on the same
+    /// equirectangular projection the route snapper uses. Tour content is
+    /// built from real coordinates rather than a hand-maintained adjacency
+    /// list, so it cannot drift from the bundled dataset.
+    ///
+    /// Rows belonging to the origin's own interchange complex are excluded.
+    /// Each line of a complex carries its own station row — 서울역 alone has
+    /// four — and they sit a few tens of metres apart, so without this filter
+    /// the list showed "서울역" four times as a place you could walk to from
+    /// 서울역. Those rows are the same station, not neighbours.
+    func nearestStations(
+        to station: RailStation,
+        withinMeters limit: CLLocationDistance = 1_500,
+        limit count: Int = 6
+    ) -> [(station: RailStation, distanceMeters: CLLocationDistance)] {
+        guard station.lat.isFinite, station.lon.isFinite else { return [] }
+        let origin = CLLocation(latitude: station.lat, longitude: station.lon)
+        let originComplex = complexKey(for: station)
+        return dataset.stations
+            .lazy
+            .filter { $0.id != station.id && self.complexKey(for: $0) != originComplex }
+            .compactMap { candidate -> (station: RailStation, distanceMeters: CLLocationDistance)? in
+                guard candidate.lat.isFinite, candidate.lon.isFinite else { return nil }
+                let distance = origin.distance(
+                    from: CLLocation(latitude: candidate.lat, longitude: candidate.lon)
+                )
+                guard distance.isFinite, distance <= limit else { return nil }
+                return (candidate, distance)
+            }
+            .sorted { $0.distanceMeters < $1.distanceMeters }
+            .prefix(count)
+            .map { $0 }
+    }
+
+    /// Every distinct line serving the station's name-and-position cluster.
+    /// Used by the tour screen to describe a station complex without relying
+    /// on a separate transfer table.
+    func linesServing(_ station: RailStation) -> [RailLine] {
+        guard let lineIDs = lineIDsByClusterKey[complexKey(for: station)] else { return [] }
+        return dataset.lines.filter { lineIDs.contains($0.id) }
+    }
+
+    /// Number of distinct lines at the station's complex. O(1), so it is safe
+    /// to call once per row while filtering a list.
+    func servingLineCount(_ station: RailStation) -> Int {
+        lineIDsByClusterKey[complexKey(for: station)]?.count ?? 0
+    }
+
+    /// The complex a station belongs to. Falls back to a name-and-ID key for a
+    /// station that is not in the loaded dataset, which keeps the accessors
+    /// total instead of crashing on unknown input.
+    func complexKey(for station: RailStation) -> String {
+        clusterKeyByStationID[station.id]
+            ?? "\(RailDataLoader.normalized(station.name))#\(station.id)"
+    }
+
+    /// Whether the station shares a complex with at least one other line, i.e.
+    /// whether it is drawn as a transfer marker. O(1).
+    func isTransferStation(_ station: RailStation) -> Bool {
+        transferStationIDSet.contains(station.id)
+    }
+
+    func routeEndLabels(for station: RailStation) -> (up: String, down: String) {        let rows = routeStations(for: station.line)
         guard let index = rows.firstIndex(where: { $0.id == station.id }),
               let first = rows.first,
               let last = rows.last else {
@@ -582,7 +702,7 @@ final class RailFeatureModel: NSObject, ObservableObject, CLLocationManagerDeleg
     }
 
     func moveSelectedDateToToday() {
-        selectedDate = RailTimetableSimulationClock.now()
+        selectedDate = RailPlaybackClock.shared.now()
     }
 
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
@@ -683,31 +803,46 @@ enum RailRouteGeometry {
 }
 
 enum RailDataLoader {
-    static func load() -> RailDataset {
+    /// The bundled dataset is immutable and identical for every model
+    /// instance, so it is decoded once per process. Building it re-reads a
+    /// 2.3 MB JSON document plus the KRIC station override catalog; doing that
+    /// per `RailFeatureModel()` made unit tests and screen re-entry pay the
+    /// full parse cost every time.
+    private static let sharedDataset = loadUncached()
+
+    static func load() -> RailDataset { sharedDataset }
+
+    /// Test-only hook that forces a fresh decode, used to verify the fallback
+    /// seed path without poisoning the process-wide cache.
+    static func loadUncached() -> RailDataset {
         guard let url = Bundle.main.url(forResource: "metropolitan-rail", withExtension: "json"),
               let data = try? Data(contentsOf: url),
               let dataset = try? JSONDecoder().decode(RailDataset.self, from: data) else {
-            return RailDataset(
-                bundleDate: "2026-08-01",
-                license: "Fallback seed",
-                lines: [RailLine(id: "1호선", title: "1호선", colorHex: "#17428c")],
-                routeLabels: ["1호선": ["서울역"]],
-                stations: [
-                    RailStation(
-                        id: "1호선|서울",
-                        name: "서울역",
-                        line: "1호선",
-                        lat: 37.5547,
-                        lon: 126.9707
-                    )
-                ],
-                routeShapes: nil,
-                routeShapeSources: nil,
-                shapeSource: nil,
-                colorSource: nil
-            )
+            return fallbackDataset
         }
         return applyingStationOverrides(to: dataset)
+    }
+
+    private static var fallbackDataset: RailDataset {
+        RailDataset(
+            bundleDate: "2026-08-01",
+            license: "Fallback seed",
+            lines: [RailLine(id: "1호선", title: "1호선", colorHex: "#17428c")],
+            routeLabels: ["1호선": ["서울역"]],
+            stations: [
+                RailStation(
+                    id: "1호선|서울",
+                    name: "서울역",
+                    line: "1호선",
+                    lat: 37.5547,
+                    lon: 126.9707
+                )
+            ],
+            routeShapes: nil,
+            routeShapeSources: nil,
+            shapeSource: nil,
+            colorSource: nil
+        )
     }
 
     private static func applyingStationOverrides(to dataset: RailDataset) -> RailDataset {
@@ -755,6 +890,106 @@ enum RailDataLoader {
             .replacingOccurrences(of: ".", with: "")
             .replacingOccurrences(of: "-", with: "")
             .lowercased()
+    }
+}
+
+/// Groups the rows that describe one physical interchange.
+///
+/// The bundle stores one row per line, and the KRIC override gives each row its
+/// own seven-decimal coordinate, so two rows for the same complex never share
+/// an exactly rounded position: 김포공항 appears five times at five slightly
+/// different points. Matching on coordinates alone therefore failed to join
+/// them, which silently removed the transfer edges at every major hub and left
+/// the tour screen with no "환승 거점" theme at all.
+///
+/// Two rows are the same complex when their names match and they sit within
+/// `mergeRadiusMeters` of each other.
+///
+/// The radius is measured against the bundled data rather than guessed: in the
+/// current bundle the furthest-apart rows that really are one interchange are
+/// 서울역 1호선 and 경의중앙선 at 531 m, and the closest pair that really is
+/// two separate stations is 신촌 on 2호선 and 경의중앙선 at 741 m. 600 m sits in
+/// the middle of that gap, and the cluster count is flat from 600 m to 700 m,
+/// so the result does not hinge on the exact value.
+enum RailStationComplex {
+    static let mergeRadiusMeters: CLLocationDistance = 600
+
+    /// stationID -> stable cluster key. The key is the normalized name plus the
+    /// lowest station ID in the cluster, so it does not depend on input order.
+    static func keyByStationID(for stations: [RailStation]) -> [String: String] {
+        var result: [String: String] = [:]
+        result.reserveCapacity(stations.count)
+
+        let groups = Dictionary(grouping: stations) { RailDataLoader.normalized($0.name) }
+        for (name, group) in groups {
+            var clusters: [(key: String, members: [RailStation])] = []
+            for station in group.sorted(by: { $0.id < $1.id }) {
+                guard station.lat.isFinite, station.lon.isFinite else {
+                    result[station.id] = "\(name)#\(station.id)"
+                    continue
+                }
+                let location = CLLocation(latitude: station.lat, longitude: station.lon)
+                let match = clusters.firstIndex { cluster in
+                    cluster.members.contains { member in
+                        guard member.lat.isFinite, member.lon.isFinite else { return false }
+                        return location.distance(
+                            from: CLLocation(latitude: member.lat, longitude: member.lon)
+                        ) <= mergeRadiusMeters
+                    }
+                }
+                if let match {
+                    clusters[match].members.append(station)
+                    result[station.id] = clusters[match].key
+                } else {
+                    let key = "\(name)#\(station.id)"
+                    clusters.append((key: key, members: [station]))
+                    result[station.id] = key
+                }
+            }
+        }
+        return result
+    }
+
+    /// The cluster assignment, the lines serving each cluster, and the rows
+    /// that should be drawn as transfer markers. Derived in one pass because
+    /// the map, the route planner and the tour catalog all need it, and three
+    /// separate derivations is how they drift apart.
+    struct Index {
+        let keyByStationID: [String: String]
+        let lineIDsByCluster: [String: Set<String>]
+        let transferStationIDs: Set<String>
+
+        func lines(serving station: RailStation) -> Set<String> {
+            guard let key = keyByStationID[station.id] else { return [] }
+            return lineIDsByCluster[key] ?? []
+        }
+    }
+
+    static func index(for stations: [RailStation]) -> Index {
+        let keys = keyByStationID(for: stations)
+        var linesByCluster: [String: Set<String>] = [:]
+        for station in stations {
+            guard let key = keys[station.id] else { continue }
+            linesByCluster[key, default: []].insert(station.line)
+        }
+        let transferIDs = Set(
+            stations.compactMap { station -> String? in
+                guard let key = keys[station.id],
+                      (linesByCluster[key]?.count ?? 0) > 1 else { return nil }
+                return station.id
+            }
+        )
+        return Index(
+            keyByStationID: keys,
+            lineIDsByCluster: linesByCluster,
+            transferStationIDs: transferIDs
+        )
+    }
+
+    /// Station IDs that share their complex with at least one other line, i.e.
+    /// the rows a renderer should draw as a transfer marker.
+    static func transferStationIDs(for stations: [RailStation]) -> Set<String> {
+        index(for: stations).transferStationIDs
     }
 }
 
@@ -872,14 +1107,14 @@ enum RailVehicleCatalog {
         }
         let count = lineID.contains("경전철") || lineID.contains("우이") || lineID.contains("신림") ? 4 : 8
         return RailVehicleSpec(
-            id: "regional-(lineID)",
+            id: "regional-\(lineID)",
             title: "수도권 광역전철 대표 전동차",
             operatorName: "운영기관별 상이",
             lineIDs: [lineID],
             carCount: count,
             bodyHex: "#edf1f5",
             accentHex: "#4b5563",
-            designNote: "(count)량 축약 모델 · 실제 편성은 운영기관·차종별 상이",
+            designNote: "\(count)량 축약 모델 · 실제 편성은 운영기관·차종별 상이",
             sourceURL: representativeSpecs[3].sourceURL,
             isExpress: false
         )
@@ -1010,9 +1245,107 @@ struct RailRouteOption: Identifiable, Equatable {
 }
 
 enum RailRoutePlanner {
-    private struct Edge {
-        let stationID: String
-        let cost: Int
+    /// The route graph is preference-independent: only the weight of a
+    /// transfer edge changes between "fewest transfers" and "fastest". Building
+    /// the topology once per dataset and running the search three times is what
+    /// keeps a route request cheap on a 967-station bundle.
+    private struct Graph {
+        struct Edge {
+            let to: String
+            let isTransfer: Bool
+        }
+
+        let adjacency: [String: [Edge]]
+        let stationByID: [String: RailStation]
+
+        init(dataset: RailDataset) {
+            var adjacency = Dictionary(
+                uniqueKeysWithValues: dataset.stations.map { ($0.id, [Edge]()) }
+            )
+            for line in dataset.lines {
+                let ordered = RailRoutePlanner.orderedStations(for: line.id, dataset: dataset)
+                for pair in zip(ordered, ordered.dropFirst()) {
+                    adjacency[pair.0.id, default: []].append(Edge(to: pair.1.id, isTransfer: false))
+                    adjacency[pair.1.id, default: []].append(Edge(to: pair.0.id, isTransfer: false))
+                }
+            }
+
+            // Rows in the same interchange complex are joined by a transfer
+            // walk. The complex is resolved by name and proximity: the per-line
+            // coordinates in the bundle never match exactly, so comparing
+            // rounded positions dropped the transfer edges at every real hub.
+            let clusterKeys = RailStationComplex.keyByStationID(for: dataset.stations)
+            let transferGroups = Dictionary(grouping: dataset.stations) { station in
+                clusterKeys[station.id]
+                    ?? "\(RailDataLoader.normalized(station.name))#\(station.id)"
+            }
+            for group in transferGroups.values where Set(group.map(\.line)).count > 1 {
+                for first in group {
+                    for second in group where first.id != second.id && first.line != second.line {
+                        adjacency[first.id, default: []].append(Edge(to: second.id, isTransfer: true))
+                    }
+                }
+            }
+
+            self.adjacency = adjacency
+            self.stationByID = Dictionary(
+                grouping: dataset.stations,
+                by: \.id
+            ).compactMapValues(\.first)
+        }
+    }
+
+    /// A single-slot cache keyed by a cheap content fingerprint. The bundled
+    /// dataset never changes at runtime, so this removes the per-request graph
+    /// rebuild without holding more than one topology in memory.
+    private static let graphLock = NSLock()
+    private static var cachedGraph: Graph?
+    private static var cachedGraphKey: String?
+
+    private static func graph(for dataset: RailDataset) -> Graph {
+        let key = [
+            dataset.bundleDate,
+            dataset.lines.map(\.id).joined(separator: ","),
+            String(dataset.stations.count),
+            dataset.stations.first?.id ?? "",
+            dataset.stations.last?.id ?? ""
+        ].joined(separator: "|")
+
+        graphLock.lock()
+        if let cachedGraph, cachedGraphKey == key {
+            graphLock.unlock()
+            return cachedGraph
+        }
+        graphLock.unlock()
+
+        let built = Graph(dataset: dataset)
+        graphLock.lock()
+        cachedGraph = built
+        cachedGraphKey = key
+        graphLock.unlock()
+        return built
+    }
+
+    /// Edge weight for a preference.
+    ///
+    /// Each option's weight is chosen so that the search minimises the number
+    /// the option is named after, with the other dimension as a tie-break:
+    ///
+    /// - `fewestTransfers` is lexicographic on (transfers, stops), because
+    ///   1,000 per transfer outweighs any plausible ride count.
+    /// - `fewestStops` is lexicographic on (stops, transfers). Costing a
+    ///   transfer the same as a ride — as this used to — actually minimised
+    ///   *hops*, so the option labelled "fewest stops" could return a route
+    ///   with more stops than another option.
+    /// - `fastest` uses 2 per stop and 5 per transfer, which is exactly the
+    ///   formula `RailJourneyResult.estimatedMinutes` reports, so the search
+    ///   minimises the number the user is shown.
+    private static func cost(for preference: RailRoutePreference, isTransfer: Bool) -> Int {
+        switch preference {
+        case .fewestTransfers: return isTransfer ? 1_000 : 1
+        case .fewestStops: return isTransfer ? 1 : 1_000
+        case .fastest: return isTransfer ? 5 : 2
+        }
     }
 
     static func plan(
@@ -1021,81 +1354,66 @@ enum RailRoutePlanner {
         dataset: RailDataset,
         preference: RailRoutePreference = .fewestTransfers
     ) -> RailJourneyResult? {
-        guard origin.id != destination.id else { return nil }
-
-        let stationByID = Dictionary(uniqueKeysWithValues: dataset.stations.map { ($0.id, $0) })
-        var adjacency = Dictionary(
-            uniqueKeysWithValues: dataset.stations.map { ($0.id, [Edge]()) }
+        plan(
+            from: origin,
+            to: destination,
+            graph: graph(for: dataset),
+            preference: preference
         )
+    }
 
-        func addEdge(from first: RailStation, to second: RailStation, isTransfer: Bool) {
-            let cost: Int
-            switch preference {
-            case .fewestTransfers:
-                cost = isTransfer ? 1_000 : 1
-            case .fewestStops:
-                cost = 1
-            case .fastest:
-                cost = isTransfer ? 5 : 2
-            }
-            adjacency[first.id, default: []].append(Edge(stationID: second.id, cost: cost))
+    private static func plan(
+        from origin: RailStation,
+        to destination: RailStation,
+        graph: Graph,
+        preference: RailRoutePreference
+    ) -> RailJourneyResult? {
+        guard origin.id != destination.id,
+              graph.adjacency[origin.id] != nil,
+              graph.adjacency[destination.id] != nil else {
+            return nil
         }
 
-        for line in dataset.lines {
-            let ordered = orderedStations(for: line.id, dataset: dataset)
-            for pair in zip(ordered, ordered.dropFirst()) {
-                addEdge(from: pair.0, to: pair.1, isTransfer: false)
-                addEdge(from: pair.1, to: pair.0, isTransfer: false)
-            }
-        }
-
-        let transferGroups = Dictionary(grouping: dataset.stations) { station in
-            "\(RailDataLoader.normalized(station.name))|\(Int(station.lat * 1000))|\(Int(station.lon * 1000))"
-        }
-        for group in transferGroups.values where Set(group.map(\.line)).count > 1 {
-            for first in group {
-                for second in group where first.id != second.id {
-                    addEdge(from: first, to: second, isTransfer: true)
-                }
-            }
-        }
-
-        guard adjacency[origin.id] != nil, adjacency[destination.id] != nil else { return nil }
-        var distances = Dictionary(
-            uniqueKeysWithValues: adjacency.keys.map { ($0, Int.max) }
-        )
+        var distances: [String: Int] = [origin.id: 0]
         var previous: [String: String] = [:]
-        var remaining = Set(adjacency.keys)
-        distances[origin.id] = 0
+        var settled = Set<String>()
+        var heap = MinCostHeap()
+        heap.push(origin.id, 0)
 
-        while let current = remaining.min(by: {
-            (distances[$0] ?? Int.max) < (distances[$1] ?? Int.max)
-        }) {
-            remaining.remove(current)
-            guard let currentDistance = distances[current], currentDistance < Int.max else { break }
-            if current == destination.id { break }
-            for edge in adjacency[current, default: []] where remaining.contains(edge.stationID) {
-                let nextDistance = currentDistance + edge.cost
-                guard nextDistance < (distances[edge.stationID] ?? Int.max) else { continue }
-                distances[edge.stationID] = nextDistance
-                previous[edge.stationID] = current
+        while let current = heap.pop() {
+            // Lazy deletion: a node can be pushed more than once while its
+            // distance improves, so only the first (cheapest) pop is final.
+            guard settled.insert(current.id).inserted else { continue }
+            if current.id == destination.id { break }
+            guard current.cost <= distances[current.id] ?? Int.max else { continue }
+
+            for edge in graph.adjacency[current.id, default: []] where !settled.contains(edge.to) {
+                let nextDistance = current.cost + cost(for: preference, isTransfer: edge.isTransfer)
+                guard nextDistance < (distances[edge.to] ?? Int.max) else { continue }
+                distances[edge.to] = nextDistance
+                previous[edge.to] = current.id
+                heap.push(edge.to, nextDistance)
             }
         }
 
-        guard distances[destination.id] ?? Int.max < Int.max else { return nil }
+        guard let total = distances[destination.id], total < Int.max else { return nil }
+
         var pathIDs = [destination.id]
-        var current = destination.id
-        while current != origin.id {
-            guard let parent = previous[current] else { return nil }
-            current = parent
-            pathIDs.append(current)
+        var cursor = destination.id
+        while cursor != origin.id {
+            guard let parent = previous[cursor], pathIDs.count <= graph.stationByID.count else {
+                return nil
+            }
+            cursor = parent
+            pathIDs.append(cursor)
         }
-        let path = pathIDs.reversed().compactMap { stationByID[$0] }
-        guard path.count == pathIDs.count else { return nil }
+        let orderedIDs = Array(pathIDs.reversed())
+        let path = orderedIDs.compactMap { graph.stationByID[$0] }
+        guard path.count == orderedIDs.count, let firstStation = path.first else { return nil }
 
         var legs: [RailJourneyLeg] = []
-        var currentLine = path[0].line
-        var currentStations = [path[0]]
+        var currentLine = firstStation.line
+        var currentStations = [firstStation]
         for station in path.dropFirst() {
             if station.line == currentLine {
                 currentStations.append(station)
@@ -1120,7 +1438,7 @@ enum RailRoutePlanner {
         )
 
         return RailJourneyResult(
-            id: "\(origin.id)->\(destination.id)|\(pathIDs.reversed().joined(separator: ","))",
+            id: "\(origin.id)->\(destination.id)|\(orderedIDs.joined(separator: ","))",
             origin: origin,
             destination: destination,
             legs: legs,
@@ -1133,11 +1451,14 @@ enum RailRoutePlanner {
         to destination: RailStation,
         dataset: RailDataset
     ) -> [RailRouteOption] {
+        guard origin.id != destination.id else { return [] }
+        let graph = graph(for: dataset)
+
         var options: [RailRouteOption] = RailRoutePreference.allCases.compactMap { preference in
             guard let result = plan(
                 from: origin,
                 to: destination,
-                dataset: dataset,
+                graph: graph,
                 preference: preference
             ) else { return nil }
             return RailRouteOption(preference: preference, result: result)
@@ -1168,7 +1489,7 @@ enum RailRoutePlanner {
         return options
     }
 
-    private static func orderedStations(for lineID: String, dataset: RailDataset) -> [RailStation] {
+    static func orderedStations(for lineID: String, dataset: RailDataset) -> [RailStation] {
         let rows = dataset.stations.filter { $0.line == lineID }
         let lookup = Dictionary(grouping: rows, by: { RailDataLoader.normalized($0.name) })
         let labels = dataset.routeLabels[lineID] ?? []
@@ -1177,6 +1498,43 @@ enum RailRoutePlanner {
                 ?? lookup[RailDataLoader.normalized("\(label)역")]?.first
         }
         return ordered.count >= 2 ? ordered : rows
+    }
+}
+
+/// A small binary min-heap. The previous planner rescanned every unvisited
+/// station to find the next node, which is quadratic and made a route request
+/// on the 967-station bundle noticeably slow.
+private struct MinCostHeap {
+    private var storage: [(id: String, cost: Int)] = []
+
+    mutating func push(_ id: String, _ cost: Int) {
+        storage.append((id, cost))
+        var index = storage.count - 1
+        while index > 0 {
+            let parent = (index - 1) / 2
+            guard storage[index].cost < storage[parent].cost else { break }
+            storage.swapAt(index, parent)
+            index = parent
+        }
+    }
+
+    mutating func pop() -> (id: String, cost: Int)? {
+        guard let first = storage.first else { return nil }
+        let last = storage.removeLast()
+        guard !storage.isEmpty else { return first }
+        storage[0] = last
+        var index = 0
+        while true {
+            let left = index * 2 + 1
+            let right = left + 1
+            var smallest = index
+            if left < storage.count, storage[left].cost < storage[smallest].cost { smallest = left }
+            if right < storage.count, storage[right].cost < storage[smallest].cost { smallest = right }
+            guard smallest != index else { break }
+            storage.swapAt(index, smallest)
+            index = smallest
+        }
+        return first
     }
 }
 
@@ -1382,10 +1740,9 @@ struct StationScheduleView: View {
     let station: RailStation
     let openRoute: () -> Void
     @Environment(\.dismiss) private var dismiss
-    @State private var now = RailTimetableSimulationClock.now()
+    @State private var now = RailPlaybackClock.shared.now()
     @State private var highlightedID: String?
 
-    private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
     private let calendar = RailTimetableServiceDay.koreanCalendar
 
     var body: some View {
@@ -1432,9 +1789,36 @@ struct StationScheduleView: View {
                 model.moveSelectedDate(days: value.translation.width < 0 ? 1 : -1)
             }
         )
-        .onReceive(timer) { _ in
-            now = RailTimetableSimulationClock.now()
+        // A cancellable loop instead of a Combine timer: a stored
+        // `Timer.publish(...)` is rebuilt on every body evaluation, and this
+        // one is torn down for free when the sheet goes away.
+        .task {
+            while !Task.isCancelled {
+                now = RailPlaybackClock.shared.now()
+                try? await Task.sleep(for: .seconds(1))
+            }
         }
+        // Highlight the departure that just became next. This lives on the
+        // sheet, not inside each row: attaching it per row registered the same
+        // watcher dozens of times and let a stale timer clear a newer highlight.
+        .onChange(of: nextDepartureID) { _, newValue in
+            guard let newValue, highlightedID != newValue else { return }
+            highlightedID = newValue
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                guard highlightedID == newValue else { return }
+                withAnimation(.easeOut(duration: 0.5)) {
+                    highlightedID = nil
+                }
+            }
+        }
+    }
+
+    /// The identifier of the soonest departure in either direction, used only
+    /// to drive the "just became next" highlight.
+    private var nextDepartureID: String? {
+        let up = visibleDepartures(direction: .up).first?.id
+        let down = visibleDepartures(direction: .down).first?.id
+        return [up, down].compactMap { $0 }.min()
     }
 
     private var dateHeader: some View {
@@ -1576,19 +1960,10 @@ struct StationScheduleView: View {
             (highlightedID == departure.id ? Color.yellow.opacity(0.22) : Color(.secondarySystemBackground)),
             in: RoundedRectangle(cornerRadius: 8)
         )
-        .onChange(of: visibleDepartures(direction: departure.direction).first?.id) { _, newValue in
-            guard highlightedID != newValue else { return }
-            highlightedID = newValue
-            DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
-                withAnimation(.easeOut(duration: 0.5)) {
-                    highlightedID = nil
-                }
-            }
-        }
     }
 
     private var isToday: Bool {
-        calendar.isDate(model.selectedDate, inSameDayAs: RailTimetableSimulationClock.now())
+        calendar.isDate(model.selectedDate, inSameDayAs: RailPlaybackClock.shared.now())
     }
 
     private func visibleDepartures(direction: RailDirection) -> [RailDeparture] {
@@ -1607,13 +1982,6 @@ struct StationScheduleView: View {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "ko_KR")
         formatter.dateFormat = "M월 d일 (E)"
-        return formatter.string(from: date)
-    }
-
-    private func timeWithSeconds(_ date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "ko_KR")
-        formatter.dateFormat = "HH:mm:ss"
         return formatter.string(from: date)
     }
 

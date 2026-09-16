@@ -9,10 +9,11 @@ struct HomeMapView: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            UnityRailMapView(model: model) { ratio in
+            RailWorldMapView(model: model) { ratio in
                 mapZoomRatio = max(1, ratio)
             }
-                .ignoresSafeArea(edges: .horizontal)
+            .accessibilityIdentifier("home.railMap")
+            .ignoresSafeArea(edges: .horizontal)
 
             topControls
                 .frame(maxWidth: .infinity, alignment: .top)
@@ -32,7 +33,7 @@ struct HomeMapView: View {
                 .allowsHitTesting(false)
                 .zIndex(1)
 
-            // The Unity surface owns map gestures; this transparent
+            // The renderer surface owns map gestures; this transparent
             // accessibility proxy keeps VoiceOver's surrounding SwiftUI
             // layout stable without intercepting map touches.
             Color.clear
@@ -208,18 +209,29 @@ struct HomeMapView: View {
 
     private var mapControls: some View {
         VStack(spacing: 10) {
+            mapControlButton(systemImage: "location.fill", identifier: "map.currentLocation", label: "현재 위치로 이동") {
+                recenterOnCurrentLocation()
+            }
             mapControlButton(systemImage: "plus", identifier: "map.zoomIn", label: "지도 확대") {
-                UnityRailWorldRuntime.shared.zoomIn()
+                RailWorldCommandRouter.shared.send(.zoomIn)
             }
             mapControlButton(systemImage: "minus", identifier: "map.zoomOut", label: "지도 축소") {
-                UnityRailWorldRuntime.shared.zoomOut()
+                RailWorldCommandRouter.shared.send(.zoomOut)
             }
             mapControlButton(systemImage: "arrow.counterclockwise", identifier: "map.reset", label: "지도 위치 초기화") {
-                UnityRailWorldRuntime.shared.resetMap()
+                RailWorldCommandRouter.shared.send(.reset)
             }
         }
         .padding(.trailing, 14)
         .padding(.bottom, 62)
+    }
+
+    /// Recentres on the user's position without changing the current zoom, so
+    /// the button stays a pure "where am I" affordance.
+    private func recenterOnCurrentLocation() {
+        let coordinate = model.currentLocation ?? model.initialCenter
+        RailWorldCommandRouter.shared.send(.focus(coordinate: coordinate, spanMeters: 3_500))
+        model.recenterOnCurrentLocation()
     }
 
     private func mapControlButton(

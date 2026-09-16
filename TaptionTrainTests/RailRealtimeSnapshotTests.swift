@@ -548,6 +548,12 @@ final class RailRealtimeSnapshotTests: XCTestCase {
             "startAt": window.startAt.timeIntervalSince1970,
             "endAt": window.endAt.timeIntervalSince1970
         ])
+
+        let progressJSON = try XCTUnwrap(UnityRailWorldRuntime.trainProgressJSON(from: model))
+        let progressRoot = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: Data(progressJSON.utf8)) as? [String: Any]
+        )
+        XCTAssertTrue((progressRoot["trains"] as? [[String: Any]] ?? []).isEmpty)
     }
 
     func testSeoulPayloadTreatsNoDataAsSuccessfulEmptyResponse() throws {

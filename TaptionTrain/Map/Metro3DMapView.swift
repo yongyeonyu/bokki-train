@@ -6,11 +6,11 @@ import UIKit
 
 /// A lightweight 3D rail-world surface. It intentionally keeps the existing
 /// timetable, route and realtime model as its data source while rendering a
-/// game-like scene locally. A Unity export can later replace this UIView
-/// without changing the map model or route contracts.
+/// game-like scene locally. It is the always-available renderer; a Unity
+/// export can replace it without changing the map model or route contracts.
 struct Metro3DMapView: UIViewRepresentable {
     @ObservedObject var model: RailFeatureModel
-    @Binding var zoomRatio: Float
+    let onZoomRatioChanged: (Float) -> Void
 
     func makeUIView(context: Context) -> Metro3DSceneView {
         let view = Metro3DSceneView(frame: .zero)
@@ -25,17 +25,11 @@ struct Metro3DMapView: UIViewRepresentable {
     }
 
     private func bindZoomRatio(to view: Metro3DSceneView) {
-        let zoomRatio = $zoomRatio
-        view.onZoomRatioChange = { value in
-            guard abs(zoomRatio.wrappedValue - value) > 0.001 else { return }
-            DispatchQueue.main.async {
-                zoomRatio.wrappedValue = value
-            }
-        }
+        view.onZoomRatioChange = onZoomRatioChanged
     }
 }
 
-final class Metro3DSceneView: SCNView, UIGestureRecognizerDelegate {
+final class Metro3DSceneView: SCNView, UIGestureRecognizerDelegate, RailWorldMapCommandTarget {
     private enum StationLOD: Equatable {
         case overview
         case standard
@@ -81,6 +75,7 @@ final class Metro3DSceneView: SCNView, UIGestureRecognizerDelegate {
     private var pendingForcedScreenMetricsUpdate = false
     private var pendingLabelLayoutUpdate = false
     private var hasAppliedInitialLayout = false
+    private var lastAccessibilityValue = ""
     private var trainNodesByID: [String: SCNNode] = [:]
     private var trainLinesByID: [String: String] = [:]
     private var trainBaseScales: [ObjectIdentifier: Float] = [:]
@@ -108,22 +103,6 @@ final class Metro3DSceneView: SCNView, UIGestureRecognizerDelegate {
     private let labelCellSize = CGSize(width: 132, height: 54)
     private var lastReportedZoomRatio: Float = -1
     var onZoomRatioChange: ((Float) -> Void)?
-
-    private lazy var zoomInButton = makeControlButton(
-        title: "+",
-        identifier: "map.zoomIn",
-        action: #selector(zoomIn)
-    )
-    private lazy var zoomOutButton = makeControlButton(
-        title: "−",
-        identifier: "map.zoomOut",
-        action: #selector(zoomOut)
-    )
-    private lazy var resetButton = makeControlButton(
-        title: "↺",
-        identifier: "map.reset",
-        action: #selector(resetViewport)
-    )
 
     override init(frame: CGRect = .zero, options: [String : Any]? = nil) {
         super.init(frame: frame, options: options)
@@ -207,7 +186,9 @@ final class Metro3DSceneView: SCNView, UIGestureRecognizerDelegate {
         preferredFramesPerSecond = min(maximumRefresh, 120)
         antialiasingMode = maximumRefresh >= 120 ? .none : .multisampling2X
         configureCameraDisplayLink(maximumRefresh: maximumRefresh)
-        accessibilityIdentifier = "home.boundaryMap"
+        // Both rail-world surfaces publish this identifier so UI tests and
+        // VoiceOver describe the map the same way whichever renderer is linked.
+        accessibilityIdentifier = "home.railMap"
         accessibilityLabel = "3D 수도권 철도 지도. 드래그와 핀치로 이동하고 크게 확대할 수 있습니다."
 
         addGestureRecognizer(makeGesture(UIPanGestureRecognizer(target: self, action: #selector(handlePan))))
@@ -223,10 +204,53 @@ final class Metro3DSceneView: SCNView, UIGestureRecognizerDelegate {
         addGestureRecognizer(doubleTap)
         tap.require(toFail: doubleTap)
 
-        addSubview(zoomInButton)
-        addSubview(zoomOutButton)
-        addSubview(resetButton)
         isAccessibilityElement = true
+    }
+
+    // MARK: - Window attachment
+
+    /// The rail world registers itself as the HUD's command target only while
+    /// it is actually on screen, so the home map and the watch screen cannot
+    /// both answer a zoom command.
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window == nil {
+            RailWorldCommandRouter.shared.unregister(self)
+        } else {
+            RailWorldCommandRouter.shared.register(self)
+        }
+    }
+
+    // MARK: - RailWorldMapCommandTarget
+
+    func handle(_ command: RailWorldMapCommand) {
+        switch command {
+        case .zoomIn:
+            zoomIn()
+        case .zoomOut:
+            zoomOut()
+        case .reset:
+            resetViewport()
+        case let .focus(coordinate, spanMeters):
+            focus(on: coordinate, spanMeters: spanMeters)
+        }
+    }
+
+    /// Recentres the orthographic camera. `spanMeters` is clamped to the same
+    /// 12...20,000 world-unit band the pinch gesture uses so a caller cannot
+    /// drive the camera outside the range the label LOD was tuned for.
+    func focus(on coordinate: CLLocationCoordinate2D, spanMeters: CLLocationDistance) {
+        guard coordinate.latitude.isFinite, coordinate.longitude.isFinite,
+              spanMeters.isFinite, spanMeters > 0 else {
+            return
+        }
+        let metersPerWorldUnit = 111_132.0 / Double(worldUnitsPerDegree)
+        let requested = Float(spanMeters / metersPerWorldUnit)
+        cameraScale = min(maximumCameraScale, max(minimumCameraScale, requested))
+        let target = worldPoint(for: coordinate)
+        mapCenter = SCNVector3(target.x, mapCenter.y, target.z)
+        updateCamera(animated: true, forceScreenMetrics: true)
+        if let model { refreshRouteStrokeWidthIfNeeded(from: model, force: true) }
     }
 
     deinit {
@@ -256,33 +280,8 @@ final class Metro3DSceneView: SCNView, UIGestureRecognizerDelegate {
         return gesture
     }
 
-    private func makeControlButton(title: String, identifier: String, action: Selector) -> UIButton {
-        let button = UIButton(type: .system)
-        button.setTitle(title, for: .normal)
-        button.titleLabel?.font = .systemFont(ofSize: 20, weight: .bold)
-        button.setTitleColor(.label, for: .normal)
-        button.backgroundColor = UIColor.white.withAlphaComponent(0.96)
-        button.layer.cornerRadius = 12
-        button.layer.borderWidth = 1
-        button.layer.borderColor = UIColor(red: 0.78, green: 0.83, blue: 0.9, alpha: 1).cgColor
-        button.layer.shadowColor = UIColor.black.cgColor
-        button.layer.shadowOpacity = 0.14
-        button.layer.shadowRadius = 7
-        button.layer.shadowOffset = CGSize(width: 0, height: 3)
-        button.accessibilityIdentifier = identifier
-        button.accessibilityLabel = title == "+" ? "3D 지도 확대" : title == "−" ? "3D 지도 축소" : "3D 지도 초기화"
-        button.addTarget(self, action: action, for: .touchUpInside)
-        return button
-    }
-
     override func layoutSubviews() {
         super.layoutSubviews()
-        let size: CGFloat = 42
-        let x = bounds.width - size - 14
-        let y = max(96, bounds.height - 176)
-        zoomInButton.frame = CGRect(x: x, y: y, width: size, height: size)
-        zoomOutButton.frame = CGRect(x: x, y: y + 48, width: size, height: size)
-        resetButton.frame = CGRect(x: x, y: y + 96, width: size, height: size)
 
         // The SwiftUI representable is first configured with a zero frame.
         // Re-apply the inverse camera scale once the real viewport exists so
@@ -569,15 +568,15 @@ final class Metro3DSceneView: SCNView, UIGestureRecognizerDelegate {
         stationNodes.removeAll(keepingCapacity: true)
         stationLabelNodes.removeAll(keepingCapacity: true)
         stationPresentations.removeAll(keepingCapacity: true)
-        let transferKeys = Dictionary(grouping: model.dataset.stations) { station in
-            "\(RailDataLoader.normalized(station.name))|\(Int(station.lat * 1000))|\(Int(station.lon * 1000))"
-        }
-        let transferIDs = Set(transferKeys.values.filter { Set($0.map(\.line)).count > 1 }.flatMap { $0.map(\.id) })
         let majorNames = Set(["서울역", "강남역", "홍대입구역", "잠실역", "김포공항역", "인천공항1터미널역"].map(RailDataLoader.normalized))
 
         for station in model.dataset.stations where station.lat >= 36.7 && station.lat <= 38.2 {
             let isActive = model.isStationActive(station)
-            let isTransfer = transferIDs.contains(station.id)
+            // The model resolves interchange complexes once at init. Rebuilding
+            // the grouping here on every render was both slow and wrong: the
+            // per-line coordinates in the bundle never match exactly, so no
+            // station was ever recognised as a transfer.
+            let isTransfer = model.isTransferStation(station)
             let isMajor = majorNames.contains(RailDataLoader.normalized(station.name))
             // The prior 2.8-world-unit regular marker rendered at only about
             // five points on an iPad overview. Use a readable game-token
@@ -948,8 +947,22 @@ final class Metro3DSceneView: SCNView, UIGestureRecognizerDelegate {
     }
 
     private func rebuildTrains(from model: RailFeatureModel) {
-        guard let snapshot = model.realtimeSnapshot, !snapshot.trains.isEmpty else {
-            showPreviewTrains(from: model)
+        // The watch screen can narrow the map to specific lines. Filtering
+        // here — before reconciliation — means both additions and removals go
+        // through the same stable-ID diff instead of leaving orphan nodes.
+        let observations = model.visibleTrainObservations
+        guard !observations.isEmpty else {
+            for node in previewTrainNodes.values {
+                node.removeFromParentNode()
+                trainBaseScales.removeValue(forKey: ObjectIdentifier(node))
+            }
+            previewTrainNodes.removeAll(keepingCapacity: true)
+            reconcileLiveTrains([], model: model)
+            // A deliberate line filter must be allowed to produce an empty
+            // map; only an unfiltered feed falls back to the preview consists.
+            if !model.isFilteringTrains {
+                showPreviewTrains(from: model)
+            }
             updateTrainTokenScale()
             return
         }
@@ -962,11 +975,12 @@ final class Metro3DSceneView: SCNView, UIGestureRecognizerDelegate {
             trainBaseScales.removeValue(forKey: ObjectIdentifier(node))
         }
         previewTrainNodes.removeAll(keepingCapacity: true)
-        reconcileLiveTrains(snapshot.trains, model: model)
+        reconcileLiveTrains(observations, model: model)
         // A configured feed can temporarily contain only unavailable or
         // unsnappable rows. Keep a clearly labelled vector-bound preview in
         // that case instead of presenting an empty rail world.
-        if !trainNodesByID.values.contains(where: { !$0.isHidden && $0.opacity > 0.01 }) {
+        if !model.isFilteringTrains,
+           !trainNodesByID.values.contains(where: { !$0.isHidden && $0.opacity > 0.01 }) {
             showPreviewTrains(from: model)
         }
         updateTrainTokenScale()
@@ -1657,7 +1671,11 @@ final class Metro3DSceneView: SCNView, UIGestureRecognizerDelegate {
         let zoomRatio = defaultCameraScale / cameraScale
         let liveCount = model?.realTimeTrainCount ?? 0
         let estimateCount = model?.scheduleEstimateTrainCount ?? 0
-        accessibilityValue = "3D 확대 \(String(format: "%.1f", zoomRatio))배, 이동 \(String(format: "%.0f", mapCenter.x)) \(String(format: "%.0f", mapCenter.z)), 실시간 열차 \(liveCount)대, 시간표 추정 열차 \(estimateCount)대"
+        let value = "3D 확대 \(String(format: "%.1f", zoomRatio))배, 이동 \(String(format: "%.0f", mapCenter.x)) \(String(format: "%.0f", mapCenter.z)), 실시간 열차 \(liveCount)대, 시간표 추정 열차 \(estimateCount)대"
+        if value != lastAccessibilityValue {
+            lastAccessibilityValue = value
+            accessibilityValue = value
+        }
         if abs(lastReportedZoomRatio - zoomRatio) > 0.001 {
             lastReportedZoomRatio = zoomRatio
             onZoomRatioChange?(zoomRatio)
