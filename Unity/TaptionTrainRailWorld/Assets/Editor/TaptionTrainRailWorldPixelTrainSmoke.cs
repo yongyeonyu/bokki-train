@@ -303,10 +303,34 @@ public static class TaptionTrainRailWorldPixelTrainSmoke
         var targetStationField = motion?.GetType().GetField("targetStationID", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
         var interpolateField = motion?.GetType().GetField("canInterpolate", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
         var canInterpolate = interpolateField != null && (bool)interpolateField.GetValue(motion);
-        if ((string)targetStationField?.GetValue(motion) != "smoke|b" || pathField?.GetValue(motion) != null ||
-            canInterpolate)
+        if ((string)targetStationField?.GetValue(motion) != "smoke|c" || pathField?.GetValue(motion) == null ||
+            !canInterpolate)
         {
-            throw new InvalidOperationException("A timetable train continued past its explicit station window instead of holding at the verified stop.");
+            throw new InvalidOperationException("A timetable train froze at its first arrival instead of continuing on the next verified station hop.");
+        }
+
+        // A dwell row is different from an expired movement window: with no
+        // path and previous==next the marker must stay pinned to the station.
+        var dwellFuture = DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 20;
+        bridge.ReceiveRealtimeJson(
+            "{\"trains\":[{\"stableID\":\"smoke-dwell\",\"lineID\":\"smoke\",\"lat\":37.5,\"lon\":127.0," +
+            "\"previousStationID\":\"smoke|b\",\"nextStationID\":\"smoke|b\",\"previousStationTime\":" +
+            (dwellFuture - 10) + ",\"nextStationTime\":" + dwellFuture +",\"direction\":\"up\",\"status\":\"scheduleEstimate\"}]}"
+        );
+        var dwellMotion = motions?["smoke-dwell"];
+        var dwellPathField = dwellMotion?.GetType().GetField("path", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+        var dwellTargetField = dwellMotion?.GetType().GetField("targetStationID", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+        if (dwellPathField?.GetValue(dwellMotion) != null ||
+            (string)dwellTargetField?.GetValue(dwellMotion) != "smoke|b")
+        {
+            throw new InvalidOperationException("A timetable dwell row incorrectly created a moving path.");
+        }
+        typeof(RailWorldBridge).GetMethod("AdvanceMotionToTime", BindingFlags.Instance | BindingFlags.NonPublic)
+            ?.Invoke(bridge, new object[] { dwellMotion, (double)dwellFuture + 1d });
+        if (dwellPathField?.GetValue(dwellMotion) != null ||
+            (string)dwellTargetField?.GetValue(dwellMotion) != "smoke|b")
+        {
+            throw new InvalidOperationException("A timetable dwell row moved past its station without a departure row.");
         }
 
         // A gap between independent vector segments must not become an

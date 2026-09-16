@@ -38,6 +38,7 @@ public sealed class RailGameDecorationLayer : MonoBehaviour
     private Texture2D propTexture;
     private Transform propRoot;
     private bool populated;
+    private float lastLodOrthographicSize = -1f;
 
     /// <summary>
     /// Set the station/route positions before calling Populate. Values are in
@@ -61,6 +62,11 @@ public sealed class RailGameDecorationLayer : MonoBehaviour
     {
         EnsureRootAndMaterial();
         if (propRoot == null || sharedMaterial == null) return;
+
+        // Populate can be called again after the native dataset refreshes the
+        // exclusion points. Force one LOD pass so newly pooled props inherit
+        // the current zoom visibility instead of the previous cache state.
+        lastLodOrthographicSize = -1f;
 
         for (var i = 0; i < pooledProps.Count; i++)
         {
@@ -176,6 +182,14 @@ public sealed class RailGameDecorationLayer : MonoBehaviour
     {
         if (worldCamera == null || sharedMaterial == null) return;
         var size = worldCamera.orthographicSize;
+        // Decoration visibility and alpha are zoom-only. Skip the shared
+        // material write and pooled-object SetActive loop while panning.
+        if (lastLodOrthographicSize >= 0f &&
+            Mathf.Abs(size - lastLodOrthographicSize) < 0.0005f)
+        {
+            return;
+        }
+        lastLodOrthographicSize = size;
         var visible = size > hideAtOrthographicSize;
         var fade = Mathf.InverseLerp(hideAtOrthographicSize, fadeStartOrthographicSize, size);
         var color = sharedMaterial.color;

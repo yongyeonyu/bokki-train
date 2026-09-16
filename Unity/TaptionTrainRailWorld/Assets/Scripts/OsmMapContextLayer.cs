@@ -94,6 +94,7 @@ public sealed class OsmMapContextLayer : MonoBehaviour
     private Material tertiaryRoadMaterial;
     private Transform roadRoot;
     private bool rebuilt;
+    private float lastLodOrthographicSize = -1f;
 
     /// <summary>
     /// Rebuilds the factual context once when the rail world receives its map
@@ -158,17 +159,27 @@ public sealed class OsmMapContextLayer : MonoBehaviour
         // of the way when the player is reading individual station labels.
         if (worldCamera != null)
         {
+            var orthographicSize = worldCamera.orthographicSize;
+            // Context visibility depends only on zoom, not on pan. Avoid
+            // touching 160 decal objects and the road root on every render
+            // frame while a 240 Hz touch stream is being coalesced.
+            if (lastLodOrthographicSize >= 0f &&
+                Mathf.Abs(orthographicSize - lastLodOrthographicSize) < 0.0005f)
+            {
+                return;
+            }
+            lastLodOrthographicSize = orthographicSize;
             // The selected x21 city reference still carries the illustrated
             // park texture as a major geographic cue.  Keep source-backed
             // OSM park decals present through that level, then step aside
             // only for true station-by-station inspection.
-            parkRoot.gameObject.SetActive(worldCamera.orthographicSize > 0.72f);
+            parkRoot.gameObject.SetActive(orthographicSize > 0.72f);
             // A dense city-road layer helps the selected illustrated map read
             // as a real map at city scale.  It stays off at the nationwide
             // overview so its 31k source points never tax an idle wide view.
             if (roadRoot != null)
             {
-                roadRoot.gameObject.SetActive(worldCamera.orthographicSize <= 3.0f);
+                roadRoot.gameObject.SetActive(orthographicSize <= 3.0f);
             }
         }
     }

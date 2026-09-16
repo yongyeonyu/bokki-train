@@ -335,6 +335,12 @@ public sealed class RailWorldBridge : MonoBehaviour
         public Quaternion renderedHeading;
         public Vector3 renderedForward;
         public bool renderedReverseDirection;
+        // Cached once when the marker is created. Transform.Find is relatively
+        // expensive on iOS and used to run for every visible train on every
+        // rendered frame while applying articulated-car rotations.
+        public Transform carOne;
+        public Transform carTwo;
+        public Transform articulation;
     }
 
     private struct RouteVectorSegment
@@ -771,6 +777,11 @@ public sealed class RailWorldBridge : MonoBehaviour
         foreach (var item in trainMotionByID)
         {
             if (!trainMarkers.TryGetValue(item.Key, out var marker)) continue;
+            // Presentation culling may hide most schedule estimates at the
+            // city view. Their position is derived from the shared epoch, so
+            // it is safe to defer transform/rotation work until the marker is
+            // admitted again by ReconcileTrainPresentation.
+            if (marker == null || !marker.activeSelf) continue;
             RenderTrainMotion(item.Value, marker, epochNow);
         }
     }
@@ -1041,20 +1052,51 @@ public sealed class RailWorldBridge : MonoBehaviour
     }
 
     /// <summary>
-    /// Uses the app's persisted/current coordinate only for initial focus.
-    /// Route, station and train placement still come exclusively from the
-    /// bundled source vectors and their same-line projections.
+    /// Sets the launch viewport and the framing that <c>reset</c> restores.
+    /// Sent once when the native surface attaches, so this is the baseline, not
+    /// a camera move.
     /// </summary>
     public void ReceiveViewportJson(string json)
     {
         var payload = Parse<ViewportPayload>(json);
-        if (payload == null || !IsValidCoordinate(payload.lat, payload.lon))
+        if (!TryResolveViewport(payload, out var center, out var orthographicSize))
         {
             return;
         }
-        initialViewportCenter = WorldPoint(payload.lat, payload.lon);
-        initialViewportOrthographicSize = Mathf.Clamp(payload.orthographicSize, 0.0625f, 64f);
-        worldCameraController?.SetCenterAndOrthographicSize(initialViewportCenter, initialViewportOrthographicSize);
+        initialViewportCenter = center;
+        initialViewportOrthographicSize = orthographicSize;
+        worldCameraController?.SetCenterAndOrthographicSize(center, orthographicSize);
+    }
+
+    /// <summary>
+    /// Moves the camera without rebasing <c>reset</c>.
+    ///
+    /// A focus arrives from screens that want a particular framing — the watch
+    /// camera presets — and must not redefine the launch viewport. Routing it
+    /// through <see cref="ReceiveViewportJson"/> would leave the home screen's
+    /// reset button restoring the last preset the watch screen selected.
+    /// </summary>
+    public void ReceiveFocusJson(string json)
+    {
+        var payload = Parse<ViewportPayload>(json);
+        if (!TryResolveViewport(payload, out var center, out var orthographicSize))
+        {
+            return;
+        }
+        worldCameraController?.SetCenterAndOrthographicSize(center, orthographicSize);
+    }
+
+    private bool TryResolveViewport(ViewportPayload payload, out Vector3 center, out float orthographicSize)
+    {
+        center = default;
+        orthographicSize = 0f;
+        if (payload == null || !IsValidCoordinate(payload.lat, payload.lon))
+        {
+            return false;
+        }
+        center = WorldPoint(payload.lat, payload.lon);
+        orthographicSize = Mathf.Clamp(payload.orthographicSize, 0.0625f, 64f);
+        return true;
     }
 
     /// <summary>Native map controls: only camera state changes; vectors and token identity persist.</summary>
@@ -2074,9 +2116,6 @@ public sealed class RailWorldBridge : MonoBehaviour
             }
             var baseScale = trainBaseScalesByID.TryGetValue(item.Key, out var value) ? value : 1f;
             item.Value.transform.localScale = Vector3.one * baseScale * screenScale;
-            // One authored two-car presentation is retained at every zoom.
-            // Only its continuous screen footprint changes above.
-            RailVehicleMeshFactory.SetCompactPresentation(item.Value, false);
         }
         UpdateStationPresentation();
         var zoomT = Mathf.InverseLerp(OverviewOrthographicSize, DetailOrthographicSize,
@@ -2684,6 +2723,10 @@ public sealed class RailWorldBridge : MonoBehaviour
             existing.reverseDirection = IsReverseDirection(train.direction);
             if (trainMarkers.TryGetValue(train.stableID, out var retainedMarker))
             {
+                if (existing.carOne == null || existing.carTwo == null)
+                {
+                    CacheTrainPresentationReferences(existing, retainedMarker);
+                }
                 RenderTrainMotion(existing, retainedMarker, epochNow);
             }
             return;
@@ -2742,6 +2785,10 @@ public sealed class RailWorldBridge : MonoBehaviour
             isScheduleEstimate = isScheduleEstimate,
             scheduleWindowEnd = hasScheduleWindow ? scheduleWindow.Value.endAt : 0d
         };
+        if (trainMarkers.TryGetValue(train.stableID, out var createdMarker))
+        {
+            CacheTrainPresentationReferences(motion, createdMarker);
+        }
         motion.reverseDirection = IsReverseDirection(train.direction);
         trainMotionByID[train.stableID] = motion;
         if (trainMarkers.TryGetValue(train.stableID, out var marker))
@@ -2865,8 +2912,8 @@ public sealed class RailWorldBridge : MonoBehaviour
         {
             return;
         }
-        var carOne = marker.transform.Find("car-1");
-        var carTwo = marker.transform.Find("car-2");
+        var carOne = motion.carOne;
+        var carTwo = motion.carTwo;
         if (carOne == null || carTwo == null)
         {
             return;
@@ -2901,7 +2948,7 @@ public sealed class RailWorldBridge : MonoBehaviour
             TrainHeadingDegreesPerSecond * Mathf.Max(0.001f, Time.deltaTime));
         // Keep the joint readable without allowing arbitrary child roll or a
         // camera-facing billboard to replace the route-aligned model.
-        var articulation = marker.transform.Find("articulation");
+        var articulation = motion.articulation;
         if (articulation != null)
         {
             var jointYaw = Mathf.Clamp(Mathf.DeltaAngle(
@@ -2911,22 +2958,46 @@ public sealed class RailWorldBridge : MonoBehaviour
         }
     }
 
+    private static void CacheTrainPresentationReferences(TrainMotionState motion, GameObject marker)
+    {
+        if (motion == null || marker == null) return;
+        motion.carOne = marker.transform.Find("car-1");
+        motion.carTwo = marker.transform.Find("car-2");
+        motion.articulation = marker.transform.Find("articulation");
+    }
+
     private void AdvanceMotionToTime(TrainMotionState motion, double epochNow)
     {
-        // Schedule estimates are allowed to advance only inside the exact
-        // stop-to-stop window provided by native.  After that window they
-        // wait at the verified station for the next table row instead of
-        // guessing a 105-second hop and visibly sprinting across the map.
-        if (motion.isScheduleEstimate && motion.scheduleWindowEnd > 0d && epochNow >= motion.scheduleWindowEnd)
-        {
-            motion.canInterpolate = false;
-            motion.path = null;
-            motion.targetPosition.y = 0f;
-            return;
-        }
         var remainingHops = MaximumContinuousStationHops;
-        while (motion.canInterpolate && epochNow >= motion.arrivesAt && remainingHops-- > 0)
+        while (remainingHops-- > 0)
         {
+            // A schedule snapshot describes one explicit stop-to-stop window.
+            // Once that window ends, continue along the verified station
+            // order so a train does not freeze after its first arrival while
+            // the next native snapshot is being prepared. Dwell snapshots
+            // have no path and therefore remain pinned at the station.
+            if (motion.isScheduleEstimate && motion.scheduleWindowEnd > 0d &&
+                epochNow >= motion.scheduleWindowEnd)
+            {
+                if (!motion.canInterpolate || motion.path == null ||
+                    !TryContinueAlongStationOrder(motion))
+                {
+                    motion.canInterpolate = false;
+                    motion.path = null;
+                    motion.targetPosition.y = 0f;
+                    return;
+                }
+                // TryContinueAlongStationOrder advances using the verified
+                // station hop duration. Treat that next arrival as the new
+                // safety boundary for missing-snapshot retention.
+                motion.scheduleWindowEnd = motion.arrivesAt;
+                continue;
+            }
+
+            if (!motion.canInterpolate || epochNow < motion.arrivesAt)
+            {
+                return;
+            }
             if (!TryContinueAlongStationOrder(motion))
             {
                 motion.canInterpolate = false;

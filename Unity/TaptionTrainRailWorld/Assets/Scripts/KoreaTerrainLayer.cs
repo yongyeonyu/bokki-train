@@ -85,6 +85,7 @@ public sealed class KoreaTerrainLayer : MonoBehaviour
     private bool rebuilt;
     private BBox bbox;
     private readonly List<GameObject> mountainMarkers = new List<GameObject>();
+    private float lastMountainLodOrthographicSize = -1f;
 
     public void Rebuild()
     {
@@ -277,7 +278,16 @@ public sealed class KoreaTerrainLayer : MonoBehaviour
     private void UpdateMountainLOD()
     {
         if (worldCamera == null || mountainRoot == null) return;
-        var visible = worldCamera.orthographicSize >= 0.8f;
+        var orthographicSize = worldCamera.orthographicSize;
+        // Mountain LOD is zoom-only. The map can pan at the display rate
+        // without recomputing four marker transforms or label scales.
+        if (lastMountainLodOrthographicSize >= 0f &&
+            Mathf.Abs(orthographicSize - lastMountainLodOrthographicSize) < 0.0005f)
+        {
+            return;
+        }
+        lastMountainLodOrthographicSize = orthographicSize;
+        var visible = orthographicSize >= 0.8f;
         mountainRoot.gameObject.SetActive(visible);
         if (!visible) return;
         var worldUnitsPerPixel = (worldCamera.orthographicSize * 2f) /
