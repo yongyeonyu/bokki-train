@@ -53,6 +53,38 @@ verification**: the current bundle itself says its route order must be checked
 against an operator source before release. The script does not manufacture an
 official order or alter the dataset.
 
+## C# compile gate
+
+Run `Scripts/verify-csharp.sh` before an export, and after any change to
+`Assets/Scripts` or `Assets/Editor`. Unity projects are only source folders
+until an Editor builds them, so a typo or a wrong Unity API call can otherwise
+sit undetected until someone opens Unity and hits Play.
+
+The script compiles the real sources against hand-written `UnityEngine` and
+`UnityEditor` stubs in `.workbuddy-ai/verify/` using an isolated .NET SDK. It
+is a **compile check, not a runtime check**: rendering, scene wiring, asset
+references and player behaviour are still only verifiable in the Editor.
+
+Five configurations are compiled, because the scripts branch on preprocessor
+symbols and one build cannot cover them all:
+
+```
+runtime scripts (player)              Assets/Scripts, no symbols
+runtime scripts (UNITY_IOS)           the shipping iOS branches
+runtime scripts (UNITY_STANDALONE)    the desktop/editor mouse-input branch
+runtime scripts (UNITY_IOS + EDITOR)  both at once
+editor + export scripts               Assets/Editor with UNITY_EDITOR
+```
+
+Two details worth keeping:
+
+- A multi-symbol value must use `%3B` for the separator. MSBuild splits an
+  unescaped `;` into separate command-line properties and aborts with MSB1006
+  before compiling anything.
+- Each project fails loudly if its source glob matches no files. A wrong
+  relative path otherwise makes MSBuild compile nothing and still report
+  success, which reads as "the scripts compile" when nothing was compiled.
+
 ## Physical tourist-map context
 
 `Assets/Resources/Map/korea-natural-earth-terrain-2026-08-16.json` is a
