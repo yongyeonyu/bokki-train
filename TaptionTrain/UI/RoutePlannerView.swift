@@ -1,29 +1,5 @@
 import SwiftUI
 
-struct PlaceholderFeatureView: View {
-    let title: String
-    let message: String
-    let systemImage: String
-
-    var body: some View {
-        VStack(spacing: 18) {
-            Image(systemName: systemImage)
-                .font(.system(size: 52, weight: .semibold))
-                .foregroundStyle(.indigo)
-                .accessibilityHidden(true)
-            Text(title)
-                .font(.system(size: 28, weight: .bold, design: .rounded))
-            Text(message)
-                .font(.system(size: 16, weight: .medium))
-                .multilineTextAlignment(.center)
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 36)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(uiColor: .systemGroupedBackground))
-    }
-}
-
 struct RoutePlannerView: View {
     @ObservedObject var model: RailFeatureModel
     let openHome: () -> Void
@@ -40,20 +16,32 @@ struct RoutePlannerView: View {
                         stationPicker(for: selectingEndpoint)
                     }
 
+                    if model.isSameStationRoute {
+                        notice(
+                            "출발역과 도착역이 같습니다. 서로 다른 역을 선택해 주세요.",
+                            systemImage: "exclamationmark.triangle.fill"
+                        )
+                    } else if model.isRouteUnavailable {
+                        notice(
+                            "두 역을 잇는 경로를 찾지 못했습니다. 번들 노선 범위를 벗어난 조합일 수 있습니다.",
+                            systemImage: "exclamationmark.triangle.fill"
+                        )
+                    }
+
                     if !model.routeOptions.isEmpty {
                         routeOptionsCard
                     }
 
                     if let result = model.routeResult {
                         resultCard(result)
-                    } else if model.routeOrigin != nil {
+                    } else if model.routeOrigin != nil, !model.isSameStationRoute, !model.isRouteUnavailable {
                         Text("도착역을 선택하면 경로를 탐색합니다.")
                             .font(.callout.weight(.semibold))
                             .foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(14)
                             .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
-                    } else {
+                    } else if model.routeOrigin == nil {
                         Text("역 팝업의 출발·도착 버튼으로 경로를 시작하세요.")
                             .font(.callout)
                             .foregroundStyle(.secondary)
@@ -65,6 +53,21 @@ struct RoutePlannerView: View {
             .navigationTitle("경로")
             .background(Color(uiColor: .systemGroupedBackground))
         }
+    }
+
+    private func notice(_ message: String, systemImage: String) -> some View {
+        HStack(alignment: .top, spacing: 9) {
+            Image(systemName: systemImage)
+                .foregroundStyle(.orange)
+            Text(message)
+                .font(.callout.weight(.medium))
+                .foregroundStyle(.primary)
+            Spacer(minLength: 0)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.orange.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
+        .accessibilityIdentifier("route.notice")
     }
 
     private var endpointCard: some View {

@@ -39,17 +39,9 @@ struct AppShellView: View {
                 selectedTab = .home
             }
         case .watch:
-            PlaceholderFeatureView(
-                title: "관전",
-                message: "열차의 움직임을 편안하게 감상하는 화면이 들어올 자리예요.",
-                systemImage: "tram.fill"
-            )
+            RailWatchView(model: railModel)
         case .tour:
-            PlaceholderFeatureView(
-                title: "투어",
-                message: "역과 주변 지역을 둘러보는 여행 기능을 준비하고 있어요.",
-                systemImage: "figure.walk.motion"
-            )
+            RailTourView(model: railModel)
         }
     }
 }
