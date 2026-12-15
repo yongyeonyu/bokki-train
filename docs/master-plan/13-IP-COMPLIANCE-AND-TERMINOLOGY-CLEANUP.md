@@ -24,8 +24,8 @@ Phase 0 기획·검증 문서 및 프로토타입에서 원작 규칙 대조 편
 
 | 구분 | 기존 임시 표기 (출시 금지) | ✅ 확정 한국어 (`ko`) | ✅ 확정 영어 (`en`) | 규칙 변경 여부 |
 |---|---|---|---|---|
-| **앱 타이틀** | `DAEGU YARD 1983` / `Scotland Yard` | **`BOKKI Train`** | **`BOKKI Train`** | — |
-| **앱 부제목** | `대구 야드 1983` | **`대구 메트로 추격전`** | **`Daegu Metro Pursuit`** | — |
+| **앱 타이틀** | `DAEGU YARD 1983` / `Scotland Yard` | **`BOKKI Train`** *(임시 정본 · 상표 조회 후 최종 확정)* | **`BOKKI Train`** *(Provisional)* | — |
+| **앱 부제목** | `대구 야드 1983` | **`대구 막차 추격전`** *(후보: `광역수사대: 대구 막차 사건`)* | **`Daegu Midnight Chase`** | — |
 | **도망자 캐릭터** | `Mr. X` / `괴도 X` | **`괴도 K`** *(또는 `유령 승객`)* | **`Phantom K`** *(또는 `The Phantom`)* | **없음 (동일)** |
 | **2~3인 보조 경찰** | `Bobby` / `보비` *(런던 경찰 속어)* | **`순찰대`** (`P1 · P2`) | **`Patrol`** (`P1 · P2`) | **없음 (티켓 ∞·비귀속·검거)** |
 | **수단 은폐 티켓** | `Black Ticket` / `블랙 티켓` | **`암행 패스`** | **`Shadow Pass`** | **없음 (전 수단+전용 회랑)** |
@@ -37,7 +37,7 @@ Phase 0 기획·검증 문서 및 프로토타입에서 원작 규칙 대조 편
 
 > [!IMPORTANT]
 > **코드 심볼 vs 유저 노출 문자열 분리 원칙**:
-> - **필수(Phase 1 출시 차단 게이트)**: 유저에게 노출되는 **모든 UI 문자열(`Localizable.xcstrings`), 튜토리얼 대사, 이미지 내 텍스트, App Store 메타데이터, 스크린샷, 개인정보처리방침, 웹사이트**에서 금지어 0건 달성.
+> - **필수(Phase 1 출시 차단 게이트)**: 유저에게 노출되는 **모든 UI 문자열(`Localizable.xcstrings`), 튜토리얼 대사, 이미지 내 텍스트, App Store 메타데이터, 스크린샷, 개인정보처리방침, 웹사이트**에서 금지어 0건 달성. 최종 앱 타이틀·부제는 KIPRIS/USPTO 선행상표 조회 후 확정하며, 변경 즉시 본 표와 `Tools/check-ip-compliance.py` 규칙을 일괄 동기화합니다.
 > - **권장(Phase 1 본 앱 연동 전 리팩터링)**: `BOKKIKit` 내부 Swift 심볼(`Classic1983RuleSet` → `MetroPursuitRuleSet`, `SecretMrXState` → `SecretPhantomState`, `.bobby` → `.patrol`, `.black` → `.shadow`)도 Phase 1 `BOKKIApp` 통합 시점에 일괄 리네이밍하여 오픈소스·바이너리 문자열 검사까지 완전 클린화.
 
 ---

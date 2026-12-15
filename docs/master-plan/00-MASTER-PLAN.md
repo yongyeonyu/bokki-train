@@ -7,13 +7,13 @@
 > - **[03-MONETIZATION-PAYMENT-SYSTEM.md](./03-MONETIZATION-PAYMENT-SYSTEM.md)** — Zero-Ads + FairPlaySeal 0% P2W 수익화, 초저가 월 ₩1,100 온라인 패스, StoreKit 2 + JWS 서버 검증, D1 복식부기 원장, ASSN v2 웹훅 상태 머신, App Store 심사 체크리스트
 > - **[04-BENCHMARK-AND-FUN-DESIGN.md](./04-BENCHMARK-AND-FUN-DESIGN.md)** — 1983 원작·공식 디지털 앱·Master/Sherlock·Mind MGMT·Whitehall·Chess.com·GeoGuessr 전방위 벤치마킹 & 구독급 6대 킬러 재미 루프 (`Chase Rush`, `Retry My Blunder`, 주간 30인 리그, 12인 보스 AI, 월간 사건 파일, `Detective Sketchpad`)
 > - **[05-STRATEGY-AND-ASSET-BIBLE.md](./05-STRATEGY-AND-ASSET-BIBLE.md)** — 원작 100% 보존 정통 전략게임 구조(*Into the Breach* · *Whitechapel* · *Mr. Jack*) & 16-Bit Pixel Noir 전체 그래픽 에셋 바이블
-> - **[06-FAN-VOICE-AND-PHASED-RELEASE.md](./06-FAN-VOICE-AND-PHASED-RELEASE.md)** — 오리지널 팬덤 리뷰 종합 반영 & **4단계 상용화 출시 로드맵(Phase 1 무료 → Phase 2 유료 앱 → Phase 3 IAP → Phase 4 월 정액)** + `AppTransaction.originalAppVersion` 파운더 보호
+> - **[06-FAN-VOICE-AND-PHASED-RELEASE.md](./06-FAN-VOICE-AND-PHASED-RELEASE.md)** — 오리지널 팬덤 리뷰 종합 반영 & **확정 4단계(5밴드) 상용화 출시 로드맵(Stage 1 무료 → Stage 2 무료+IAP → Stage 3 유료 앱 → Stage 4 월 정액)** + `AppTransaction.originalAppVersion` 파운더 보호
 > - **[07-DIFFICULTY-5TIER-PLAYTEST-BIBLE.md](./07-DIFFICULTY-5TIER-PLAYTEST-BIBLE.md)** — 전문가 3인 합동 5단계 치팅 0% AI 설계 & 대구 100노드 1,500판 실전 5×5 튜닝 바이블
 > - **[08-REAL-GIS-PIXEL-MAP-PIPELINE.md](./08-REAL-GIS-PIXEL-MAP-PIPELINE.md)** — 실측 지형(DEM)·도로/수계(OSM)·실제 철도(KRIC) 기반 **16-Bit Pixel Noir 전국 도시 지도 에셋 제작 마스터 계획**
 > - **[09-FREE-AUDIO-AND-ASSET-SOURCING-PLAN.md](./09-FREE-AUDIO-AND-ASSET-SOURCING-PLAN.md)** — 상용 합법 **무료 사운드(BGM·18종 SFX·`AVAudioEngine` 3-Stem) & 무료 한글 픽셀 폰트·CC0 픽셀 에셋** 소싱·팔레트 통일 적용 계획
 > - **[10-FIRST-TIME-TUTORIAL-GAME.md](./10-FIRST-TIME-TUTORIAL-GAME.md)** — 입문자 무설명서 **60초 12역 반월당 3턴 튜토리얼 게임(〈사건 0호〉)** 설계 및 실전 브릿지
 > - **[11-PHASE-BY-PHASE-COMPLETE-SPEC.md](./11-PHASE-BY-PHASE-COMPLETE-SPEC.md)** — ⭐ **페이즈별(Phase 0 → Phase 4) 전체 게임 설계 총정리 마스터 블루프린트**
-> - **[12-AI-VS-HUMAN-AGENT-ARENA.md](./12-AI-VS-HUMAN-AGENT-ARENA.md)** — 🤖 **〈멀티 AI 아레나〉 — 무료 로컬 알고리즘 vs 유료 멀티 AI(Gemini·Claude·GPT·커스텀 에이전트) 다중 좌석 연동·동료 협동·AI 대리·AI vs AI 관전 설계서**
+> - **[12-AI-VS-HUMAN-AGENT-ARENA.md](./12-AI-VS-HUMAN-AGENT-ARENA.md)** — 🤖 **〈멀티 AI 아레나〉 — 무료 로컬 알고리즘 vs 유료 BYO-A 전용(본인 API 키·Ollama·커스텀 MCP/Webhook 에이전트) 다중 좌석 연동·실시간감 5법·정보 창 DTO·동료 협동·AI 대리·관전 설계서**
 > - **[13-IP-COMPLIANCE-AND-TERMINOLOGY-CLEANUP.md](./13-IP-COMPLIANCE-AND-TERMINOLOGY-CLEANUP.md)** — 🛡️ **IP 컴플라이언스 & 독자 브랜드·용어 일괄 클린업 기준서** (상표/트레이드 드레스 리스크 0% 치환표 & App Store 5.2.1 제출 게이트)
 > - **[14-ULTIMATE-EXPERIENCE-APP-AND-AI-MAXIMIZATION.md](./14-ULTIMATE-EXPERIENCE-APP-AND-AI-MAXIMIZATION.md)** — 🔥 **궁극의 4대 기둥 게임 경험 설계서** (오리지널 순수 감성 × 극한·변칙 × iOS 앱 초격차 6대 기능 × 멀티 AI 극대화 7대 킬러 아이디어)
 > - **[15-APPLE-WATCH-AND-EXPERT-AUDIT-FIXES.md](./15-APPLE-WATCH-AND-EXPERT-AUDIT-FIXES.md)** — ⌚ **전문가 4인 전수 감사 수정록 · 신규 4단계 출시 순서(`무료→무료+IAP→유료 앱→월정액`) · Apple Watch 연계 아키텍처**
@@ -25,7 +25,7 @@
 ## 1. 제품 비전 및 포지셔닝
 
 ### 1.1 핵심 정체성
-**《BOKKI Train》**은 1983년 Ravensburger 원작 《Scotland Yard》의 **불완전 정보 추리(Hidden Movement Deduction)** 메커니즘을 한국 전국 도시철도·버스·택시·고유 수변 회랑 위에 **16-Bit Pixel Noir** 감성으로 재구축하고, 이를 **Chess.com + NYT Games 수준의 고도화된 두뇌 스포츠 플랫폼**으로 확장하는 iOS / iPadOS 유니버설 앱입니다.
+**《BOKKI Train》**은 정통 **비대칭 불완전 정보 추리(Hidden Movement Deduction)** 메커니즘을 한국 전국 도시철도·버스·택시·고유 수변 회랑 위에 **16-Bit Pixel Noir** 감성으로 독자 구축하고(단일 앱 내 **`클래식 대구`** + **`대구 커스텀`** 2룰 지원), 이를 **두뇌 스포츠 × 유료 BYO-A 멀티 에이전트 아레나**로 확장하는 iOS / iPadOS / watchOS 유니버설 앱입니다.
 
 | 차원 | 일반 보드게임 앱 | 《BOKKI Train》의 차별화 |
 |---|---|---|
@@ -118,7 +118,7 @@ BOKKI Train/
 
 엔진 코드 수정 **0줄**로 전국 도시를 무심사 배포(Cloudflare R2 + Ed25519 서명)하기 위한 5대 거점 로드맵입니다.
 
-| 순서 | 도시 (`cityId`) | 노드 / 엣지 규모 | 핵심 철도·도시 토폴로지 | 괴도 X 전용 회랑 (블랙 티켓) | 밸런스 목표 (형사 승률) | 출시 시점 |
+| 순서 | 도시 (`cityId`) | 노드 / 엣지 규모 | 핵심 철도·도시 토폴로지 | 괴도 K 전용 회랑 (암행 패스) | 밸런스 목표 (형사 승률) | 출시 시점 |
 |---:|---|---|---|---|---:|---|
 | 1 | **대구** (`kr-daegu`) | 40(입문) / **100노드(정규)** | 1·2·3호선(모노레일)·대경선 · 반월당/청라언덕/명덕 중앙 삼각축 | **신천대로** (상동교↔수성못↔수성교↔신천교↔칠성↔침산↔엑스코) | 49~53% | 런칭 무료 |
 | 2 | **부산** (`kr-busan`) | **128노드** | 1~4호선·동해선·김해경전철 · 산악 병목(만덕/황령) + 해안선 | **광안대교 & 수영강 페리** (자갈치↔이기대↔광안리↔해운대↔센텀) | 48~53% | 런칭 DLC 1 |
@@ -133,7 +133,7 @@ BOKKI Train/
 2. **차수·병목 상한**: 모든 노드의 `taxiDegree ∈ [2, 6]` (막다른 골목 1차수 노드 원칙 금지, 특수 랜드마크 최대 2개).
 3. **Start Pool 분리도**: 18장 시작 카드 풀의 임의 두 카드 간 최소 최단 홉 거리 $d \ge 2$ (199노드 맵 $d \ge 3$).
 4. **노드-엣지 자동 일치**: 각 노드의 가용 교통 배지는 `edges` 인접 리스트에서 컴파일 타임 파생(불일치 0건).
-5. **1,000판 자가 대전 밸런스**: AI 형사 vs AI 괴도 X 1,000판 시뮬레이션 결과 형사 승률 `47%~55%`, 평균 검거 턴 `14~20턴`, 고립 조기 종료율 `< 3%`.
+5. **1,000판 자가 대전 밸런스**: AI 형사 vs AI 괴도 K 1,000판 시뮬레이션 결과 형사 승률 `47%~55%`, 평균 검거 턴 `14~20턴`, 고립 조기 종료율 `< 3%`.
 6. **서명 무결성**: `manifest.json` + 모든 청크 파일 SHA-256 해시 및 Ed25519 서명 검증 통과.
 
 ---
@@ -178,7 +178,7 @@ gantt
 ### Phase 1: `BOKKICore` + `BOKKIDeduction` + 대구 v2 (코어 2.5주 · ✅ Phase 0 완료)
 - **목표**: 1983 원작 100% 규칙 엔진, 수학적 추리/복기 엔진, 대구 100노드 데이터 완성.
 - **산출물**:
-  - `Classic1983RuleSet`: 형사/보비(2~3인)/괴도 X 티켓 보존, 24슬롯 노출(`3·8·13·18·24`), 더블무브 사전 검증, 고립 판정, Fisher-Yates 비편향 시작.
+  - `Classic1983RuleSet`: 형사/순찰대(2~3인)/괴도 K 티켓 보존, 24슬롯 노출(`3·8·13·18·24`), 급행 2연속 사전 검증, 고립 판정, Fisher-Yates 비편향 시작.
   - `DeductionEngine`: Exact `BeliefSet`, HMM 사후확률 분포, Shannon Entropy / EIG 계산기, `QuantumMrXOracle` (Forced Mate-in-N 솔버), 경기 복기 등급기(`!!`/`!`/`?!`/`??`).
   - `daegu-v2.json` (100노드·신천대로) + `bokki-pack-cli` 6대 검증 게이트.
 - **완료 게이트**: 10,000판 무작위 퍼징 테스트 크래시 0건, 티켓 총합 보존 불변식 100% 통과, 대구 100노드 1,000판 승률 49~53% 달성.
@@ -194,10 +194,10 @@ gantt
 ### Phase 3: Cloudflare Edge 온라인 멀티플레이 서버 (3.5주)
 - **목표**: Zero-Knowledge 치팅 방지 실시간·비동기 멀티플레이 및 Duplicate Mirror 랭크전 구축.
 - **산출물**:
-  - `MatchRoomDO`: Projection Gate(형사 소켓 Mr. X 좌표 타입 레벨 제거), 멱등 액션 처리, 45초 실시간 + 24시간 비동기 `DO Alarm`, 30초 이탈 유예 + 무치팅 봇 백필 + `RECLAIM_SEAT`.
+  - `MatchRoomDO`: Projection Gate(형사 소켓 괴도 K 좌표 타입 레벨 제거), 멱등 액션 처리, 45초 실시간 + 24시간 비동기 `DO Alarm`, 30초 이탈 유예 + 무치팅 봇 백필 + `RECLAIM_SEAT`.
   - `MatchmakerDO`: Dual-ELO(Detective / Phantom) Glicko-2 매칭, 2레그 Duplicate Mirror 오케스트레이션, 룸 코드 & 딥링크 & 호스트 맵 공유.
   - `APNs Worker`: 비동기 턴 푸시 + iOS Live Activity(Dynamic Island) 상태 업데이트.
-- **완료 게이트**: 패킷 스니핑 모의 해킹 테스트에서 비공개 턴 Mr. X 좌표 유출 0건, 네트워크 단절/재접속 100회 테스트 상태 불일치 0건, ICN 리전 RTT p95 < 45ms.
+- **완료 게이트**: 패킷 스니핑 모의 해킹 테스트에서 비공개 턴 괴도 K 좌표 유출 0건, 네트워크 단절/재접속 100회 테스트 상태 불일치 0건, ICN 리전 RTT p95 < 45ms.
 
 ### Phase 4: StoreKit 2 결제 고도화 & 두뇌·구독 킬러 모드 완성 (2.5주)
 - **목표**: 완벽한 서버 원장 기반 StoreKit 2 결제(월 ₩1,100 온라인 패스)와 구독 유지 핵심 두뇌 모드 완성.
@@ -208,7 +208,7 @@ gantt
 
 ### Phase 5: 전국 확장 팩 1차(부산·서울72) · 베타 · 출시 (3주)
 - **목표**: 부산(128노드) + 서울 클래식(72노드) 팩 R2 배포, TestFlight 외부 베타(200명+), App Store 정식 출시.
-- **산출물**: 부산·서울72 `CityPack` (밸런스 시뮬 통과), 현지화(한국어·영어·일본어), App Store 심사 패키징(개인정보 처리방침, EULA, 데모 계정, 공정성 안내).
+- **산출물**: 부산·서울72 `CityPack` (밸런스 시뮬 통과), 현지화(**한국어·영어 2개 언어 전용**), App Store 심사 패키징(개인정보 처리방침, EULA, 데모 계정, 공정성 안내).
 - **완료 게이트**: 크래시프리 세션 99.7%+, 결제 오류율 < 0.1%, App Store Guideline 3.1.1 / 3.1.2 / 4.8 무결점 심사 통과.
 
 ---
@@ -232,6 +232,6 @@ gantt
 |---|---|---|
 | **초기 온라인 유료 유저 풀 부족 → 매칭 지연** | 높음 | 1) **월 ₩1,100 최저가 + 7일 무료체험**으로 구독 풀 3~5배 확대. 2) **1v1 지휘관 듀얼**(2명 즉시 개시) + **비동기 24시간 대전** 주력화. 3) 매일 21:00 KST **데일리 아레나** 집중 매칭 운영. |
 | **소모품 결제 후 앱 강제종료 → 아이템 미지급/중복 지급** | 치명 | 클라이언트 `finish()` 보류 패턴 + 서버 `iap_transactions(transaction_id UNIQUE)` 멱등 적립 + 앱 재실행 시 `Transaction.updates` 자동 재동기화. |
-| **Mr. X 위치 패킷 탈취·메모리 변조 치팅** | 치명 | 서버 `MatchRoomDO` 내부에서만 `SecretMrXState` 유지. 형사 클라이언트에는 애초에 Mr. X 좌표 필드가 존재하지 않는 DTO(`PublicGameSnapshot`)만 송신. |
+| **괴도 K 위치 패킷 탈취·메모리 변조 치팅** | 치명 | 서버 `MatchRoomDO` 내부에서만 `SecretMrXState` 유지. 형사 클라이언트에는 애초에 괴도 K 좌표 필드가 존재하지 않는 DTO(`DetectiveTurnWindowDTO` / `PublicGameSnapshot`)만 송신. |
 | **고난도 두뇌게임 진입 장벽 (초보자 이탈)** | 중상 | 1) 대구 40노드 튜토리얼(3분 인터랙티브) 제공. 2) 솔로 모드에서 `후보역 레이더(BeliefSet 표시)` 토글을 무료 기본 지원해 직관적 학습 유도, 이후 힌트 OFF 마스터 모드로 자연 승격. |
 | **대형 맵(수도권 199노드) 모바일 가독성 저하** | 중 | 512px 타일 LOD(줌아웃 시 주요 환승역·노선만 강조, 줌인 시 전체 택시/버스망 및 역명 표시) + 목격 배지 1-Tap 자동 포커싱. |

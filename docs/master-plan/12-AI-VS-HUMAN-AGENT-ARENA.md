@@ -1,7 +1,7 @@
-# 12. 〈멀티 AI 아레나〉 — 무료 알고리즘 vs 유료 멀티 AI(API·에이전트) 좌석 연동 마스터 설계서
+# 12. 〈멀티 AI 아레나〉 — 무료 로컬 알고리즘 vs 유료 BYO-A(본인 AI·에이전트) 좌석 연동 마스터 설계서
 
-> **상위 문서**: [11-PHASE-BY-PHASE-COMPLETE-SPEC.md](./11-PHASE-BY-PHASE-COMPLETE-SPEC.md) · [13-IP-COMPLIANCE-AND-TERMINOLOGY-CLEANUP.md](./13-IP-COMPLIANCE-AND-TERMINOLOGY-CLEANUP.md) · [03-MONETIZATION-PAYMENT-SYSTEM.md](./03-MONETIZATION-PAYMENT-SYSTEM.md)  
-> **핵심 전략 전환**: 《BOKKI Train》의 가장 명확하고 강력한 무료/유료 가치 경계선은 **“무료 = 정해진 로컬 알고리즘 AI / 유료 = 실제 AI(Gemini·Claude·GPT·로컬·커스텀 에이전트) 다중 좌석 연동”**입니다. AI는 단순히 상대방 역할을 넘어 **플레이어를 대신해 형사·괴도 K 좌석을 맡는 팀원·대리인**이 되며, **여러 AI API/에이전트를 한 판에 동시 연결**할 수 있는 세계 최초의 **멀티 AI 추리 아레나**로 진화합니다.
+> **상위 문서**: [11-PHASE-BY-PHASE-COMPLETE-SPEC.md](./11-PHASE-BY-PHASE-COMPLETE-SPEC.md) · [13-IP-COMPLIANCE-AND-TERMINOLOGY-CLEANUP.md](./13-IP-COMPLIANCE-AND-TERMINOLOGY-CLEANUP.md) · [03-MONETIZATION-PAYMENT-SYSTEM.md](./03-MONETIZATION-PAYMENT-SYSTEM.md) · [16-REALTIME-AGENT-AND-DAEGU-DEPTH.md](./16-REALTIME-AGENT-AND-DAEGU-DEPTH.md)  
+> **확정 전략 원칙 (2026-12-15 대표 확정 — BYO-A 전용 · 유료 해금)**: 《BOKKI Train》의 핵심 차별화 포인트이자 가장 명확한 가치 경계선은 **“무료 = 정해진 6단계 로컬 알고리즘 AI (`Lv.1~6 APEX`) / 유료 = BYO-A(Bring Your Own Agent: 본인 API 키·로컬 Ollama·커스텀 MCP/Webhook 에이전트 다중 좌석 연동)”**입니다. 앱 서버가 외부 LLM API 토큰을 대신 결제·재판매하는 **관리형 클라우드 AI 크레딧 방식은 채택하지 않으며(서버 LLM 원가 ₩0)**, 오직 **BYO-A만 유료 기능으로 제공**합니다. AI는 단순 상대를 넘어 플레이어를 대신해 좌석을 맡는 팀원·대리인이 되며, 여러 외부 에이전트를 한 판에 동시 연결하는 **멀티 AI 추리 아레나**를 구현합니다.
 
 ---
 
@@ -9,12 +9,12 @@
 
 유저가 결제 버튼을 누를 때 복잡한 설명 없이 **1초 만에 납득하는 구조**입니다.
 
-| 구분 | **무료 버전 (Free Tier)** | **유료 AI 연동 (Paid AI Arena)** |
+| 구분 | **무료 버전 (Free Tier)** | **유료 BYO-A 연동 (Paid BYO-A Arena)** |
 |---|---|---|
-| **구동 엔진** | **정해진 6단계 로컬 알고리즘 AI (`Lv.1 ~ Lv.6 APEX 초고난도` 전원 무료!)** | **실제 생성형 AI API & 외부 AI Agents 다중 연동** (Gemini · Claude · GPT · Grok · DeepSeek · Ollama · 커스텀 MCP/Webhook) |
-| **플레이 성격** | 빠르고 공정한 100% 오프라인 수학적 수읽기 | **심리전 · 블러핑 · 실시간 무전 토론 · 경기 후 AI 속마음(`secretThought`) 전면 공개** |
-| **좌석 구성** | 인간 + 로컬 알고리즘 봇 | **모든 좌석(`괴도 K`, `D1~D4`, `P1~P2`)에 서로 다른 AI 자유 배정!** |
-| **네트워크/원가** | 오프라인 100% (서버비 ₩0) | BYOK(본인 API 키 = 서버비 ₩0) + 원탭 공식 클라우드 AI(크레딧/구독) |
+| **구동 엔진** | **정해진 6단계 로컬 알고리즘 AI (`Lv.1 ~ Lv.6 APEX 초고난도` 전원 무료!)** — 에이전트가 없는 유저의 기본 상대 | **BYO-A 전용: 유저 본인 AI API & 외부 AI Agents 다중 연동** (Gemini · Claude · GPT · Grok · DeepSeek · 로컬 Ollama · 커스텀 MCP/Webhook) |
+| **플레이 성격** | 빠르고 공정한 100% 결정론적 수학적 수읽기 | **심리전 · 블러핑 · 실시간 무전 토론 · 경기 후 AI 속마음(`secretThought`) 전면 공개 · 사투리 내레이터** |
+| **좌석 구성** | 인간 + 로컬 알고리즘 봇 | **모든 좌석(`괴도 K`, `D1~D4`, `P1~P2`)에 서로 다른 본인 AI/에이전트 자유 배정!** |
+| **네트워크/원가** | 오프라인 100% (서버비 ₩0) | **BYO-A 전용(본인 키 / 로컬 Ollama / 외부 MCP — 앱 서버 LLM 토큰 원가 ₩0, 관리형 크레딧 미운영)** |
 
 ---
 
@@ -48,49 +48,93 @@
 ```swift
 public enum SeatController: Codable, Sendable, Equatable, Hashable {
     case human(playerId: String)                              // 인간 플레이어
-    case localAlgorithm(tier: Int)                            // 무료: 정해진 로컬 알고리즘 AI (Lv.1~5)
-    case llmAPI(config: LLMAgentSeatConfig)                   // 유료: Gemini / Claude / GPT / OpenAI-Compat
-    case externalAgent(endpoint: ExternalAgentEndpoint)       // 유료: 커스텀 AI Agent (MCP / Webhook)
+    case localAlgorithm(tier: Int)                            // 무료: 정해진 로컬 알고리즘 AI (Lv.1~6 APEX)
+    case llmAPI(config: LLMAgentSeatConfig)                   // 유료 BYO-A: 본인 키 Gemini / Claude / GPT / OpenAI-Compat / Ollama
+    case externalAgent(endpoint: ExternalAgentEndpoint)       // 유료 BYO-A: 커스텀 AI Agent (MCP / Webhook)
 }
 ```
 
-### 3.2 다중 프로바이더 동시 연결 (`Agent Roster`)
-유저는 설정의 **AI 에이전트 보관함(Agent Roster)**에 원하는 만큼 여러 API 프로필을 등록해 두고, 로비에서 각 좌석에 다른 AI를 배정할 수 있습니다.
+### 3.2 다중 프로바이더 동시 연결 (`Agent Roster` — BYO-A 전용)
+유저는 유료 BYO-A 커넥터 해금 후, 설정의 **AI 에이전트 보관함(Agent Roster)**에 원하는 만큼 본인 API 프로필·로컬 모델·MCP 에이전트를 등록해 두고 로비에서 각 좌석에 다른 AI를 배정할 수 있습니다.
 
 | 프로바이더 어댑터 | 지원 모델 예시 | 키 보관 / 호출 경로 | 비고 |
 |---|---|---|---|
-| **Google Gemini** | `gemini-2.5-flash`, `gemini-2.5-pro` | BYOK(iOS Keychain 직접 호출) 또는 원탭 Cloudflare 프록시 | 무료 티어 키 접근성 최고 · Context Caching 90% 할인 |
-| **Anthropic Claude** | `claude-sonnet`, `claude-haiku` | BYOK(Keychain) 또는 관리형 프록시 | 추리·팀 무전 대사 품질 최상급 |
-| **OpenAI** | `gpt-4o`, `gpt-4o-mini`, `o3-mini` | BYOK(Keychain) 또는 관리형 프록시 | JSON Structured Output 안정성 최상 |
-| **OpenAI-Compatible** | **xAI Grok · DeepSeek · OpenRouter · 로컬 Ollama / LM Studio** | Base URL + Key(또는 로컬 LAN IP) | 단 1개 어댑터로 전 세계 수백 개 모델·로컬 LLM 즉시 연결! |
-| **External Agent SDK** | **Antigravity · Claude Code · Python/Node 커스텀 에이전트** | **HTTP Webhook / MCP Tool Spec** | 개발자·에이전트 커뮤니티 자체 봇 참전 및 벤치마크 리그! |
+| **Google Gemini** | `gemini-2.5-flash`, `gemini-2.5-pro` | **BYO-A (iOS Keychain 직접 호출)** | 무료 티어 키 접근성 최고 · Context Caching으로 유저 토큰 절감 |
+| **Anthropic Claude** | `claude-sonnet`, `claude-haiku` | **BYO-A (iOS Keychain 직접 호출)** | 추리·팀 무전 대사 품질 최상급 |
+| **OpenAI** | `gpt-4o`, `gpt-4o-mini`, `o3-mini` | **BYO-A (iOS Keychain 직접 호출)** | JSON Structured Output 안정성 최상 |
+| **OpenAI-Compatible** | **xAI Grok · DeepSeek · OpenRouter · 로컬 Ollama / LM Studio** | Base URL + Key(또는 사용자 승인 LAN/루프백) | 단 1개 어댑터로 전 세계 수백 개 모델·로컬 LLM 즉시 연결 |
+| **External Agent SDK** | **Antigravity · Claude Code · Python/Node 커스텀 에이전트** | **MCP Tool Spec / 승인 HTTP Webhook** | 개발자·에이전트 커뮤니티 자체 봇 참전 및 벤치마크 리그 |
 
-### 3.3 Neuro-Symbolic 무환각 · 치팅 0% · 팀 무전 격리 파이프라인
+### 3.3 역할별 정보 창 DTO 정의서 (서버 권위 필터링 · 치팅 0% 경계)
+
+> **16번 §3.1~3.2 핵심 원칙**: 규칙 엔진과 정보 필터는 권위 심판(온라인 서버 DO / 로컬 싱글플레이 `GameAuthority`)에만 존재하며, **금지 필드는 DTO 타입 정의 자체에 포함하지 않아** 컴파일 타임·직렬화 경계에서 누출을 원천 차단합니다.
+
+| 대상 역할 / 경계 | DTO 이름 (기존 타입 매핑) | ✅ 전달 허용 필드 (Allowed) | 🚫 절대 금지 필드 (Strictly Forbidden) |
+|---|---|---|---|
+| **권위 심판 (내부 전용)** | `ServerAuthoritativeMatchDTO`<br/>*(기존 `FullGameState` + `AuthoritativeRoomState`)* | `matchId`, `ruleProfile`, `rulesHash`, `seedCommitHash`, `serverSecretSalt`, `activeScope`(`macro`/`micro`), `publicState`, `secretPhantomState`, `seatRoster`, `turnEnvelopes`, `policyCacheBySeat`, `secretThoughtArchive` | 클라이언트·외부 에이전트·MCP로 **직접 직렬화 송신 전면 금지** (`projectWindow(for:)` 경유 필수) |
+| **형사 / 순찰대 좌석**<br/>*(인간 · 로컬 AI · BYO-A · MCP)* | `DetectiveTurnWindowDTO`<br/>*(기존 `PublicGameState` + `PublicGameSnapshot` + `TurnDecisionEnvelope`)* | `envelope`, `slotIndex`, `maxSlots`, `revealSlots`, `phase`, `dayNightPhase`(커스텀), `season`(커스텀), `policeUnits`(전 위치·잔여 티켓·`entryDelayRemaining`), `transitLog`(공개 교통수단·노출/강제노출 역만), `phantomRemainingWallet`, `activeMicroView`(**본인 조우 구역 진입 시 한정**), `squadRadioFeed`(`teamNote`+`publicTauntCode`), `legalMoves`, 선택적 `beliefOverlay` | `secretPhantomState.currentNodeId`(비노출 턴), `nodeHistory`, `actualTransports`(`shadow` 실수단), `secretWaypointId`, `prePlannedRoute`, 타 구역/비노출 `microBlockId`, `phantomSecretThought`, `serverSecretSalt`/`rawRngSeed` |
+| **괴도 K 좌석**<br/>*(인간 · 로컬 AI · BYO-A · MCP)* | `PhantomTurnWindowDTO`<br/>*(기존 `PublicGameState` + `SecretMrXState` 투영 + `TurnDecisionEnvelope`)* | `envelope`, `publicState`, `myCurrentNodeId`, `myNodeHistory`, `myWallet`, `myMicroBlockId`, `myMountainStayTurns`(커스텀), `mySecretWaypointId`·`waypointCleared`(커스텀), `legalMoves`(단일+검증된 `Express 2X`), `horizonHint`(5턴 선계획 요청) | `squadRadioFeed`(**형사 팀 내부 무전 `teamNote` 절대 차단**), `detectivePolicyCache`, `detectiveSecretThoughts`, `detectiveSketchpadMarks`, `serverSecretSalt`/`rawRngSeed` |
+| **실시간 관전자** | `SpectatorPublicWindowDTO` | `publicState`, `publicTauntFeed`, 공개 추리 스트리밍 *(지연방송 옵션 시에만 3턴 지연 괴도 위치 해금)* | 실시간 진행 중 괴도 현재 좌표·은닉 경로·실제 `shadow` 수단·은밀 경유지 · 사용자 API 키 |
+| **진행자 / 내레이터 에이전트** | `NarratorEventWindowDTO`<br/>*(읽기 전용 · 규칙 권한 0)* | `eventType`(`reveal`/`forcedExposure`/`alleyEnter`/`matchEnd`/`headline`), **확정 공개 역/구역명만**, `transportIcon`, `dayNightPhase`, `season`, `locale`(`ko`/`en`), `daeguDialectEnabled`, `forbiddenTopics: ["2003_subway_disaster"]` | **비노출 턴 괴도 실제 좌표 및 인접 힌트 일체**, `legalMoves` 및 게임 상태 변경 도구 권한 |
+| **경기 종료 후 리플레이** | `PostGameReplayRevealDTO` | 경기 종료(`phase == .finished`) 후에만 발급: 24슬롯 전체 경로·실제 수단·은밀 경유지·전 좌석 `secretThoughtArchive`·`squadRadioArchive`·`rngSeedReveal`·대구 음식 마무리 대사 | 타 유저 API 키, 미동의 타 유저 사적 `AIMemoryBank` |
+
+### 3.4 실시간감 5법 × `SeatController` 상태 전이도 & 3단 안전망 (`TurnOrchestrator`)
+
+16번 §2의 **실시간감 5법**(① 조건부 정책 사전 수령 · ② 투기적 실행 · ③ 비대칭 적용[괴도 5턴 선계획] · ④ 스트리밍 연출 · ⑤ 빠른/느린 모델 분리)과 §3.3의 **3단 안전망**을 `SeatController` 위 `TurnOrchestrator` 상태 머신으로 통합합니다. *(LLM 한계상 1초 미만 순수 실시간은 불가능하므로 **“빠른 비동기 + 스트리밍 연출”**을 정본으로 합니다.)*
 
 ```mermaid
-sequenceDiagram
-    participant Core as BOKKICore (불변 규칙 엔진)
-    participant Staff as BOKKIAI (합법수 + 객관 보드 텔레메트리)
-    participant Bus as SquadRadioBus (형사 전용 무전 / 공개 도발 분리)
-    participant Bridge as BOKKIAgentBridge (다중 프로바이더 라우터)
-    participant Seats as Seat AI들 (Gemini · Claude · GPT · Custom)
+stateDiagram-v2
+    [*] --> S0_TURN_OPEN
 
-    Core->>Staff: 현재 차례 좌석의 시야만 전달 (형사면 PublicGameState만!)
-    Staff->>Bus: 합법수 번호표 [0..N-1] + 최근 형사 팀 무전 + 상대 도발
-    Bus->>Bridge: 해당 좌석의 SeatController로 비동기 요청 (10초 타임아웃)
-    Bridge->>Seats: Structured Output JSON Schema 호출
-    Seats-->>Bridge: { "moveIndex": k, "teamNote": "...", "publicTaunt": "...", "secretThought": "..." }
-    Bridge->>Core: moveIndex 정수 검증 → 오류/타임아웃 시 무료 로컬 BOKKIAI 1턴 무중단 대행
-    Core-->>Bus: 합법 이동 반영 + teamNote는 형사 AI들만 공유 / secretThought는 리플레이 보관
+    state "S0. TURN_OPEN (Envelope 발급 · 합법수 해시 · <=0.5s 첫 반응)" as S0_TURN_OPEN
+    state "S1. POLICY_LOOKUP (사전 조건부 정책 / 괴도 5턴 경로 캐시 조회)" as S1_POLICY_LOOKUP
+    state "S2. CACHE_HIT_COMMIT (<=0.2s 즉답 확정 · 5법 ①②③)" as S2_CACHE_HIT_COMMIT
+    state "S3. LIVE_QUERY_STREAM (예외·미적중 재질의 + 2~3s 스트리밍 · 5법 ④⑤)" as S3_LIVE_QUERY_STREAM
+    state "S4. VALIDATE_MOVE (서버 권위 검증: Envelope + 합법수 · 안전망 ①)" as S4_VALIDATE_MOVE
+    state "S5. RETRY_ONCE (거절 사유 + 합법수 1회 재질의 · 안전망 ②)" as S5_RETRY_ONCE
+    state "S6. LOCAL_FALLBACK (내장 결정론 BOKKIAI 무중단 대행 · 안전망 ③)" as S6_LOCAL_FALLBACK
+    state "S7. COMMIT_AND_PREFETCH (상태 확정 + 다음 턴 백그라운드 투기 선계산)" as S7_COMMIT_AND_PREFETCH
+    state "S8. POST_MATCH_LARGE (판 종료 시 대형 모델 복기·해설·기억 갱신 · 5법 ⑤)" as S8_POST_MATCH_LARGE
+
+    S0_TURN_OPEN --> S6_LOCAL_FALLBACK: "Seat == .localAlgorithm"
+    S0_TURN_OPEN --> S1_POLICY_LOOKUP: "Seat == .llmAPI | .externalAgent"
+
+    S1_POLICY_LOOKUP --> S2_CACHE_HIT_COMMIT: "사전 정책 적중 & 예외 없음 (<= 0.2s)"
+    S1_POLICY_LOOKUP --> S3_LIVE_QUERY_STREAM: "미적중 / 예상 밖의 수 / CCTV·강제노출"
+
+    S2_CACHE_HIT_COMMIT --> S4_VALIDATE_MOVE: "캐시 moveIndex 검증"
+    S3_LIVE_QUERY_STREAM --> S4_VALIDATE_MOVE: "소형 빠른 모델 응답 수신"
+    S3_LIVE_QUERY_STREAM --> S6_LOCAL_FALLBACK: "1차 6.0s 타임아웃 / 429·오류"
+
+    S4_VALIDATE_MOVE --> S7_COMMIT_AND_PREFETCH: "합법수 & Envelope 유효"
+    S4_VALIDATE_MOVE --> S5_RETRY_ONCE: "불법수 / 파싱 실패 (재시도 0회)"
+    S4_VALIDATE_MOVE --> S6_LOCAL_FALLBACK: "재시도 후 실패 / 10s 하드 만료"
+
+    S5_RETRY_ONCE --> S4_VALIDATE_MOVE: "수정 응답 수신"
+    S5_RETRY_ONCE --> S6_LOCAL_FALLBACK: "잔여 3.5s 초과"
+
+    S6_LOCAL_FALLBACK --> S7_COMMIT_AND_PREFETCH: "결정론 AI 합법수 확정"
+
+    S7_COMMIT_AND_PREFETCH --> [*]: "다음 좌석 턴 진행"
+    S7_COMMIT_AND_PREFETCH --> S8_POST_MATCH_LARGE: "검거 또는 최종 턴 종료"
+    S8_POST_MATCH_LARGE --> [*]
 ```
 
+| 단계 | 실시간감 5법 / 안전망 | 타임아웃 / 목표 지연 | 폴백 및 예외 조건 |
+|---|---|---|---|
+| **S0. 첫 반응** | **④ 스트리밍 연출** | **≤ 0.5초** *(확정)* | 턴 개시 즉시 후보역 축소 애니메이션 + *“수사관이 노선도를 살피는 중…”* 표시 |
+| **S1→S2. 정책 적중** | **① 조건부 정책 · ② 투기 실행 · ③ 괴도 5턴 선계획** | **≤ 0.2초** *(확정)* | 상대의 **예상 밖의 수**(16번 §2.4 “놀라는 연출”), CCTV/강제노출/조우 인터럽트, 경로 차단 시 캐시 폐기 후 `S3` |
+| **S3. 실시간 재질의** | **④ 스트리밍(2~3초) · ⑤ 소형 빠른 모델** | 체감 **2~3초** *(확정)* / 1차 타임아웃 **6.0초** *(제안값 · 실측 검증 필요)* | 6.0초 초과·429/5xx·Egress 차단 시 즉시 `S6_LOCAL_FALLBACK` |
+| **S4→S5. 검증·재질의** | **3단 안전망 ① 거절 → ② 1회 재질의** | 재질의 **≤ 3.5초** *(제안값)* · 전체 하드 상한 **10.0초** *(확정)* | `TurnDecisionEnvelope` 불일치·불법수 1회만 재질의, 재실패 또는 10초 만료 시 `S6_LOCAL_FALLBACK` |
+| **S6. 결정론 폴백** | **3단 안전망 ③ 내장 결정론 AI 대행** | **≤ 0.2초** *(제안값)* | `BOKKIAI`가 1턴 무중단 대행(`fallbackUsed = true`), 다음 턴 정상 복귀 |
+| **S7→S8. 선계산·복기** | **①②③ 백그라운드 선계산 · ⑤ 대형 모델 복기** | 상대 턴 중 비동기(0초 체감) / 종료 복기 **10~20초** *(제안값)* | 구 세대 선계산 응답은 `turnSequence`로 폐기; 복기 타임아웃 시 `BOKKIDeduction` 결정론 리포트만 표시 |
+
 1. **불법수 0% (`moveIndex` 강제)**: 어떤 모델·커스텀 에이전트든 `0 <= moveIndex < legalMoves.count` 정수만 반환하도록 스키마 강제.
-2. **치팅 0% 시야 격리**: 형사 좌석 AI(`D1~D4`)에는 `PublicGameState` + 형사끼리의 `teamNote`만 전달, 괴도 K의 `secret` 좌표는 물리적으로 차단.
+2. **치팅 0% 시야 격리**: 형사 좌석 AI(`D1~D4`)에는 `DetectiveTurnWindowDTO`만 전달, 괴도 K의 `secret` 좌표는 물리적으로 차단.
 3. **2가지 지능 모드**:
    - **순수 모델 모드 (Pure LLM + Tactical Telemetry)**: 객관적 지도 수치(거리·후보 수 `|B|`)만 제공해 모델 고유의 추리 실력을 공정 측정.
    - **사령관-참모 하이브리드 모드**: **`BOKKIAI(Lv.6 APEX)`**가 Joint Beam + 3-Ply 탐색으로 상위 5수 후보를 추천하고, LLM이 팀 협의·블러핑·서사에 맞춰 최종 지휘!
-4. **지연 마스킹 & 무중단 폴백**: 한 턴에 여러 AI 형사가 움직일 때 각 형사의 무전과 이동을 1명씩 영화처럼 스트리밍 연출(0.8~1.5초/명), 10초 초과·API 429·파싱 오류 시 로컬 `BOKKIAI`가 1턴 자동 대행해 게임 중단 0%.
-5. **한/영 2개 언어 네이티브 출력**: 시스템 프롬프트에 `BOKKILanguage(.ko / .en)`를 주입해 모든 무전·속마음이 현재 앱 언어(한국어 또는 영어)로 자연스럽게 출력.
+4. **한/영 2개 언어 네이티브 출력**: 시스템 프롬프트에 `BOKKILanguage(.ko / .en)`를 주입해 모든 무전·속마음이 현재 앱 언어(한국어 또는 영어)로 자연스럽게 출력.
 
 ---
 
@@ -107,7 +151,7 @@ sequenceDiagram
   4. **실시간 `Lv.6 APEX` 참모 텔레메트리**: 매 턴 각 합법수의 수학적 지표(경찰 최단 홉, 이동 후 `|B|`, EIG, 안전 출구 수, APEX 추천 순위)를 함께 제공 → 가벼운 모델(`Gemini Flash`, 로컬 `Ollama`)도 **1판째부터 프로급 전략 사고** 발휘!
 
 ### B. 하면 할수록 이해도가 높아지는 진화형 AI (`AIMemoryBank` — 에피소드 기억 & 숙적 육성)
-LLM 가중치를 재학습하지 않고도, **경기 종료 직후 1회의 자가 복기(`Post-Game Self-Reflection` · Flash 약 ₩1 / BYOK ₩0)**를 통해 AI의 영구 기억 저장소(`AIMemoryBank`, 기기 SwiftData/JSON 보관)가 매 판 자동으로 축적·진화합니다!
+LLM 가중치를 재학습하지 않고도, **경기 종료 직후 1회의 자가 복기(`Post-Game Self-Reflection` · BYO-A 유저 본인 키/로컬 모델 사용, 앱 서버 원가 ₩0)**를 통해 AI의 영구 기억 저장소(`AIMemoryBank`, 기기 SwiftData/JSON 보관)가 매 판 자동으로 축적·진화합니다!
 
 ```mermaid
 flowchart LR
@@ -176,25 +220,19 @@ flowchart LR
 
 ---
 
-## 4. 멀티 AI 실측 토큰 원가 & 마진 방어형 유료화 모델
+## 4. BYO-A 전용 유료화 모델 (서버 LLM 원가 ₩0 · 관리형 크레딧 미운영)
 
-Google 공식 **Gemini Developer API (`ai.google.dev`)** 실측 단가 기준, **AI 1좌석 × 1판(평균 16턴, Context Caching 적용)** 원가:
-- **BYOK (유저 본인 키 — Gemini/Claude/GPT/Ollama/커스텀 에이전트)**: **₩0 / 좌석·판** *(5개 AI 동시 연결해도 우리 서버 원가 ₩0!)*
-- **관리형 Gemini 2.5 Flash**: **≈ ₩12~15 / 좌석·판** (입력 \$0.30/1M · 캐시 \$0.03/1M · 출력 \$2.50/1M)
-- **관리형 Gemini 2.5 Pro**: **≈ ₩128 / 좌석·판** (입력 \$1.25/1M · 캐시 \$0.125/1M · 출력 \$10.00/1M)
+**2026-12-15 대표 확정 원칙**:
+- **BYO-A(Bring Your Own Agent)만 적용**합니다. 서버가 유저 대신 LLM 토큰을 과금·중계하는 **관리형 AI 크레딧(`ai.credits.*` · `BOKKI AI 마스터 패스`)은 전면 폐지**합니다.
+- **서버 원가 ₩0 구조**: 유료 유저가 본인 Gemini·Claude·GPT·Grok·DeepSeek API 키, 로컬 Ollama, 또는 MCP/Webhook 에이전트를 몇 좌석에 동시 연결하든 우리 서버의 LLM 토큰 원가는 **₩0**이며, API 사용료는 유저 본인의 공급자 계정(무료 티어/유료 플랜/로컬 GPU)에서 직접 처리됩니다.
 
-> [!IMPORTANT]
-> **멀티 좌석 관리형 과금 투명 원칙**: 관리형(API 키 없는 원탭) AI를 한 판에 여러 좌석(예: `D2 + D3 + 괴도 K = 3좌석`) 배치하면 API 호출이 3배가 됩니다. 따라서 관리형 크레딧은 **“1 AI 좌석 × 1판 = 1크레딧(Flash) / 4크레딧(Pro)”**로 정확히 좌석 수에 비례해 차감하고, 경기 시작 버튼 위에 `예상 소모: 3크레딧`을 투명 표시해 **적자 가능성을 0%로 차단**합니다. 반면 **BYOK 커넥터 보유자는 몇 좌석에 어떤 AI를 꽂든 영구 무제한(₩0)**입니다!
+### 유료 상품 라인업 (StoreKit 2 · Zero-Ads · 0% P2W · BYO-A 전용)
 
-### 유료 상품 라인업 (StoreKit 2 · Zero-Ads · 0% P2W)
-
-| 상품명 | 타입 | 가격 | 제공 내용 | 예상 순마진 *(세금·인프라 전)* | 출시 단계 |
+| 상품명 | 타입 | 가격 | 제공 내용 | 서버 LLM 원가 | 출시 단계 |
 |---|---|---:|---|---:|---|
-| **무료 기본 제공** | 무료 | **₩0** | 정해진 6단계 로컬 알고리즘 AI (`Lv.1~6 APEX`) 무제한 + **최초 관리형 체험 4크레딧(Pro 1석 가능)** + **반복 가능 무키 심사 데모** | — | Stage 1 (`v1.0`) / 체험은 Stage 2a (`v1.5`) |
-| **⭐ 멀티 AI 커넥터 (BYOK + 커스텀 에이전트)** | Non-Consumable | **₩3,300** (\$2.49) | StoreKit 구매 해제 후 본인 **Gemini·Claude·GPT·Grok·Ollama·MCP/Webhook** 다중 연결 (협동·대리·AI vs AI 관전 포함) | **100%** *(애플 수수료 제외)* | **Stage 2a (`v1.5`, Build 2000)** |
-| **원탭 AI 아레나 크레딧 20 / 100** | Consumable | **₩1,500 / ₩5,500** | API 키 없이 원탭으로 관리형 Gemini Flash(1크레딧)/Pro(4크레딧) 좌석 배치 · **구매분 무기한 보존** · 시작 전 좌석 견적 동의 | **Flash 집중 ~76% / Pro 집중 31.6%** | **Stage 2a (`v1.5`, Build 2000)** |
-| **BOKKI 온라인 패스 (월 ₩1,100)** | Auto-Renewable Sub | **₩1,100/월** (연 ₩9,900) | 치팅 0% PvP + 전 도시 올-언락 + **BYOK 무제한 포함** + **매월 관리형 Flash 전용 10크레딧** | **월 84.0% / 연 78.6%** *(수수료·토큰 공제 기준)* | **Stage 4 (`v3.0`, Build 4000)** |
-| **[선택] BOKKI AI 마스터 패스** | Auto-Renewable Sub | **₩4,400/월** (\$2.99) | 온라인 패스 전체 + **관리형 Flash 일 15크레딧 + Pro/Sonnet 월 15석 + 멀티 AI 팀전 전 턴 심층 코칭** | 계약 시 재산정 | Stage 4.5 |
+| **무료 기본 제공** | 무료 | **₩0** | 정해진 6단계 로컬 알고리즘 AI (`Lv.1~6 APEX`) 무제한 + 대구 100역(`클래식 대구` / `대구 커스텀`) + **반복 가능 무키 심사 데모(로컬 모의 에이전트)** | **₩0** | Stage 1 (`v1.0`) |
+| **⭐ 멀티 AI 커넥터 (BYO-A 전용)** | Non-Consumable | **₩3,300** (\$2.49) | StoreKit 구매로 영구 해금 후 본인 **Gemini·Claude·GPT·Grok·Ollama·MCP/Webhook** 다중 좌석 무제한 연결 (협동·대리·AI vs AI 관전·사투리 내레이터·숙적 기억·AI 변칙 사건전 포함) | **₩0** *(애플 수수료 외 순마진 ~100%)* | **Stage 2a (`v1.5`, Build 2000)** |
+| **BOKKI 온라인 패스 (월 ₩1,100)** | Auto-Renewable Sub | **₩1,100/월** (연 ₩9,900) | 치팅 0% PvP + 전 도시 올-언락 + **구독 기간 중 BYO-A 무제한 포함** + **오픈 MCP/Webhook 에이전트 리그** | **₩0** *(Cloudflare DO 인프라 원가만 발생)* | **Stage 4 (`v3.0`, Build 4000)** |
 
 ---
 
@@ -208,16 +246,16 @@ Google 공식 **Gemini Developer API (`ai.google.dev`)** 실측 단가 기준, *
    - **TurnDecisionEnvelope**: 모든 AI 응답은 `(matchId, seatId, seatGeneration, turnSequence, legalMovesHash, expiresAtEpochMs)`에 바인딩되어 10초 대행 후 뒤늦은 응답이나 좌석 교체 후 구 세대 응답을 100% 거부합니다.
    - **승인 목적지 전용 Egress 프록시**: Cloudflare 서버에서 외부 Webhook/MCP 호출 시 승인된 HTTPS 목적지만 허용, **매 연결 DNS 해석 결과 공인 IP 재검증(DNS 리바인딩·RFC1918·메타데이터 IP 차단)**, HTTP 리디렉션 거부(`redirect: 'error'`), 응답 본문 `64 KiB` 상한, MCP는 **명시적 읽기 전용 게임 도구 화이트리스트**만 허용. 로컬 Ollama는 서버를 거치지 않고 사용자 승인 기기 내부 루프백으로만 연결.
 3. **Apple App Store 심사 대응 (`ISSUE-029` · Guideline 2.1 / 3.1.1 / 3.1.2 / 4.2 / 5.1.1 / 5.1.2 / 1.2)**:
-   - **무키 심사 & 체험**: 최초 **4크레딧** 무료 관리형 체험(Pro 1석 포함 테스트 가능) + 크레딧 소진 계정에서도 반복 검증 가능한 **무키 데모 AI 심사 모드** 내장.
-   - **3.1.1 준수**: 디지털 기능 해제는 오직 StoreKit IAP로만 수행(API 키 입력은 이미 해제된 커넥터의 공급자 인증 전용, 외부 결제 유도 금지).
-   - **5.1.1/5.1.2 제3자 AI 데이터 동의**: BYOK 키는 `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`에만 저장. 외부 AI 전송 전 **제공자명·전송 필드·기억 저장 기간**을 미리보기로 고지하고 명시적 동의·철회·삭제를 지원(거절 시 외부 전송 0, 로컬 6단계 정상 동작).
-   - **안전 필터**: 공개 무전은 `RadioTauntCode` 화이트리스트 6종만 허용 + 신고·차단·문의 경로 제공.
+   - **무키 심사 데모 (서버 원가 ₩0)**: 외부 API 키나 유료 클라우드 크레딧 없이도 심사관이 BYO-A 좌석 배정·실시간 스트리밍 연출·속마음 리플레이 흐름을 반복 검증할 수 있는 **내장 무키 데모 에이전트 심사 모드**(로컬 스크립트+결정론 기반) 제공.
+   - **3.1.1 준수**: BYO-A 기능 해제는 오직 StoreKit IAP(`ai.byok.connector` 또는 온라인 패스)로만 수행(API 키·MCP 엔드포인트 입력은 이미 유료 해제된 커넥터의 공급자 연결 전용이며, 앱 내 외부 결제 유도 0%).
+   - **5.1.1/5.1.2 제3자 AI 데이터 동의**: BYO-A 키는 `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`에만 저장. 외부 AI 전송 전 **제공자명·전송 필드·기억 저장 기간**을 미리보기로 고지하고 명시적 동의·철회·삭제를 지원(거절 시 외부 전송 0, 로컬 6단계 정상 동작).
+   - **안전 필터**: 공개 무전은 `RadioTauntCode` 화이트리스트 6종만 허용 + 내레이터 2003년 금지 소재 하드 필터 + 신고·차단·문의 경로 제공.
 
 ---
 
 ## 6. 단계별 탑재 계획 (확정 5밴드 정합 `ISSUE-011`)
 
-- **Stage 1 (`v1.0`, Build `1000–1999`, 무료)**: 무료 로컬 알고리즘 AI(`Lv.1~6 APEX`) 완성 + `BOKKICore`에 `SeatController` / `TurnDecisionEnvelope` 소켓 내장.
-- **Stage 2a (`v1.5`, Build `2000–2499`, 무료+IAP)**: **〈멀티 AI 아레나 v1〉 출시** — BYOK 다중 프로바이더 + 관리형 크레딧(+4 무료 체험 & 무키 데모) + AI 동료 협동/대리 + 숙적 메모리 + AI 변칙 사건전 + 속마음 리플레이 카드!
-- **Stage 2b (`v1.6`, Build `2500–2999`, 무료+Brain Lab)** → **Stage 3 (`v2.0`, Build `3000–3999`, 유료 앱 ₩4,400)**: Brain Lab·60종 양자 퍼즐·12보스 결합(BYOK/크레딧은 선택 확장팩 유지).
-- **Stage 4 (`v3.0`, Build `4000+`, 무료 복귀 + 월 ₩1,100 구독)**: 온라인 패스에 BYOK 무제한 & 월 Flash 전용 10크레딧 편입 + **오픈 MCP/Webhook 에이전트 리그** 개설!
+- **Stage 1 (`v1.0`, Build `1000–1999`, 무료)**: 무료 로컬 알고리즘 AI(`Lv.1~6 APEX`) 완성 + `BOKKICore`에 `SeatController` / `TurnDecisionEnvelope` / `PolicyPrefetchCache` 소켓 내장.
+- **Stage 2a (`v1.5`, Build `2000–2499`, 무료+IAP)**: **〈멀티 AI 아레나 v1 — BYO-A 전용〉 유료 출시** — `ai.byok.connector`(₩3,300) 해금 시 다중 프로바이더(Gemini·Claude·GPT·Grok·Ollama·MCP/Webhook) + 실시간감 5법 + AI 동료 협동/대리 + 숙적 메모리 + 사투리 내레이터 + AI 변칙 사건전 + 속마음 리플레이 카드! *(관리형 크레딧 미운영, 무키 심사 데모 내장)*
+- **Stage 2b (`v1.6`, Build `2500–2999`, 무료+Brain Lab)** → **Stage 3 (`v2.0`, Build `3000–3999`, 유료 앱 ₩4,400)**: Brain Lab·60종 양자 퍼즐·12보스 결합(BYO-A 커넥터는 선택 확장팩 투명 고지 유지).
+- **Stage 4 (`v3.0`, Build `4000+`, 무료 복귀 + 월 ₩1,100 구독)**: 온라인 패스에 **BYO-A 무제한** 편입 + **오픈 MCP/Webhook 에이전트 리그** 개설!

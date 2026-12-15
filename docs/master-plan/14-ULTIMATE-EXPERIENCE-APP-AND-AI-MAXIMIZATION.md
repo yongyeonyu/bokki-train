@@ -108,7 +108,7 @@ flowchart TB
 | 단계 | 버전 · 빌드 · 과금 | Pillar 1 (오리지널) | Pillar 2 (극한/변칙) | Pillar 3 (앱 초격차) | Pillar 4 (멀티 AI 극대화) |
 |---|---|---|---|---|---|
 | **Stage 1** | **`v1.0` (`1000–1999`) 무료** | 대구 100역 + 12역 60초 튜토리얼 + 로컬 원탁 + **무료 `Lv.1~6 APEX`** | `APEX 극한전` + 체스 시계 | 신규 `BOKKIApp` + 정수 픽셀 + 3-스템 오디오 + TN3135 Watch v1 + 한/영 | `SeatController` / `TurnDecisionEnvelope` / `AIMemoryBank` / `RuleMutationDSL` 소켓 내장 |
-| **Stage 2a** | **`v1.5` (`2000–2499`) 무료+IAP** | 전국 5대 도시 R2 CDN + 16-Bit 스킨/8-Bit OST | **🎲 AI 변칙 사건전(`RuleMutationDSL` 엔진 직결 · 룰 코드 공유)** | 전국 도시 무심사 확장 + SNS 신문 1면 공유 카드 | **🤖 멀티 AI 좌석(BYOK ₩3,300 + 관리형 크레딧 + 4무료/무키 데모) + 대조안 3초 반장 회의 + 숙적(`matchId` 중복 차단) + AI vs AI 관전** |
+| **Stage 2a** | **`v1.5` (`2000–2499`) 무료+IAP** | 전국 5대 도시 R2 CDN + 16-Bit 스킨/8-Bit OST | **🎲 AI 변칙 사건전(`RuleMutationDSL` 엔진 직결 · 룰 코드 공유)** | 전국 도시 무심사 확장 + SNS 신문 1면 공유 카드 | **🤖 유료 BYO-A 전용 좌석(`ai.byok.connector ₩3,300` + 무키 심사 데모 · 관리형 크레딧 미운영) + 실시간감 5법 + 대조안 3초 반장 회의 + 숙적(`matchId` 중복 차단) + AI vs AI 관전** |
 | **Stage 2b** | **`v1.6` (`2500–2999`) 무료+Brain Lab** | 아날로그 실물 로그 + 12보스 캠페인 | `심야 암흑전` + `막차 종료(20슬롯 알림·급행 선검증)` + `이중 괴도전(본체 검거 최우선)` | **60종 합법 증명 3턴 양자 퍼즐 + Brain Lab F1 + `Near-Miss` 슬로모션 + `Retry My Blunder`** | 3색 분필판 & AI 복기 연계 |
-| **Stage 3** | **`v2.0` (`3000–3999`) 유료 ₩4,400** | 대구+부산+Brain Lab+12보스 영구 기본 번들 | Stage 1~2 전 모드 포함 | 가격 전환 경계 구제 원장 + 중복 판매 0% | BYOK/크레딧 선택 확장팩 투명 고지 |
-| **Stage 4** | **`v3.0` (`4000+`) 무료+월 ₩1,100** | 온라인 클래식 룸 + 호스트 맵 공유 | 주간 변칙 사건 리그 · 월간 사건 파일 | **치팅 0% DO PvP + 독립시드 `Duplicate Mirror` + Inbox/8h Live Activity + Watch HTTPS REST** | **BYOK 무제한 + 월 Flash 10크레딧 + 5번째 캐스터 AI + 승인 Egress 오픈 MCP/Webhook 리그** |
+| **Stage 3** | **`v2.0` (`3000–3999`) 유료 ₩4,400** | 대구+부산+Brain Lab+12보스 영구 기본 번들 | Stage 1~2 전 모드 포함 | 가격 전환 경계 구제 원장 + 중복 판매 0% | BYO-A 커넥터 선택 확장팩 투명 고지 |
+| **Stage 4** | **`v3.0` (`4000+`) 무료+월 ₩1,100** | 온라인 클래식 룸 + 호스트 맵 공유 | 주간 변칙 사건 리그 · 월간 사건 파일 | **치팅 0% DO PvP + 독립시드 `Duplicate Mirror` + Inbox/8h Live Activity + Watch HTTPS REST** | **BYO-A 무제한 + 5번째 캐스터/내레이터 AI + 승인 Egress 오픈 MCP/Webhook 리그 (서버 LLM 원가 ₩0)** |

@@ -1,5 +1,12 @@
 # 《메트로 추격전 (Metro Chase Korea)》 전체 설계 & 개발 틀
 
+> [!WARNING]
+> **보관용 초기 시안 (Archived Draft — 2026-12-14)**  
+> 본 문서는 프로젝트 초기 18역·12턴 프로토타입 구상 기록입니다.  
+> **현재 단일 정본(SSOT)은 [docs/master-plan/11-PHASE-BY-PHASE-COMPLETE-SPEC.md](./master-plan/11-PHASE-BY-PHASE-COMPLETE-SPEC.md) · [12-AI-VS-HUMAN-AGENT-ARENA.md](./master-plan/12-AI-VS-HUMAN-AGENT-ARENA.md) · [13-IP-COMPLIANCE-AND-TERMINOLOGY-CLEANUP.md](./master-plan/13-IP-COMPLIANCE-AND-TERMINOLOGY-CLEANUP.md) · [16-REALTIME-AGENT-AND-DAEGU-DEPTH.md](./master-plan/16-REALTIME-AGENT-AND-DAEGU-DEPTH.md)입니다.**  
+> - 정규전(`클래식 대구` / `대구 커스텀`) 정본은 **100역 · 24슬롯 · 노출 `3·8·13·18·24`턴 · 티켓 이관 ON**이며, 아래 12턴 규칙은 향후 선택적 `12턴 퀵 매치` 프리셋(별도 전적·밸런스 분리) 참고용으로만 보관합니다.  
+> - 본문에 남아 있는 초기 임시 용어(`Scotland Yard`, `괴도 X`, `블랙 티켓`, `더블 무브`)는 출시 빌드·유저 노출 UI에서 사용 금지되며, 13번 문서 표준(`괴도 K`, `순찰대`, `암행 패스`, `급행 2연속`, `운행 기록표`)으로 치환되었습니다.
+
 작성: 2026-12-14  
 장르: 비대칭 히든 무브먼트 추리 보드게임 (*Scotland Yard* 계열 · 한국 도시철도/버스/택시 기반)  
 수익 모델: **Zero-Ads (무광고)** · **무료(대구 맵) + 도시별/모드별 IAP 팩**
