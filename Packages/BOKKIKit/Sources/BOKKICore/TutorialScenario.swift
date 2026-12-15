@@ -237,7 +237,7 @@ public enum Case0TutorialScenario {
         let legal = Classic1983RuleSet.legalPoliceMoves(graph: graph, state: publicState, unitIndex: uIdx)
         let formatStation: (Int) -> String = { id in
             let nm = graph.nodesById[id]?.displayName(in: language) ?? "#\(id)"
-            return "#\(id) \(nm)"
+            return isEn ? "\(nm) (#\(id))" : "\(nm)(#\(id))"
         }
 
         // Always prioritize immediate capture ONLY using PUBLIC sighting (`lastRevealedSlot == slot`)!
@@ -277,8 +277,8 @@ public enum Case0TutorialScenario {
                     stepNumber: 1,
                     badgeKo: isEn ? "STEP 1/3 · ROUTES & MOVEMENT" : "STEP 1/3 · 색깔 노선 & 이동",
                     headlineKo: isEn
-                        ? "From #5 Banwoldang, K could take a taxi to #3, #8 or #10. Yellow marks D1’s suggested stop. Tap \(formatStation(6))."
-                        : "#5 반월당에서 택시로 갈 수 있는 곳은 #3·#8·#10입니다. 노란색으로 추천한 D1 목적지 \(formatStation(6))을 눌러 보세요.",
+                        ? "From \(formatStation(5)), K could take a taxi to \(formatStation(3)), \(formatStation(8)), or \(formatStation(10)). Tap yellow-marked \(formatStation(6)) for D1."
+                        : "\(formatStation(5))에서 택시로 갈 수 있는 곳은 \(formatStation(3))·\(formatStation(8))·\(formatStation(10))입니다. 노란 추천 역 \(formatStation(6))으로 D1을 옮겨 보세요.",
                     recommendedUnitIndex: 0,
                     recommendedTargetNode: rec.toNode,
                     recommendedTransport: rec.transport
@@ -304,8 +304,8 @@ public enum Case0TutorialScenario {
                     stepNumber: 2,
                     badgeKo: isEn ? "STEP 2/3 · TICKET DEDUCTION!" : "STEP 2/3 · 티켓 단서 추리!",
                     headlineKo: isEn
-                        ? "The subway ticket rules out #8 and #10. Only #3 has a subway. K could now be at #1 or #5. Move D1 to \(formatStation(2))."
-                        : "지하철이 없는 #8·#10은 빠지고 출발 후보는 #3만 남아요. 지금 후보는 #1·#5입니다. D1을 \(formatStation(2))로 옮기세요.",
+                        ? "No subway at \(formatStation(8)) or \(formatStation(10)) — only \(formatStation(3)) remains! K is now at \(formatStation(1)) or \(formatStation(5)). Move D1 to \(formatStation(2))."
+                        : "지하철이 없는 \(formatStation(8))·\(formatStation(10))은 빠지고 출발 후보는 \(formatStation(3))만 남아요. 지금 후보는 \(formatStation(1))·\(formatStation(5))입니다. D1을 \(formatStation(2))으로 옮기세요.",
                     recommendedUnitIndex: 0,
                     recommendedTargetNode: rec.toNode,
                     recommendedTransport: rec.transport
@@ -317,8 +317,8 @@ public enum Case0TutorialScenario {
                     stepNumber: 2,
                     badgeKo: isEn ? "STEP 2/3 · ELIMINATE & LOCK!" : "STEP 2/3 · 후보 직접 소거!",
                     headlineKo: isEn
-                        ? "Check \(formatStation(5)) with D2. If K is absent, only #1 remains."
-                        : "D2로 \(formatStation(5))에 가 보세요. 검거하지 못하면 #1 대구역만 남아요.",
+                        ? "Check \(formatStation(5)) with D2. If K is absent, only \(formatStation(1)) remains."
+                        : "D2로 \(formatStation(5))에 가 보세요. 검거하지 못하면 \(formatStation(1))만 남아요.",
                     recommendedUnitIndex: 1,
                     recommendedTargetNode: rec.toNode,
                     recommendedTransport: rec.transport

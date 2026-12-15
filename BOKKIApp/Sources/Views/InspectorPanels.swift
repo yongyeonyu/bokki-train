@@ -103,7 +103,7 @@ public struct SquadWalletsPanel: View {
                                 Text(unit.id)
                                     .font(.system(size: 12, weight: .black, design: .monospaced))
                                     .foregroundStyle(NoirColor.unitColor(index: unit.index, role: unit.role))
-                                Text("#\(unit.node) \(stName)")
+                                Text("\(stName) (#\(unit.node))")
                                     .font(.system(size: 11, weight: .bold))
                                     .foregroundStyle(NoirColor.inkPrimary)
                                     .lineLimit(1)
@@ -229,6 +229,7 @@ public struct TransitLogPanel: View {
                     let revealedNode = entry?.revealedNode
 
                     if let nid = revealedNode {
+                        let sName = vm.activeBoardGraph.nodesById[nid]?.displayName(in: vm.language) ?? "#\(nid)"
                         Button {
                             vm.focusOnStation(nid, withPing: true)
                             onTapFocus?()
@@ -236,7 +237,7 @@ public struct TransitLogPanel: View {
                             slotCell(slot: slot, entry: entry, isRevealSlot: isRevealSlot, revealedNode: nid, palette: pal)
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel(L10n.text("\(slot)턴 목격 #\(nid)번 역으로 이동", "Focus Turn \(slot) sighting at station #\(nid)", in: vm.language))
+                        .accessibilityLabel(L10n.text("\(slot)턴 목격 \(sName)(#\(nid)) 역으로 이동", "Focus Turn \(slot) sighting at \(sName) (#\(nid))", in: vm.language))
                     } else {
                         // Non-button card so SwiftUI never applies disabled opacity dimming!
                         slotCell(slot: slot, entry: entry, isRevealSlot: isRevealSlot, revealedNode: nil, palette: pal)
@@ -264,9 +265,12 @@ public struct TransitLogPanel: View {
                 Text(ticketEmoji(entry.publicTicket))
                     .font(.system(size: 13))
                 if let nid = revealedNode {
-                    Text("#\(nid)")
-                        .font(.system(size: 10, weight: .black, design: .monospaced))
+                    let sName = vm.activeBoardGraph.nodesById[nid]?.displayName(in: vm.language) ?? "#\(nid)"
+                    Text(sName)
+                        .font(.system(size: 9.5, weight: .black))
                         .foregroundStyle(.white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.65)
                         .padding(.horizontal, 4)
                         .padding(.vertical, 1)
                         .background(Color(hex: palette.alertHex))
@@ -331,7 +335,7 @@ public struct PhantomControlPanel: View {
                         .frame(width: 32, height: 32)
                         VStack(alignment: .leading, spacing: 1) {
                             HStack(spacing: 4) {
-                                Text("\(L10n.phantomName(vm.language)) · #\(curId) \(curName)")
+                                Text("\(L10n.phantomName(vm.language)) · \(curName)(#\(curId))")
                                     .font(.system(size: 12, weight: .black))
                                     .foregroundStyle(Color(hex: 0xF0ABFC))
                                 Image(systemName: "scope")
@@ -348,7 +352,8 @@ public struct PhantomControlPanel: View {
                 Spacer()
                 if let wp = vm.state.secret.waypoint, vm.isExperimentalCustomMatch {
                     let cleared = vm.state.secret.waypointCleared == true
-                    Text(cleared ? "✅ WP #\(wp)" : "🎯 WP #\(wp)")
+                    let wpName = vm.activeBoardGraph.nodesById[wp]?.displayName(in: vm.language) ?? "#\(wp)"
+                    Text(cleared ? "✅ \(wpName)" : "🎯 \(wpName)")
                         .font(.system(size: 10, weight: .black, design: .monospaced))
                         .foregroundStyle(cleared ? NoirColor.line2Green : Color(hex: pal.legalHex))
                 }
@@ -611,14 +616,16 @@ public struct PostGameReplayCard: View {
 
                 // Compact Near-Miss 1-Tap Highlight + Expandable Detailed Review Toggle (U6!)
                 if let firstNearMiss = vm.nearMisses.first {
+                    let pName = vm.activeBoardGraph.nodesById[firstNearMiss.policeNode]?.displayName(in: vm.language) ?? "#\(firstNearMiss.policeNode)"
+                    let kName = vm.activeBoardGraph.nodesById[firstNearMiss.mrXNode]?.displayName(in: vm.language) ?? "#\(firstNearMiss.mrXNode)"
                     Button {
                         vm.jumpReplay(toSlot: firstNearMiss.slot)
                     } label: {
                         HStack(spacing: 6) {
                             Text("🔥")
                             Text(L10n.text(
-                                "아슬아슬한 순간 T\(firstNearMiss.slot): \(firstNearMiss.unitId) (#\(firstNearMiss.policeNode)) ↔ K (#\(firstNearMiss.mrXNode)) · 탭하여 이동",
-                                "Near-Miss T\(firstNearMiss.slot): \(firstNearMiss.unitId) (#\(firstNearMiss.policeNode)) ↔ K (#\(firstNearMiss.mrXNode)) · Tap",
+                                "아슬아슬한 순간 T\(firstNearMiss.slot): \(firstNearMiss.unitId) \(pName) ↔ K \(kName) · 탭하여 이동",
+                                "Near-Miss T\(firstNearMiss.slot): \(firstNearMiss.unitId) \(pName) ↔ K \(kName) · Tap",
                                 in: vm.language
                             ))
                             .font(.system(size: 10.5, weight: .bold))
@@ -685,13 +692,16 @@ public struct PostGameReplayCard: View {
                                 .tint(Color(hex: pal.shadowHex))
                             if vm.isReplayMode {
                                 if vm.replayStep == 0 {
-                                    Text("T0 #\(vm.state.secret.startNode)")
-                                        .font(.system(size: 11, weight: .black, design: .monospaced))
+                                    let startNm = vm.activeBoardGraph.nodesById[vm.state.secret.startNode]?.displayName(in: vm.language) ?? "#\(vm.state.secret.startNode)"
+                                    Text("T0 \(startNm)(#\(vm.state.secret.startNode))")
+                                        .font(.system(size: 11, weight: .black))
                                         .foregroundStyle(Color(hex: pal.shadowHex))
                                 } else {
                                     let frame = vm.replayFrames[min(vm.replayStep - 1, vm.replayFrames.count - 1)]
-                                    Text("T\(frame.slot) #\(frame.mrXFromNode)→#\(frame.mrXToNode)")
-                                        .font(.system(size: 11, weight: .black, design: .monospaced))
+                                    let fromNm = vm.activeBoardGraph.nodesById[frame.mrXFromNode]?.displayName(in: vm.language) ?? "#\(frame.mrXFromNode)"
+                                    let toNm = vm.activeBoardGraph.nodesById[frame.mrXToNode]?.displayName(in: vm.language) ?? "#\(frame.mrXToNode)"
+                                    Text("T\(frame.slot) \(fromNm)→\(toNm)")
+                                        .font(.system(size: 11, weight: .black))
                                         .foregroundStyle(Color(hex: pal.shadowHex))
                                 }
                             }
@@ -780,8 +790,9 @@ public struct PostGameReplayCard: View {
                                 Text(km.move.evaluation.grade.rawValue)
                                     .font(.system(size: 10, weight: .black, design: .monospaced))
                                     .foregroundStyle(gradeColor(km.move.evaluation.grade, palette: palette))
-                                Text("D\(km.move.evaluation.command.unitIndex + 1) → #\(km.move.evaluation.command.toNode)")
-                                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                let toNm = vm.activeBoardGraph.nodesById[km.move.evaluation.command.toNode]?.displayName(in: vm.language) ?? "#\(km.move.evaluation.command.toNode)"
+                                Text("D\(km.move.evaluation.command.unitIndex + 1) → \(toNm)(#\(km.move.evaluation.command.toNode))")
+                                    .font(.system(size: 10, weight: .bold))
                                     .foregroundStyle(NoirColor.inkPrimary)
                                 Spacer()
                                 Text(L10n.text("이동", "Jump", in: vm.language))
@@ -805,8 +816,10 @@ public struct PostGameReplayCard: View {
                             vm.jumpReplay(toSlot: nm.slot)
                         } label: {
                             HStack {
-                                Text("T\(nm.slot) · \(nm.unitId) (#\(nm.policeNode)) ↔ K (#\(nm.mrXNode))")
-                                    .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                                let pNm = vm.activeBoardGraph.nodesById[nm.policeNode]?.displayName(in: vm.language) ?? "#\(nm.policeNode)"
+                                let kNm = vm.activeBoardGraph.nodesById[nm.mrXNode]?.displayName(in: vm.language) ?? "#\(nm.mrXNode)"
+                                Text("T\(nm.slot) · \(nm.unitId) \(pNm) ↔ K \(kNm)")
+                                    .font(.system(size: 9.5, weight: .bold))
                                     .foregroundStyle(NoirColor.inkPrimary)
                                 Spacer()
                                 Text("→").foregroundStyle(Color(hex: palette.taxiHex))

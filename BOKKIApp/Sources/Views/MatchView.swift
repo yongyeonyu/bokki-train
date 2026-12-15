@@ -244,8 +244,8 @@ public struct MatchView: View {
                                 HStack(spacing: 4) {
                                     Image(systemName: "scope")
                                     Text(L10n.text(
-                                        "목격 \(sighted.slot)턴 · #\(sighted.nodeId) \(stName)",
-                                        "Sighted T\(sighted.slot) · #\(sighted.nodeId) \(stName)",
+                                        "목격 \(sighted.slot)턴 · \(stName)(#\(sighted.nodeId))",
+                                        "Sighted T\(sighted.slot) · \(stName) (#\(sighted.nodeId))",
                                         in: vm.language
                                     ))
                                     .lineLimit(1)
@@ -373,7 +373,7 @@ public struct MatchView: View {
 
         return VStack(spacing: 8) {
             HStack {
-                Text("#\(targetId) \(stName)")
+                Text("\(stName) (#\(targetId))")
                     .font(.system(size: 12, weight: .black, design: .monospaced))
                     .foregroundStyle(NoirColor.inkPrimary)
                     .lineLimit(1)
@@ -504,13 +504,14 @@ public struct MatchView: View {
                     ForEach(recent, id: \.slot) { entry in
                         let stepTag: String? = entry.isDoubleMoveStep.map { $0 == 1 ? "2X①" : "2X②" }
                         if let nid = entry.revealedNode {
+                            let sName = vm.activeBoardGraph.nodesById[nid]?.displayName(in: vm.language) ?? "#\(nid)"
                             Button {
                                 vm.focusOnStation(nid, withPing: true)
                             } label: {
                                 HStack(spacing: 4) {
                                     Text("T\(entry.slot)")
                                     Text(ticketEmoji(entry.publicTicket))
-                                    Text("#\(nid)").fontWeight(.black)
+                                    Text(sName).fontWeight(.black).lineLimit(1)
                                     if let stepTag { Text(stepTag).foregroundStyle(Color(hex: palette.legalHex)) }
                                     Spacer()
                                 }
@@ -632,9 +633,12 @@ public struct MatchView: View {
                                     .frame(width: 26, height: 26)
                                     VStack(alignment: .leading, spacing: 1) {
                                         HStack(spacing: 3) {
-                                            Text("\(unit.id) #\(unit.node)")
-                                                .font(.system(size: 10.5, weight: .black, design: .monospaced))
+                                            let uStName = vm.activeBoardGraph.nodesById[unit.node]?.displayName(in: vm.language) ?? "#\(unit.node)"
+                                            Text("\(unit.id) \(uStName)")
+                                                .font(.system(size: 10.5, weight: .black))
                                                 .foregroundStyle(NoirColor.inkPrimary)
+                                                .lineLimit(1)
+                                                .minimumScaleFactor(0.8)
                                             unitStatusBadge(status, palette: palette)
                                             if lowSub {
                                                 Text("⚠️S\(unit.wallet.subway)")
@@ -830,14 +834,16 @@ public struct MatchView: View {
                         ForEach(recent, id: \.slot) { entry in
                             let stepTag: String? = entry.isDoubleMoveStep.map { $0 == 1 ? "2X①" : "2X②" }
                             if let nid = entry.revealedNode {
+                                let sName = vm.activeBoardGraph.nodesById[nid]?.displayName(in: vm.language) ?? "#\(nid)"
                                 Button {
                                     vm.focusOnStation(nid, withPing: true)
                                 } label: {
                                     HStack(spacing: 3) {
                                         Text("T\(entry.slot)")
                                         Text(ticketEmoji(entry.publicTicket))
-                                        Text("#\(nid)")
+                                        Text(sName)
                                             .fontWeight(.black)
+                                            .lineLimit(1)
                                         if let stepTag {
                                             Text(stepTag)
                                                 .foregroundStyle(Color(hex: palette.legalHex))
@@ -1037,9 +1043,12 @@ public struct MatchView: View {
                             .frame(width: 19, height: 19)
                             VStack(alignment: .leading, spacing: 1) {
                                 HStack(spacing: 2) {
-                                    Text("\(unit.id)#\(unit.node)")
-                                        .font(.system(size: 9.5, weight: .black, design: .monospaced))
+                                    let uStName = vm.activeBoardGraph.nodesById[unit.node]?.displayName(in: vm.language) ?? "#\(unit.node)"
+                                    Text("\(unit.id) \(uStName)")
+                                        .font(.system(size: 9.5, weight: .black))
                                         .foregroundStyle(NoirColor.inkPrimary)
+                                        .lineLimit(1)
+                                        .minimumScaleFactor(0.75)
                                     unitStatusBadge(status, palette: palette)
                                     if lowSub {
                                         Text("⚠️S\(unit.wallet.subway)")
@@ -1226,8 +1235,8 @@ public struct MatchView: View {
                     if let first = vm.pendingTransportChoices.first {
                         let stName = vm.activeBoardGraph.nodesById[first.targetNodeId]?.displayName(in: vm.language) ?? "#\(first.targetNodeId)"
                         Text(L10n.text(
-                            "#\(first.targetNodeId) \(stName) 이동 수단 선택",
-                            "Choose Ticket to #\(first.targetNodeId) \(stName)",
+                            "\(stName)(#\(first.targetNodeId)) 이동 수단 선택",
+                            "Choose Ticket to \(stName) (#\(first.targetNodeId))",
                             in: vm.language
                         ))
                         .font(.system(size: 16, weight: .black))
@@ -1375,7 +1384,7 @@ public struct MatchView: View {
                                     Text(transportEmoji(choice.transport))
                                         .font(.system(size: 17))
                                     VStack(alignment: .leading, spacing: 2) {
-                                        Text("#\(choice.targetNodeId) \(stName)")
+                                        Text("\(stName) (#\(choice.targetNodeId))")
                                             .font(.system(size: 14, weight: .bold))
                                             .foregroundStyle(NoirColor.inkPrimary)
                                         Text(choice.transport.label(in: vm.language))

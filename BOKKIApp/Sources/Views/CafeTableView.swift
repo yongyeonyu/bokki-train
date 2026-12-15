@@ -211,7 +211,7 @@ public struct CafeTableMatchView: View {
                                 } label: {
                                     HStack(spacing: 5) {
                                         Image(systemName: "scope")
-                                        Text(L10n.text("목격 \(sighting.slot)턴 · #\(rNode) \(stName)", "Sighted T\(sighting.slot) · #\(rNode) \(stName)", in: vm.language))
+                                        Text(L10n.text("목격 \(sighting.slot)턴 · \(stName)(#\(rNode))", "Sighted T\(sighting.slot) · \(stName) (#\(rNode))", in: vm.language))
                                     }
                                     .font(.system(size: 11, weight: .bold))
                                     .foregroundStyle(.white)
@@ -527,7 +527,7 @@ public struct CafeTableMatchView: View {
             if seat.role == .phantom, let kNode = projection.phantomCurrentNode, let w = projection.phantomWallet {
                 let stName = vm.graph.nodesById[kNode]?.displayName(in: vm.language) ?? "#\(kNode)"
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("🎭 \(seat.displayName) · #\(kNode) \(stName)")
+                    Text("🎭 \(seat.displayName) · \(stName)(#\(kNode))")
                         .font(.system(size: 12.5, weight: .black))
                         .foregroundStyle(Color(hex: palette.shadowHex))
                     Text("🚕\(w.taxi) 🚌\(w.bus) 🚇\(w.subway) 🖤\(w.black) ⚡2X:\(w.doubleMove)")
@@ -540,7 +540,7 @@ public struct CafeTableMatchView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     if let u = unit {
                         let stName = vm.graph.nodesById[u.node]?.displayName(in: vm.language) ?? "#\(u.node)"
-                        Text("🕵️ \(seat.displayName) · \(u.id) #\(u.node) \(stName)")
+                        Text("🕵️ \(seat.displayName) · \(u.id) \(stName)(#\(u.node))")
                             .font(.system(size: 12.5, weight: .black))
                             .foregroundStyle(Color(hex: palette.corridorHex))
                         if u.role == .bobby {
@@ -597,7 +597,7 @@ public struct CafeTableMatchView: View {
                                 Text(isShadow ? "🖤" : (choice.transport == .taxi ? "🚕" : (choice.transport == .bus ? "🚌" : (choice.transport == .subway ? "🚇" : "🌊"))))
                                     .font(.system(size: 17))
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text("#\(choice.targetNodeId) \(stName)")
+                                    Text("\(stName) (#\(choice.targetNodeId))")
                                         .font(.system(size: 14, weight: .bold))
                                         .foregroundStyle(NoirColor.inkPrimary)
                                     Text(choice.transport.label(in: vm.language)

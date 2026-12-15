@@ -82,16 +82,16 @@ public enum L10n {
             return text("\(slot)턴: 괴도 K가 \(ticket.label(in: lang)) 이용", "Turn \(slot): Phantom K used \(ticket.label(in: lang))", in: lang)
         case .phantomSighted(let slot, let nodeId, let ko, let en):
             let name = lang == .ko ? ko : en
-            return text("🚨 \(slot)턴 목격! #\(nodeId) \(name)에 괴도 K 출현!", "🚨 TURN \(slot) SIGHTING! Phantom K spotted at #\(nodeId) \(name)!", in: lang)
+            return text("🚨 \(slot)턴 목격! \(name)(#\(nodeId))에 괴도 K 출현!", "🚨 TURN \(slot) SIGHTING! Phantom K spotted at \(name) (#\(nodeId))!", in: lang)
         case .policeMoved(let unitId, let nodeId, let ko, let en, let transport):
             let name = lang == .ko ? ko : en
-            return "\(unitId) → #\(nodeId) \(name) (\(transport.label(in: lang)))"
+            return "\(unitId) → \(name)(#\(nodeId)) (\(transport.label(in: lang)))"
         case .policeEntryDelayed(let unitId, let nodeId, let ko, let en):
             let name = lang == .ko ? ko : en
-            return text("\(unitId) → #\(nodeId) \(name) 진입 대기 중 (다음 턴 도착)", "\(unitId) entering #\(nodeId) \(name) (arrives next turn)", in: lang)
+            return text("\(unitId) → \(name)(#\(nodeId)) 진입 대기 중 (다음 턴 도착)", "\(unitId) entering \(name) (#\(nodeId)) (arrives next turn)", in: lang)
         case .patrolSubwayBlocked(let nodeId, let ko, let en):
             let name = lang == .ko ? ko : en
-            return text("🔒 순찰대는 지하철 불가(지상 택시·버스 전용) — #\(nodeId) \(name) 이동 불가", "🔒 Patrol is surface-only (Taxi/Bus only) — cannot take Subway to #\(nodeId) \(name)", in: lang)
+            return text("🔒 순찰대는 지하철 불가(지상 택시·버스 전용) — \(name)(#\(nodeId)) 이동 불가", "🔒 Patrol is surface-only (Taxi/Bus only) — cannot take Subway to \(name) (#\(nodeId))", in: lang)
         case .unitTemporarilyBlocked(let unitId):
             return text("⛔ \(unitId)은(는) 현재 막혀 있습니다. 다른 형사가 인접 역을 비우면 이동할 수 있습니다.", "⛔ \(unitId) is temporarily blocked. Move another detective to free an adjacent station.", in: lang)
         case .expressStep2Required:

@@ -36,7 +36,7 @@
   - **TestFlight 업로드 상태**:
     - Build `1000` (19:07 KST)은 iOS/Watch 내 `BOKKIKit_BOKKICityData.bundle`의 `CFBundleIdentifier` 중복(`ITMS-90685`)으로 미노출 확인 → `BOKKIWatch` 타깃에 `Disambiguate Watch SwiftPM Bundle ID` 빌드 스크립트를 추가해 Watch 측 리소스 번들 ID를 `com.bokki.train.watchkitapp.bokkikit.citydata`로 분리 (**6/6 고유 번들 ID 검증, 충돌 0건**).
     - ✅ **Build `1001` App Store Connect 업로드 완료 (`Uploaded BOKKI Train` · `EXPORT SUCCEEDED`, 2026-12-15 22:16 KST)** — `com.bokki.train` `v1.0 (Build 1001)` + 내장 `com.bokki.train.watchkitapp` (`~/Library/Developer/Xcode/Archives/2026-12-15/BOKKI Train Phase1 Build1001.xcarchive` 보존).
-  - **실기기 직접 설치**: ✅ **iPhone 18 Pro Max (`00008160-000E195A1140000A`)**에 Release `BOKKI Train v1.0 (Build 1002)` 직접 설치 완료 (`xcrun devicectl device install app` 성공 — 고대비 16-Bit 캐릭터 스프라이트 · 줌 연동 메달리온 핀 · 형상 분리 · 마지막 목격 고스트 마커 `K·T#` 적용).
+  - **실기기 직접 설치**: ✅ **iPhone 18 Pro Max (`00008160-000E195A1140000A`)**에 Release `BOKKI Train v1.0 (Build 1003)` 직접 설치 완료 (`xcrun devicectl device install app` 성공 — 고대비 캐릭터 메달리온 핀 + 튜토리얼·HUD·운행 기록표·복기·Watch 전역 **역 이름 우선 표기** 반영).
 - **앱 계층 실기 시뮬레이터 회귀 (`AppRegressionSelfTest`)**: **15/15 PASS** (Phase 1a 8건 + `P1B-1/2/3` + Codex 감사 추가 `P0-01`, `P1-01`, `P1-02/03`, `P1-04 [dist=0.00, all5Modes=true]`)
 - **IP 준수 검사**: `Tools/check-ip-compliance.py` → **21 files scanned, 0 violations (KO/EN)**
 - **실구동 시각 검수**:

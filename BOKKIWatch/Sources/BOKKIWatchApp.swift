@@ -26,6 +26,27 @@ final class WatchCompanionClient: NSObject {
     var isVisorUnlocked: Bool = false
     var selectedOptionIndex: Double = 0
     var statusNote: String? = nil
+    private let daeguNames: [Int: (ko: String, en: String)] = {
+        guard let g = try? CityGraph.loadBundledDaegu() else { return [:] }
+        var map: [Int: (String, String)] = [:]
+        for n in g.pack.nodes { map[n.id] = (n.nameKo, n.nameEn) }
+        return map
+    }()
+
+    private let tutorialNames: [Int: (ko: String, en: String)] = {
+        let pack = Case0TutorialScenario.makeCityPack()
+        var map: [Int: (String, String)] = [:]
+        for n in pack.nodes { map[n.id] = (n.nameKo, n.nameEn) }
+        return map
+    }()
+
+    func stationName(for id: Int, matchId: String, maxSlots: Int) -> String {
+        let lookup = (matchId.contains("tutorial") || maxSlots <= 6) ? tutorialNames : daeguNames
+        if let pair = lookup[id] {
+            return language == .ko ? "\(pair.ko)(#\(id))" : "\(pair.en) (#\(id))"
+        }
+        return "#\(id)"
+    }
 
     override init() {
         super.init()
@@ -226,8 +247,9 @@ struct WatchRootView: View {
                         }
 
                         if let sNode = snap.lastSightingNode, let sSlot = snap.lastSightingSlot, sSlot > 0 {
-                            Text(client.language == .ko ? "📍 목격 T\(sSlot) · #\(sNode)" : "📍 T\(sSlot) · #\(sNode)")
-                                .font(.system(size: 11.5, weight: .bold, design: .monospaced))
+                            let stLabel = client.stationName(for: sNode, matchId: snap.matchId, maxSlots: snap.maxSlots)
+                            Text(client.language == .ko ? "📍 목격 T\(sSlot) · \(stLabel)" : "📍 T\(sSlot) · \(stLabel)")
+                                .font(.system(size: 11.5, weight: .bold))
                                 .foregroundStyle(.red)
                         }
 
@@ -257,7 +279,7 @@ struct WatchRootView: View {
                                     Text(client.language == .ko ? "🔒 현재 은신역" : "🔒 CURRENT NODE")
                                         .font(.system(size: 9.5, weight: .black, design: .monospaced))
                                         .foregroundStyle(.purple)
-                                    Text("#\(secNode) \(name)")
+                                    Text("\(name) (#\(secNode))")
                                         .font(.system(size: 15, weight: .black))
                                         .foregroundStyle(.white)
                                 }
@@ -288,7 +310,7 @@ struct WatchRootView: View {
                                     .font(.system(size: 9.5, weight: .bold, design: .monospaced))
                                     .foregroundStyle(.yellow)
 
-                                Text("#\(opt.toNode) \(stName)")
+                                Text("\(stName) (#\(opt.toNode))")
                                     .font(.system(size: 14, weight: .black))
                                     .foregroundStyle(.white)
                                     .focusable(true)
