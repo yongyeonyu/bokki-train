@@ -1,0 +1,21 @@
+{
+  "id": "baseline-v1-apex-4d",
+  "isBaseline": true,
+  "createdAt": "2026-12-15T08:43:00Z",
+  "label": "BASELINE v1 (4D Fixed · 120g)",
+  "mode": "apex-bench",
+  "preset": "4d",
+  "order": "fixed",
+  "games": 120,
+  "violations": 0,
+  "apexRows": [
+    { "matchup": "Lv.5 Det vs Lv.5 MrX (Baseline)", "detWR": 46.7, "avgCap": 13.8, "detMs": 0.17, "mrxMs": 3.62, "violations": 0 },
+    { "matchup": "Lv.6 APEX Det vs Lv.5 MrX", "detWR": 51.7, "avgCap": 14.8, "detMs": 0.16, "mrxMs": 2.49, "violations": 0 },
+    { "matchup": "Lv.5 Det vs Lv.6 APEX MrX", "detWR": 33.3, "avgCap": 13.4, "detMs": 0.19, "mrxMs": 8.90, "violations": 0 },
+    { "matchup": "Lv.6 APEX Det vs Lv.6 APEX MrX", "detWR": 44.2, "avgCap": 14.8, "detMs": 0.49, "mrxMs": 17.09, "violations": 0 },
+    { "matchup": "Lv.6 APEX Det vs Lv.3 MrX", "detWR": 69.2, "avgCap": 13.8, "detMs": 0.21, "mrxMs": 0.45, "violations": 0 },
+    { "matchup": "Lv.3 Det vs Lv.6 APEX MrX", "detWR": 29.2, "avgCap": 13.6, "detMs": 0.21, "mrxMs": 9.73, "violations": 0 }
+  ],
+  "matrix": [],
+  "diagonal": []
+}

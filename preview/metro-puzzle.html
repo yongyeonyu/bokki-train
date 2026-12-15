@@ -1,0 +1,985 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>메트로 퀵: 삼국배송 — 한국 실제 역 · 커스텀 노선 퍼즐</title>
+  <style>
+    :root {
+      --bg: #0c0e14;
+      --panel: #151924;
+      --panel2: #1c2231;
+      --border: #2a3347;
+      --text: #eef2f9;
+      --muted: #8e9db5;
+      --gold: #f59e0b;
+      --green: #10b981;
+      --red: #ef4444;
+      --blue: #3b82f6;
+    }
+    * { box-sizing: border-box; user-select: none; }
+    body {
+      margin: 0; height: 100vh; display: flex; flex-direction: column; overflow: hidden;
+      background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", sans-serif;
+    }
+    .hud {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 8px 16px; background: var(--panel); border-bottom: 1px solid var(--border);
+    }
+    .hud-left { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+    .stat { display: flex; flex-direction: column; }
+    .stat-lbl { font-size: 10px; color: var(--muted); }
+    .stat-val { font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; transition: transform 0.15s; }
+    .main { flex: 1; display: grid; grid-template-columns: 1fr 375px; min-height: 0; }
+    .board-wrap { position: relative; background: radial-gradient(circle at 50% 45%, #141a29 0%, #090b10 100%); }
+    canvas#board { width: 100%; height: 100%; display: block; cursor: pointer; touch-action: none; -webkit-tap-highlight-color: transparent; }
+    .sprint-banner {
+      position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%);
+      display: none; align-items: center; gap: 10px; padding: 10px 16px;
+      background: rgba(239, 68, 68, 0.94); color: #fff; border-radius: 999px;
+      font-weight: 800; font-size: 14px; box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+      cursor: pointer; animation: pulse 0.5s infinite alternate;
+    }
+    @keyframes pulse { from { transform: translateX(-50%) scale(1); } to { transform: translateX(-50%) scale(1.06); } }
+    .top-banners {
+      position: absolute; left: 12px; top: 12px; right: 12px; display: flex; gap: 8px; flex-wrap: wrap; pointer-events: none;
+    }
+    .pill {
+      padding: 5px 10px; border-radius: 8px; background: rgba(21, 25, 36, 0.9);
+      border: 1px solid var(--border); font-size: 11px; color: var(--text); backdrop-filter: blur(4px);
+    }
+    .pill.event { border-color: #f59e0b; background: rgba(120, 53, 15, 0.88); color: #fef3c7; font-weight: 700; }
+    .pill.quest { border-color: #38bdf8; background: rgba(12, 74, 110, 0.88); color: #e0f2fe; font-weight: 700; }
+    .side {
+      background: var(--panel); border-left: 1px solid var(--border);
+      display: flex; flex-direction: column; min-height: 0;
+    }
+    .tabs { display: flex; border-bottom: 1px solid var(--border); }
+    .tabs button {
+      flex: 1; padding: 10px; background: transparent; border: none; color: var(--muted);
+      font-weight: 700; font-size: 13px; cursor: pointer; border-bottom: 2px solid transparent;
+    }
+    .tabs button.active { color: var(--text); border-bottom-color: var(--gold); background: rgba(245,158,11,0.08); }
+    .tab-body { flex: 1; overflow-y: auto; padding: 12px; display: none; flex-direction: column; gap: 10px; }
+    .tab-body.active { display: flex; }
+    .card { background: var(--panel2); border: 1px solid var(--border); border-radius: 10px; padding: 10px; }
+    .card-title { font-size: 12px; font-weight: 800; margin-bottom: 7px; display: flex; justify-content: space-between; align-items: center; color: #f8fafc; }
+    .btn {
+      background: var(--gold); color: #1c1917; border: none; border-radius: 7px;
+      padding: 7px 10px; font-size: 12px; font-weight: 800; cursor: pointer;
+    }
+    .btn.secondary { background: #2a3347; color: var(--text); }
+    .btn.green { background: var(--green); color: #022c22; }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .bag-slot {
+      border: 1px dashed var(--border); border-radius: 8px; padding: 7px 9px; margin-bottom: 6px;
+      font-size: 12px; display: flex; justify-content: space-between; align-items: center;
+      background: rgba(12,14,20,0.5);
+    }
+    .bag-slot.filled { border-style: solid; border-color: #3b82f6; background: rgba(59,130,246,0.1); }
+    .log { font-size: 11px; color: var(--muted); display: flex; flex-direction: column; gap: 4px; max-height: 110px; overflow-y: auto; }
+    .item-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      padding: 7px 0; border-bottom: 1px dashed var(--border); font-size: 12px;
+    }
+    .item-row:last-child { border-bottom: none; }
+    .start-overlay {
+      position: absolute; inset: 0; background: rgba(9, 11, 16, 0.88); backdrop-filter: blur(6px);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; z-index: 20;
+    }
+    .fac-grid { display: grid; grid-template-columns: repeat(2, 190px); gap: 10px; }
+    .fac-card {
+      background: var(--panel2); border: 2px solid var(--border); border-radius: 12px; padding: 14px;
+      cursor: pointer; text-align: left; transition: transform 0.12s, border-color 0.12s;
+    }
+    .fac-card:hover { transform: translateY(-2px); border-color: var(--gold); }
+    @media (max-width: 900px) { .main { grid-template-columns: 1fr; grid-template-rows: 52vh 1fr; } .fac-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header class="hud">
+    <div class="hud-left">
+      <div class="stat">
+        <span class="stat-lbl">남은 빚</span>
+        <span class="stat-val" style="color:#f87171;" id="hudDebt">1,000만</span>
+      </div>
+      <div class="stat">
+        <span class="stat-lbl">회사 자금</span>
+        <span class="stat-val" style="color:#34d399;" id="hudCash">5.0만</span>
+      </div>
+      <div class="stat">
+        <span class="stat-lbl">소속 배달원 · 제패 지역</span>
+        <span class="stat-val" style="color:#fcd34d;" id="hudCombo">1명 · 0/4 지역</span>
+      </div>
+      <div class="stat">
+        <span class="stat-lbl">회사 등급</span>
+        <span class="stat-val" id="hudBody">초보 지사</span>
+      </div>
+    </div>
+    <div style="display:flex; align-items:center; gap:8px;">
+      <span id="hudClock" style="font-weight:800; font-size:13px;">Day 1 · 08:00</span>
+      <button class="btn secondary" id="autoDispatchBtn" style="padding:5px 9px;">🤖 자동배차 OFF</button>
+      <button class="btn secondary" id="speedBtn" style="padding:5px 9px;">1x</button>
+      <button class="btn secondary" id="btnHelp" style="padding:5px 9px;">?</button>
+    </div>
+  </header>
+
+  <main class="main">
+    <section class="board-wrap">
+      <canvas id="board"></canvas>
+      <div class="top-banners">
+        <div class="pill" id="hintPill">💡 아무 역이나 누르면 자동 경로 예약 · 콜 역 클릭 시 즉시 수락</div>
+        <div class="pill event" id="eventPill" style="display:none;"></div>
+        <div class="pill quest" id="questPill" style="display:none;"></div>
+      </div>
+      <div class="sprint-banner" id="sprintBtn">
+        🏃 환승 찬스! 지금 누르면 대기 0초! (<span id="sprintTimer">3.0</span>s)
+      </div>
+      <div class="start-overlay" id="startOverlay">
+        <div style="font-size:20px; font-weight:900; color:#fef3c7;">🏯 출발할 세력(지역)을 선택하세요</div>
+        <div style="font-size:12px; color:var(--muted);">처음엔 작은 역·노선으로 시작해 시간이 지날수록 수도권 전역으로 확장됩니다!</div>
+        <div class="fac-grid" id="facGrid"></div>
+      </div>
+    </section>
+
+    <aside class="side">
+      <div class="tabs">
+        <button class="active" data-tab="play">배달·경로</button>
+        <button data-tab="gear">장비·영토</button>
+      </div>
+
+      <div class="tab-body active" id="tab-play">
+        <div class="card">
+          <div class="card-title">
+            <span>🏢 내 회사 배달원 (<span id="bagCapLbl">1명</span>)</span>
+            <button class="btn" id="hireCourierBtn" style="padding:4px 8px; font-size:11px;">+배달원 고용 (6만)</button>
+          </div>
+          <div id="regionBar" style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:7px; font-size:10px;"></div>
+          <div id="bagList"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>🚩 콜 배차 (누르면 내 배달원 즉시 출동!)</span></div>
+          <div id="callList" style="font-size:12px;"></div>
+        </div>
+
+        <div class="card" style="flex:1;">
+          <div class="card-title"><span>회사 전황 로그</span></div>
+          <div class="log" id="logBox"></div>
+        </div>
+      </div>
+
+      <div class="tab-body" id="tab-gear">
+        <div class="card">
+          <div class="card-title"><span>🎒 배달 장비 상점</span></div>
+          <div id="gearList"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>🏯 수도권 삼국 세력 · 거점 점령</span></div>
+          <div id="kingdomBox" style="font-size:12px;"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>💎 Zero-Ads IAP (테스트)</span></div>
+          <div class="item-row">
+            <span>VIP 대각선 + 전체 영토 패스 (₩4,900)</span>
+            <button class="btn" id="iapPassBtn">적용</button>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    (function () {
+      // 4 Factions mapped onto real Seoul/Gyeonggi/Incheon geography
+      const FACTIONS = {
+        han: { name: '중원 (서울역·도심)', startId: 'seoul',     color: '#f59e0b', seed: ['seoul','yongsan','cityhall','jongno3','wangsimni','sadang','gangnam'], lines: ['loop','express'] },
+        wu:  { name: '동오 (강남·잠실)',   startId: 'gangnam',   color: '#ef4444', seed: ['gangnam','gyodae','jamsil','kondae','wangsimni','seoul','yongsan'],  lines: ['loop','express'] },
+        shu: { name: '서촉 (홍대·여의도)', startId: 'hongdae',   color: '#10b981', seed: ['hongdae','hapjeong','cityhall','yeouido','yongsan','seoul','bupyeong'], lines: ['loop','express'] },
+        wei: { name: '북위 (청량리·노원)', startId: 'cheong',    color: '#3b82f6', seed: ['cheong','nowon','uijeongbu','wangsimni','jongno3','cityhall','gangnam'], lines: ['rush','loop'] }
+      };
+
+      // 24 REAL Korean Stations positioned geographically on 1000x700 board, connected by 6 CUSTOM puzzle lines!
+      const STATIONS = [
+        // Central Core (Han)
+        { id: 'seoul',    name: '서울역',   x: 470, y: 295, fac: 'han', facType: 'food',   hub: true },
+        { id: 'cityhall', name: '시청',     x: 485, y: 255, fac: 'han', facType: null,     hub: false },
+        { id: 'jongno3',  name: '종로3가',  x: 545, y: 240, fac: 'han', facType: 'coffee', hub: true },
+        { id: 'yongsan',  name: '용산',     x: 450, y: 345, fac: 'han', facType: 'rest',   hub: true },
+        { id: 'sadang',   name: '사당',     x: 465, y: 445, fac: 'han', facType: 'rest',   hub: false },
+
+        // East / Gangnam / Gyeonggi South (Wu)
+        { id: 'wangsimni',name: '왕십리',   x: 615, y: 270, fac: 'wu',  facType: null,     hub: true },
+        { id: 'kondae',   name: '건대입구', x: 675, y: 315, fac: 'wu',  facType: 'coffee', hub: false },
+        { id: 'jamsil',   name: '잠실',     x: 725, y: 385, fac: 'wu',  facType: 'food',   hub: true },
+        { id: 'gangnam',  name: '강남',     x: 595, y: 415, fac: 'wu',  facType: 'coffee', hub: true },
+        { id: 'gyodae',   name: '교대',     x: 540, y: 425, fac: 'wu',  facType: null,     hub: false },
+        { id: 'pangyo',   name: '판교',     x: 660, y: 525, fac: 'wu',  facType: null,     hub: false },
+        { id: 'suwon',    name: '수원',     x: 575, y: 630, fac: 'wu',  facType: 'food',   hub: true },
+
+        // West / Mapo / Incheon (Shu)
+        { id: 'hongdae',  name: '홍대입구', x: 355, y: 265, fac: 'shu', facType: 'coffee', hub: true },
+        { id: 'hapjeong', name: '합정',     x: 340, y: 305, fac: 'shu', facType: null,     hub: false },
+        { id: 'yeouido',  name: '여의도',   x: 375, y: 365, fac: 'shu', facType: 'food',   hub: true },
+        { id: 'yeongdeung',name:'영등포',   x: 330, y: 405, fac: 'shu', facType: null,     hub: false },
+        { id: 'guro',     name: '구로',     x: 295, y: 465, fac: 'shu', facType: 'rest',   hub: false },
+        { id: 'gimpo',    name: '김포공항', x: 205, y: 280, fac: 'shu', facType: null,     hub: false },
+        { id: 'bupyeong', name: '부평',     x: 190, y: 430, fac: 'shu', facType: null,     hub: false },
+        { id: 'incheon',  name: '인천',     x: 105, y: 500, fac: 'shu', facType: 'food',   hub: true },
+
+        // North / Gangbuk / Gyeonggi North (Wei)
+        { id: 'cheong',   name: '청량리',   x: 645, y: 200, fac: 'wei', facType: 'rest',   hub: true },
+        { id: 'nowon',    name: '노원',     x: 635, y: 120, fac: 'wei', facType: null,     hub: false },
+        { id: 'uijeongbu',name: '의정부',   x: 590, y: 55,  fac: 'wei', facType: 'food',   hub: true },
+        { id: 'ilsan',    name: '일산',     x: 235, y: 125, fac: 'wei', facType: null,     hub: true }
+      ];
+
+      // 6 Custom Puzzle Lines on top of the real Korean stations!
+      const LINES = [
+        { id: 'loop',    name: '🟢 도심 순환선', color: '#10b981', speed: 1.0, nodes: ['cityhall','jongno3','wangsimni','kondae','jamsil','gangnam','gyodae','sadang','yongsan','hapjeong','hongdae','cityhall'], unlocked: true },
+        { id: 'express', name: '🔴 적토 급행선', color: '#ef4444', speed: 2.1, nodes: ['bupyeong','yeouido','yongsan','seoul','gangnam','jamsil'], unlocked: true },
+        { id: 'rush',    name: '🔵 남북 혼잡선', color: '#3b82f6', speed: 1.15,nodes: ['uijeongbu','nowon','cheong','wangsimni','gangnam','pangyo','suwon'], unlocked: true },
+        { id: 'west',    name: '🟣 서해 외곽선', color: '#a855f7', speed: 0.95,nodes: ['ilsan','gimpo','hongdae','yeongdeung','guro','bupyeong','incheon'], unlocked: true },
+        { id: 'vip',     name: '🟡 VIP 대각선',  color: '#eab308', speed: 2.3, nodes: ['incheon','guro','sadang','gyodae','jamsil','cheong'], unlocked: false }
+      ];
+
+      // Surface e-scooter shortcuts (no rail needed when scooter owned)
+      const SCOOTER_LINKS = [
+        ['seoul', 'cityhall'], ['yeouido', 'yeongdeung'], ['gangnam', 'pangyo'], ['hongdae', 'ilsan'], ['jongno3', 'cheong']
+      ];
+
+      const GEAR_ITEMS = [
+        { id: 'cart',    name: '🛒 접이식 수레',     cost: 45_000,  desc: '가방 적재량 1건 → 3건 (묶음 동선 퍼즐!)' },
+        { id: 'cooler',  name: '🧊 보온·보냉백',     cost: 70_000,  desc: '냉동·보온 식재(1.5배 단가) 해금' },
+        { id: 'ceramic', name: '🏺 도자기 완충 배낭', cost: 85_000,  desc: '황실 도자기(1.9배) 해금 · 단 환승 질주 봉인' },
+        { id: 'scooter', name: '🛵 전동 킥보드',     cost: 110_000, desc: '역 간 지상 횡단 개통 (체력 소모 2배)' },
+        { id: 'boots',   name: '⚡ 퀵 경량화',       cost: 95_000,  desc: '이동 속도 +25% & 체력 소모 감소' },
+        { id: 'vipLine', name: '👑 VIP 대각선 개통', cost: 160_000, desc: '인천↔청량리 2.3배속 황금 지름길 개통' }
+      ];
+
+      const stById = Object.fromEntries(STATIONS.map(s => [s.id, s]));
+      const adj = {};
+      function rebuildAdj() {
+        for (const s of STATIONS) adj[s.id] = [];
+        for (const l of LINES) {
+          if (!l.unlocked) continue;
+          // Connect consecutive unlocked stations along the line so no island ever forms
+          const activeNodes = l.nodes.filter(id => state.unlockedStations.has(id));
+          for (let i = 0; i < activeNodes.length - 1; i++) {
+            const a = activeNodes[i], b = activeNodes[i + 1];
+            if (a === b) continue;
+            adj[a].push({ to: b, line: l });
+            adj[b].push({ to: a, line: l });
+          }
+        }
+        if (state && state.gear.has('scooter')) {
+          const scLine = { id: 'scooter', name: '🛵 지상 횡단', color: '#38bdf8', speed: 1.5 };
+          for (const [a, b] of SCOOTER_LINKS) {
+            if (!state.unlockedStations.has(a) || !state.unlockedStations.has(b)) continue;
+            adj[a].push({ to: b, line: scLine });
+            adj[b].push({ to: a, line: scLine });
+          }
+        }
+      }
+
+      const EXPANSION_WAVES = [
+        { stations: ['gyodae','kondae','hapjeong','yeongdeung'], lineId: 'rush', msg: '🚇 [남북 혼잡선] & 교대·건대·합정·영등포 개통!' },
+        { stations: ['guro','bupyeong','gimpo','pangyo'], lineId: 'west', msg: '🚇 [서해 외곽선] & 구로·부평·김포공항·판교 개통!' },
+        { stations: ['suwon','incheon','ilsan','nowon','uijeongbu'], lineId: null, msg: '🌍 수도권 외곽 대확장! 수원·인천·일산·노원·의정부 개통!' }
+      ];
+
+      const state = {
+        started: false,
+        autoDispatch: false,
+        speed: 1,
+        debt: 10_000_000,
+        cash: 50_000,
+        day: 1,
+        minute: 480,
+        combo: 1.0,
+        myCouriers: [], // { id, name, curId, targetId, progress, queue: [], bag: [] }
+        calls: [],
+        gear: new Set(),
+        unlockedStations: new Set(FACTIONS.han.seed),
+        expansionIdx: 0,
+        expansionCd: 22,
+        ownedCastles: new Set(['seoul']),
+        conqueredRegions: new Set(),
+        activeEvent: null,
+        quest: null,
+        floatingTexts: [],
+        pulseRings: [],
+        shakeMap: {},
+        rivals: [
+          { name: '조조 퀵', fac: 'wei', color: '#3b82f6', curId: 'yongsan', targetId: null, progress: 0 },
+          { name: '손권 특송', fac: 'wu',  color: '#ef4444', curId: 'wangsimni', targetId: null, progress: 0 },
+          { name: '유비 물류', fac: 'shu', color: '#10b981', curId: 'hongdae', targetId: null, progress: 0 }
+        ],
+        logs: []
+      };
+      // Initially only 2 starter lines unlocked; others open over time!
+      LINES.forEach(l => { l.unlocked = ['loop', 'express'].includes(l.id); });
+      rebuildAdj();
+
+      function startGameWithFaction(facKey) {
+        const f = FACTIONS[facKey];
+        state.started = true;
+        state.ownedCastles = new Set([f.startId]);
+        state.unlockedStations = new Set(f.seed);
+        LINES.forEach(l => { l.unlocked = f.lines.includes(l.id); });
+        state.myCouriers = [
+          { id: 1, name: '★ 1호기', curId: f.startId, targetId: null, progress: 0, queue: [], bag: [] }
+        ];
+        // Filter out rival of our chosen starter faction or place rivals in remaining regions
+        state.rivals = state.rivals.filter(r => r.fac !== facKey);
+        state.rivals.forEach((r, i) => {
+          r.curId = f.seed[(i + 2) % f.seed.length];
+          r.targetId = null; r.progress = 0;
+        });
+        rebuildAdj();
+        state.calls = [];
+        for (let i = 0; i < 3; i++) spawnCall();
+        document.getElementById('startOverlay').style.display = 'none';
+        addLog(`🏢 [${f.name}] 배달 회사 창립! 지역 거점을 점령해 삼국을 제패하세요.`);
+        renderUI();
+      }
+
+      document.getElementById('facGrid').innerHTML = Object.entries(FACTIONS).map(([k, f]) => `
+        <div class="fac-card" data-fac="${k}">
+          <div style="font-weight:900; font-size:15px; color:${f.color}; margin-bottom:4px;">${f.name}</div>
+          <div style="font-size:11px; color:var(--muted);">시작역: ${stById[f.startId].name} · 초기 ${f.seed.length}역</div>
+        </div>
+      `).join('');
+      document.querySelectorAll('.fac-card').forEach(el => {
+        el.onclick = () => startGameWithFaction(el.dataset.fac);
+      });
+
+      // Animated trains moving on each unlocked line for visual life
+      const lineTrains = LINES.map(l => ({ line: l, idx: 0, prog: Math.random() }));
+
+      const canvas = document.getElementById('board');
+      const ctx = canvas.getContext('2d');
+
+      function fmtMan(n) { return `${(n / 10_000).toFixed(1)}만`; }
+      function addLog(msg) {
+        state.logs.unshift(msg);
+        if (state.logs.length > 25) state.logs.pop();
+        document.getElementById('logBox').innerHTML = state.logs.map(l => `<div>${l}</div>`).join('');
+      }
+      function bagCap() { return state.gear.has('cart') ? 3 : 1; }
+      function isRush() { return (state.minute >= 510 && state.minute <= 600) || (state.minute >= 1080 && state.minute <= 1180); }
+      function addFloat(stId, text, color = '#34d399') {
+        const s = stById[stId];
+        state.floatingTexts.push({ x: s.x, y: s.y - 16, text, color, life: 1.1 });
+      }
+      function addRing(stId, color = '#f59e0b') {
+        const s = stById[stId];
+        state.pulseRings.push({ x: s.x, y: s.y, color, life: 0.55 });
+      }
+
+      function findShortestPath(startId, goalId) {
+        if (startId === goalId) return [];
+        const q = [startId];
+        const prev = { [startId]: null };
+        const blocked = state.activeEvent && state.activeEvent.blockedId;
+        while (q.length > 0) {
+          const cur = q.shift();
+          if (cur === goalId) break;
+          for (const e of (adj[cur] || [])) {
+            if (e.to === blocked && e.to !== goalId) continue;
+            if (!(e.to in prev)) {
+              prev[e.to] = { from: cur, line: e.line };
+              q.push(e.to);
+            }
+          }
+        }
+        if (!(goalId in prev)) return null;
+        const path = [];
+        let cur = goalId;
+        while (cur !== startId) {
+          const p = prev[cur];
+          path.unshift({ toId: cur, line: p.line });
+          cur = p.from;
+        }
+        return path;
+      }
+
+      function targetCallCap() {
+        return state.activeEvent && state.activeEvent.id === 'rush_flood'
+          ? 8
+          : Math.min(6, 2 + Math.floor(state.unlockedStations.size / 4));
+      }
+
+      function spawnCall() {
+        if (state.calls.length >= targetCallCap()) return;
+        const pool = STATIONS.filter(s => state.unlockedStations.has(s.id));
+        if (pool.length < 2) return;
+        const fromSt = pool[Math.floor(Math.random() * pool.length)];
+        let toSt = pool[Math.floor(Math.random() * pool.length)];
+        while (toSt.id === fromSt.id) toSt = pool[Math.floor(Math.random() * pool.length)];
+
+        const isOuter = ['incheon','bupyeong','gimpo','ilsan','uijeongbu','suwon'].includes(fromSt.id) ||
+                        ['incheon','bupyeong','gimpo','ilsan','uijeongbu','suwon'].includes(toSt.id);
+        const roll = Math.random();
+        const needCooler = state.cash >= 60_000 || state.gear.has('cooler') ? roll < 0.25 : false;
+        const needCeramic = state.gear.has('ceramic') ? (roll >= 0.25 && roll < 0.40) : false;
+        const dist = Math.hypot(fromSt.x - toSt.x, fromSt.y - toSt.y);
+        let mult = (isOuter ? 1.4 : 1.0) * (needCooler ? 1.5 : 1.0) * (needCeramic ? 1.9 : 1.0) * (isRush() ? 1.25 : 1.0);
+        if (state.activeEvent && state.activeEvent.id === 'rain_wu' && (fromSt.fac === 'wu' || toSt.fac === 'wu')) mult *= 1.8;
+
+        const fare = Math.round((9_000 + dist * 28) * mult);
+        state.calls.push({
+          id: `C${Math.floor(Math.random() * 1e6)}`,
+          fromId: fromSt.id, toId: toSt.id,
+          needCooler, needCeramic,
+          cargoName: needCeramic ? '🏺 황실 도자기(1.9x)' : (needCooler ? '🧊 보온·냉동 식재' : (isOuter ? '📜 외곽 특급' : '📦 일반 화물')),
+          fare,
+          maxSec: 28,
+          expiresSec: 22 + Math.random() * 14
+        });
+      }
+
+      function triggerRandomEvent() {
+        const evs = [
+          { id: 'rain_wu', name: '🌧️ 강남·동오 폭우', desc: '동오 구간 속도-40%, 단가 1.8배!', remSec: 28, blockedId: null },
+          { id: 'blockade', name: '🚧 종로3가 관문 봉쇄', desc: '종로3가 우회 필수!', remSec: 24, blockedId: 'jongno3' },
+          { id: 'east_wind', name: '🌬️ 동남풍 급행 버프', desc: '적토 급행선 대기 0초 · 속도+50%!', remSec: 25, blockedId: null },
+          { id: 'rush_flood', name: '🧣 도심 콜 폭주', desc: '동시 콜 최대 8개!', remSec: 22, blockedId: null }
+        ];
+        state.activeEvent = evs[Math.floor(Math.random() * evs.length)];
+        addLog(`⚡ [돌발] ${state.activeEvent.name} — ${state.activeEvent.desc}`);
+      }
+
+      function spawnQuest() {
+        state.quest = { name: '⚔️ 관우의 단기천리: 60초 내 3건 배달', target: 3, prog: 0, remSec: 60, reward: 30_000 };
+      }
+
+      function acceptCall(call) {
+        if (call.needCooler && !state.gear.has('cooler')) {
+          state.shakeMap[call.fromId] = 0.25;
+          addFloat(call.fromId, '보온백 필요!', '#38bdf8');
+          return false;
+        }
+        if (call.needCeramic && !state.gear.has('ceramic')) {
+          state.shakeMap[call.fromId] = 0.25;
+          addFloat(call.fromId, '완충배낭 필요!', '#f59e0b');
+          return false;
+        }
+        const cap = bagCap();
+        // Prefer an idle courier; otherwise pick a courier with free cart capacity!
+        let chosen = state.myCouriers.find(c => c.bag.length === 0);
+        if (!chosen) chosen = state.myCouriers.find(c => c.bag.length < cap);
+        if (!chosen) {
+          state.shakeMap[call.fromId] = 0.25;
+          addFloat(call.fromId, '배달원 전원 만석!', '#f87171');
+          return false;
+        }
+        state.calls = state.calls.filter(c => c.id !== call.id);
+        const item = { ...call, pickedUp: chosen.curId === call.fromId };
+        chosen.bag.push(item);
+        if (chosen.bag.length === 1) {
+          const target = item.pickedUp ? item.toId : item.fromId;
+          chosen.queue = findShortestPath(chosen.curId, target) || [];
+        }
+        addFloat(call.fromId, `🚀 ${chosen.name} 출동!`, '#60a5fa');
+        addLog(`✅ [${chosen.name}] 배차: ${stById[call.fromId].name} → ${stById[call.toId].name}`);
+        spawnCall();
+        renderUI();
+        return true;
+      }
+
+      function checkRegionConquest() {
+        for (const [facKey, f] of Object.entries(FACTIONS)) {
+          if (state.conqueredRegions.has(facKey)) continue;
+          const hubs = STATIONS.filter(s => s.fac === facKey && s.hub && state.unlockedStations.has(s.id));
+          if (hubs.length > 0 && hubs.every(h => state.ownedCastles.has(h.id))) {
+            state.conqueredRegions.add(facKey);
+            state.rivals = state.rivals.filter(r => r.fac !== facKey);
+            const newId = state.myCouriers.length + 1;
+            state.myCouriers.push({ id: newId, name: `★ ${newId}호기`, curId: f.startId, targetId: null, progress: 0, queue: [], bag: [] });
+            addLog(`👑 [${f.name}] 제패! 해당 지역 배달원이 내 회사로 합류했습니다! (+1명)`);
+            if (state.conqueredRegions.size >= 4) {
+              addLog('🏆 천하통일 달성! 수도권 모든 배달 시장을 제패했습니다!');
+            }
+          }
+        }
+      }
+
+      function renderUI() {
+        document.getElementById('hudDebt').textContent = fmtMan(state.debt);
+        document.getElementById('hudCash').textContent = fmtMan(state.cash);
+        document.getElementById('hudCombo').textContent = `${state.myCouriers.length}명 · ${state.conqueredRegions.size}/4 지역`;
+        document.getElementById('hudBody').textContent = state.conqueredRegions.size >= 4 ? '👑 천하통일' : `${state.ownedCastles.size}거점 점령`;
+        const hh = Math.floor((state.minute % 1440) / 60), mm = Math.floor(state.minute % 60);
+        document.getElementById('hudClock').textContent = `Day ${state.day} · ${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')}${isRush() ? ' 🔥' : ''}`;
+
+        const ep = document.getElementById('eventPill');
+        if (state.activeEvent) {
+          ep.style.display = 'block';
+          ep.textContent = `${state.activeEvent.name} (${Math.ceil(state.activeEvent.remSec)}s)`;
+        } else ep.style.display = 'none';
+
+        const qp = document.getElementById('questPill');
+        if (state.quest) {
+          qp.style.display = 'block';
+          qp.textContent = `${state.quest.name} (${state.quest.prog}/${state.quest.target} · ${Math.ceil(state.quest.remSec)}s)`;
+        } else qp.style.display = 'none';
+
+        document.getElementById('bagCapLbl').textContent = `${state.myCouriers.length}명 · ${bagCap()}칸/인`;
+        document.getElementById('regionBar').innerHTML = Object.entries(FACTIONS).map(([k, f]) => {
+          const hubs = STATIONS.filter(s => s.fac === k && s.hub && state.unlockedStations.has(s.id));
+          const ownedN = hubs.filter(h => state.ownedCastles.has(h.id)).length;
+          const conq = state.conqueredRegions.has(k);
+          return `<span style="padding:2px 6px; border-radius:6px; background:rgba(12,14,20,0.6); border:1px solid ${conq ? '#facc15' : f.color}; color:${conq ? '#fef08a' : '#cbd5e1'};">
+            ${conq ? '👑' : ''}${f.name.split(' ')[0]} ${ownedN}/${hubs.length || 1}
+          </span>`;
+        }).join('');
+
+        const hb = document.getElementById('hireCourierBtn');
+        hb.disabled = state.cash < 60_000 || state.myCouriers.length >= 8;
+        hb.onclick = () => {
+          if (state.cash < 60_000) return;
+          state.cash -= 60_000;
+          const id = state.myCouriers.length + 1;
+          const home = Array.from(state.ownedCastles)[0] || 'seoul';
+          state.myCouriers.push({ id, name: `★ ${id}호기`, curId: home, targetId: null, progress: 0, queue: [], bag: [] });
+          addLog(`👤 [★ ${id}호기] 배달원 고용 완료!`);
+          renderUI();
+        };
+
+        document.getElementById('bagList').innerHTML = state.myCouriers.map(c => {
+          const curJob = c.bag[0];
+          return `
+          <div class="bag-slot ${curJob ? 'filled' : ''}">
+            <div>
+              <strong>${c.name} (${stById[c.curId].name})</strong>
+              <div style="font-size:10px; color:var(--muted);">
+                ${curJob ? `${c.bag.length}건 적재 · ${curJob.pickedUp ? `🏁 ${stById[curJob.toId].name}로` : `📦 ${stById[curJob.fromId].name} 픽업`}` : '대기 중 (콜을 눌러 배차)'}
+              </div>
+            </div>
+            <span style="color:${curJob ? '#fcd34d' : '#34d399'}; font-weight:800;">${curJob ? `+${fmtMan(curJob.fare)}` : '대기'}</span>
+          </div>`;
+        }).join('');
+
+        document.getElementById('callList').innerHTML = state.calls.map(c => {
+          const locked = (c.needCooler && !state.gear.has('cooler')) || (c.needCeramic && !state.gear.has('ceramic'));
+          return `<div class="bag-slot" style="cursor:pointer; opacity:${locked ? 0.55 : 1}; border-style:solid; border-color:${locked ? '#475569' : 'var(--border)'};" data-cid="${c.id}">
+            <div>
+              <strong>${locked ? '🔒 ' : ''}${stById[c.fromId].name} → ${stById[c.toId].name}</strong>
+              <div style="font-size:10px; color:var(--muted);">${c.cargoName} · ⏳ ${Math.ceil(c.expiresSec)}s</div>
+            </div>
+            <span style="color:#fcd34d; font-weight:800;">+${fmtMan(c.fare)}</span>
+          </div>`;
+        }).join('');
+        document.querySelectorAll('#callList [data-cid]').forEach(el => {
+          el.onclick = () => {
+            const c = state.calls.find(x => x.id === el.dataset.cid);
+            if (c) acceptCall(c);
+          };
+        });
+
+        document.getElementById('gearList').innerHTML = GEAR_ITEMS.map(g => {
+          const owned = state.gear.has(g.id);
+          return `<div class="item-row">
+            <div><strong>${g.name}</strong><br><span style="color:var(--muted); font-size:11px;">${g.desc}</span></div>
+            <button class="btn ${owned ? 'secondary' : ''}" data-gid="${g.id}" ${owned || state.cash < g.cost ? 'disabled' : ''}>
+              ${owned ? '보유' : fmtMan(g.cost)}
+            </button>
+          </div>`;
+        }).join('');
+        document.querySelectorAll('#gearList [data-gid]').forEach(b => {
+          b.onclick = () => {
+            const g = GEAR_ITEMS.find(x => x.id === b.dataset.gid);
+            if (!g || state.gear.has(g.id) || state.cash < g.cost) return;
+            state.cash -= g.cost;
+            state.gear.add(g.id);
+            if (g.id === 'vipLine') LINES.find(l => l.id === 'vip').unlocked = true;
+            rebuildAdj();
+            addLog(`🛒 장비 획득: [${g.name}]!`);
+            renderUI();
+          };
+        });
+
+        const hubs = STATIONS.filter(s => s.hub && state.unlockedStations.has(s.id));
+        document.getElementById('kingdomBox').innerHTML = hubs.map(h => {
+          const owned = state.ownedCastles.has(h.id);
+          const cost = 80_000;
+          return `<div class="item-row">
+            <span>🏯 <strong>${h.name}</strong> (${FACTIONS[h.fac].name})</span>
+            <button class="btn ${owned ? 'secondary' : 'green'}" data-cap="${h.id}" ${owned || state.cash < cost ? 'disabled' : ''}>
+              ${owned ? '👑 점령' : `점령 (${fmtMan(cost)})`}
+            </button>
+          </div>`;
+        }).join('');
+        document.querySelectorAll('#kingdomBox [data-cap]').forEach(b => {
+          b.onclick = () => {
+            if (state.cash < 80_000) return;
+            state.cash -= 80_000;
+            state.ownedCastles.add(b.dataset.cap);
+            addLog(`🚩 [${stById[b.dataset.cap].name}] 점령! (+20% 보너스)`);
+            checkRegionConquest();
+            renderUI();
+          };
+        });
+      }
+
+      function toPx(x, y) {
+        const pad = 28;
+        const w = canvas.clientWidth, h = canvas.clientHeight;
+        const s = Math.min((w - pad * 2) / 1000, (h - pad * 2) / 700);
+        return [(w - 1000 * s) / 2 + x * s, (h - 700 * s) / 2 + y * s];
+      }
+
+      function draw() {
+        const dpr = window.devicePixelRatio || 1;
+        const rect = canvas.parentElement.getBoundingClientRect();
+        if (canvas.width !== Math.floor(rect.width * dpr) || canvas.height !== Math.floor(rect.height * dpr)) {
+          canvas.width = Math.floor(rect.width * dpr);
+          canvas.height = Math.floor(rect.height * dpr);
+        }
+        ctx.save();
+        ctx.scale(dpr, dpr);
+        ctx.clearRect(0, 0, rect.width, rect.height);
+
+        // 1. Draw Metro Lines + Scooter links
+        if (state.gear.has('scooter')) {
+          ctx.strokeStyle = 'rgba(56,189,248,0.45)'; ctx.lineWidth = 2.5; ctx.setLineDash([4, 4]);
+          for (const [a, b] of SCOOTER_LINKS) {
+            const [x1, y1] = toPx(stById[a].x, stById[a].y);
+            const [x2, y2] = toPx(stById[b].x, stById[b].y);
+            ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+          }
+          ctx.setLineDash([]);
+        }
+        for (const l of LINES) {
+          if (!l.unlocked) continue;
+          ctx.strokeStyle = l.color;
+          ctx.lineWidth = 5;
+          if (l.id === 'rush' && isRush()) ctx.setLineDash([8, 6]);
+          else ctx.setLineDash([]);
+          let drawing = false;
+          ctx.beginPath();
+          l.nodes.forEach((id) => {
+            if (!state.unlockedStations.has(id)) { drawing = false; return; }
+            const st = stById[id];
+            const [px, py] = toPx(st.x, st.y);
+            if (!drawing) { ctx.moveTo(px, py); drawing = true; } else ctx.lineTo(px, py);
+          });
+          ctx.stroke();
+        }
+        ctx.setLineDash([]);
+
+        // Draw my couriers' active route previews
+        for (const mc of state.myCouriers) {
+          if (mc.queue.length === 0 && !mc.targetId) continue;
+          ctx.strokeStyle = 'rgba(250,204,21,0.5)'; ctx.lineWidth = 2.5; ctx.setLineDash([4, 4]);
+          ctx.beginPath();
+          const stStart = mc.targetId ? stById[mc.targetId] : stById[mc.curId];
+          const [sx, sy] = toPx(stStart.x, stStart.y);
+          ctx.moveTo(sx, sy);
+          for (const step of mc.queue) {
+            const [nx, ny] = toPx(stById[step.toId].x, stById[step.toId].y);
+            ctx.lineTo(nx, ny);
+          }
+          ctx.stroke(); ctx.setLineDash([]);
+        }
+
+        // 5. Stations (only unlocked stations are active)
+        const blocked = state.activeEvent && state.activeEvent.blockedId;
+        for (const s of STATIONS) {
+          if (!state.unlockedStations.has(s.id)) continue;
+          const shakeX = state.shakeMap[s.id] ? Math.sin(performance.now() * 0.08) * 4 : 0;
+          const [px0, py] = toPx(s.x, s.y);
+          const px = px0 + shakeX;
+          const hasCall = state.calls.find(c => c.fromId === s.id);
+          const isTarget = state.myCouriers.some(c => c.bag.some(b => (b.pickedUp && b.toId === s.id) || (!b.pickedUp && b.fromId === s.id)));
+
+          if (s.hub) {
+            ctx.beginPath(); ctx.arc(px, py, 11, 0, Math.PI * 2);
+            ctx.strokeStyle = state.ownedCastles.has(s.id) ? '#facc15' : FACTIONS[s.fac].color;
+            ctx.lineWidth = state.ownedCastles.has(s.id) ? 2.8 : 1.5;
+            ctx.stroke();
+          }
+          if (isTarget) {
+            ctx.beginPath(); ctx.arc(px, py, 16, 0, Math.PI * 2);
+            ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 2.5; ctx.stroke();
+          }
+
+          ctx.fillStyle = s.id === blocked ? '#ef4444' : (state.ownedCastles.has(s.id) ? '#f59e0b' : (s.hub ? '#f8fafc' : '#94a3b8'));
+          ctx.beginPath(); ctx.arc(px, py, s.hub ? 7.5 : 5, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#0c0e14'; ctx.lineWidth = 2; ctx.stroke();
+
+          const facIcon = s.id === blocked ? '🚧' : (s.facType === 'food' ? '🍚' : (s.facType === 'coffee' ? '☕' : (s.facType === 'rest' ? '🚻' : '')));
+          ctx.fillStyle = '#cbd5e1'; ctx.font = s.hub ? 'bold 11px sans-serif' : '10px sans-serif';
+          ctx.fillText(`${s.name}${facIcon}`, px + 9, py + 4);
+
+          if (hasCall) {
+            const locked = (hasCall.needCooler && !state.gear.has('cooler')) || (hasCall.needCeramic && !state.gear.has('ceramic'));
+            const ratio = Math.max(0, hasCall.expiresSec / hasCall.maxSec);
+            ctx.beginPath(); ctx.arc(px, py - 14, 8, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio);
+            ctx.strokeStyle = hasCall.expiresSec <= 6 ? '#ef4444' : '#34d399'; ctx.lineWidth = 2.2; ctx.stroke();
+
+            ctx.fillStyle = locked ? 'rgba(71,85,105,0.75)' : (hasCall.needCeramic ? '#f59e0b' : (hasCall.needCooler ? '#38bdf8' : '#10b981'));
+            ctx.beginPath(); ctx.arc(px, py - 14, 6, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#fff'; ctx.font = 'bold 8px sans-serif';
+            ctx.fillText(locked ? '🔒' : (hasCall.needCeramic ? '🏺' : (hasCall.needCooler ? '🧊' : '📦')), px - 4.5, py - 11);
+          }
+        }
+
+        // 6. Rivals
+        for (const r of state.rivals) {
+          const stA = stById[r.curId], stB = r.targetId ? stById[r.targetId] : stA;
+          const [px, py] = toPx(stA.x + (stB.x - stA.x) * r.progress, stA.y + (stB.y - stA.y) * r.progress);
+          ctx.fillStyle = r.color; ctx.beginPath(); ctx.arc(px, py, 5.5, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = r.color; ctx.font = 'bold 9px sans-serif'; ctx.fillText(r.name, px + 7, py - 4);
+        }
+
+        // 7. My Company Couriers — distinct Golden Star avatars!
+        for (const mc of state.myCouriers) {
+          const stA = stById[mc.curId], stB = mc.targetId ? stById[mc.targetId] : stA;
+          const [px, py] = toPx(stA.x + (stB.x - stA.x) * mc.progress, stA.y + (stB.y - stA.y) * mc.progress);
+          const aura = 13 + Math.sin(performance.now() * 0.008) * 2.5;
+          ctx.beginPath(); ctx.arc(px, py, aura, 0, Math.PI * 2);
+          ctx.strokeStyle = 'rgba(250, 204, 21, 0.75)'; ctx.lineWidth = 2.2; ctx.stroke();
+          ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(px, py, 10, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#0c0e14'; ctx.lineWidth = 2; ctx.stroke();
+          ctx.fillStyle = '#0c0e14'; ctx.font = 'bold 10px sans-serif'; ctx.fillText('★', px - 5, py + 3.5);
+          ctx.fillStyle = '#fef08a'; ctx.font = 'bold 10px sans-serif'; ctx.fillText(mc.name.replace('★ ', ''), px + 12, py - 6);
+        }
+
+        // 8. Floating texts
+        for (const ft of state.floatingTexts) {
+          const [fx, fy] = toPx(ft.x, ft.y);
+          ctx.globalAlpha = Math.max(0, ft.life / 1.1);
+          ctx.fillStyle = ft.color; ctx.font = 'bold 12px sans-serif';
+          ctx.fillText(ft.text, fx - 18, fy - (1.1 - ft.life) * 28);
+          ctx.globalAlpha = 1;
+        }
+        ctx.restore();
+      }
+
+      // Click station with a call -> dispatch nearest idle company courier!
+      canvas.onclick = (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+        let clicked = null, bestD = 34;
+        for (const s of STATIONS) {
+          if (!state.unlockedStations.has(s.id)) continue;
+          const [px, py] = toPx(s.x, s.y);
+          const d = Math.hypot(mx - px, my - py);
+          if (d < bestD) { bestD = d; clicked = s; }
+        }
+        if (!clicked) return;
+        const call = state.calls.find(c => c.fromId === clicked.id);
+        if (call) acceptCall(call);
+      };
+
+      document.querySelectorAll('.tabs button').forEach(b => {
+        b.onclick = () => {
+          document.querySelectorAll('.tabs button').forEach(x => x.classList.remove('active'));
+          document.querySelectorAll('.tab-body').forEach(x => x.classList.remove('active'));
+          b.classList.add('active');
+          document.getElementById(`tab-${b.dataset.tab}`).classList.add('active');
+        };
+      });
+      document.getElementById('iapPassBtn').onclick = () => {
+        LINES.find(l => l.id === 'vip').unlocked = true;
+        rebuildAdj();
+        addLog('👑 [VIP 대각선] 개통 완료!');
+        renderUI();
+      };
+      document.getElementById('autoDispatchBtn').onclick = (e) => {
+        state.autoDispatch = !state.autoDispatch;
+        e.target.textContent = state.autoDispatch ? '🤖 자동배차 ON' : '🤖 자동배차 OFF';
+        e.target.className = `btn ${state.autoDispatch ? 'green' : 'secondary'}`;
+      };
+      document.getElementById('speedBtn').onclick = (e) => {
+        const next = state.speed === 1 ? 2 : (state.speed === 2 ? 5 : (state.speed === 5 ? 10 : 1));
+        state.speed = next;
+        e.target.textContent = `${state.speed}x`;
+      };
+      document.getElementById('btnHelp').onclick = () => {
+        alert('1. 지도나 우측 콜을 누르면 대기 중인 내 회사 배달원이 출동합니다.\n2. [장비·영토] 탭에서 수레(3건 동시 적재)·보온백·킥보드를 맞춰 회사 효율을 높이세요.\n3. 각 지역의 거점 성을 모두 점령하면 그 지역 라이벌이 내 회사로 합류합니다!');
+      };
+
+      let last = performance.now(), eventCd = 15, questCd = 6;
+      function loop(ts) {
+        const dt = Math.min(0.1, (ts - last) / 1000) * state.speed;
+        last = ts;
+
+        if (!state.started) { draw(); requestAnimationFrame(loop); return; }
+
+        state.minute += dt * 3.0;
+        if (state.minute >= 1440) { state.minute = 480; state.day++; }
+
+        // Progressive station & line expansion over time!
+        if (state.expansionIdx < EXPANSION_WAVES.length) {
+          state.expansionCd -= dt;
+          if (state.expansionCd <= 0) {
+            const w = EXPANSION_WAVES[state.expansionIdx++];
+            w.stations.forEach(id => {
+              state.unlockedStations.add(id);
+              addRing(id, '#38bdf8');
+            });
+            if (w.lineId) LINES.find(l => l.id === w.lineId).unlocked = true;
+            if (state.expansionIdx === 2 && state.rivals.length < 3) {
+              state.rivals.push({ name: '유비 물류', color: '#10b981', curId: 'yeouido', targetId: null, progress: 0 });
+            }
+            rebuildAdj();
+            addLog(w.msg);
+            state.expansionCd = 26;
+          }
+        }
+
+        // Animate line trains
+        for (const lt of lineTrains) {
+          if (!lt.line.unlocked) continue;
+          lt.prog += dt * 0.45 * lt.line.speed;
+          if (lt.prog >= 1) {
+            lt.prog = 0;
+            lt.idx = (lt.idx + 1) % (lt.line.nodes.length - 1);
+          }
+        }
+
+        // Events & Quests timers
+        if (state.activeEvent) {
+          state.activeEvent.remSec -= dt;
+          if (state.activeEvent.remSec <= 0) { state.activeEvent = null; eventCd = 18; renderUI(); }
+        } else {
+          eventCd -= dt;
+          if (eventCd <= 0) { triggerRandomEvent(); renderUI(); }
+        }
+        if (state.quest) {
+          state.quest.remSec -= dt;
+          if (state.quest.remSec <= 0) { state.quest = null; questCd = 15; renderUI(); }
+        } else {
+          questCd -= dt;
+          if (questCd <= 0) { spawnQuest(); renderUI(); }
+        }
+
+        // Visual effects decay
+        for (let i = state.floatingTexts.length - 1; i >= 0; i--) {
+          state.floatingTexts[i].life -= dt;
+          if (state.floatingTexts[i].life <= 0) state.floatingTexts.splice(i, 1);
+        }
+        for (let i = state.pulseRings.length - 1; i >= 0; i--) {
+          state.pulseRings[i].life -= dt;
+          if (state.pulseRings[i].life <= 0) state.pulseRings.splice(i, 1);
+        }
+        for (const k of Object.keys(state.shakeMap)) {
+          state.shakeMap[k] -= dt;
+          if (state.shakeMap[k] <= 0) delete state.shakeMap[k];
+        }
+
+        // Auto-dispatch idle couriers if enabled
+        if (state.autoDispatch && state.calls.length > 0) {
+          for (const c of [...state.calls]) {
+            if (!state.myCouriers.some(mc => mc.bag.length === 0)) break;
+            acceptCall(c);
+          }
+        }
+
+        // Update My Company Couriers (supports multi-parcel bag with cart!)
+        for (const mc of state.myCouriers) {
+          if (mc.bag.length === 0) continue;
+          const active = mc.bag[0];
+          if (!mc.targetId) {
+            if (mc.queue.length === 0) {
+              const goal = active.pickedUp ? active.toId : active.fromId;
+              mc.queue = findShortestPath(mc.curId, goal) || [];
+            }
+            if (mc.queue.length > 0) {
+              const step = mc.queue.shift();
+              mc.targetId = step.toId;
+              mc.stepLine = step.line;
+              mc.progress = 0;
+            }
+          } else {
+            const spd = (mc.stepLine ? mc.stepLine.speed : 1.0) * (state.gear.has('boots') ? 1.25 : 1.0);
+            mc.progress += dt * 0.65 * spd;
+            if (mc.progress >= 1) {
+              mc.curId = mc.targetId;
+              mc.targetId = null;
+              mc.progress = 0;
+              // Check all bag items at this station (pickups & dropoffs!)
+              for (let i = mc.bag.length - 1; i >= 0; i--) {
+                const it = mc.bag[i];
+                if (!it.pickedUp && it.fromId === mc.curId) {
+                  it.pickedUp = true;
+                  addFloat(mc.curId, '📦 픽업!', '#60a5fa');
+                }
+                if (it.pickedUp && it.toId === mc.curId) {
+                  const earned = Math.round(it.fare * state.combo * (state.ownedCastles.has(mc.curId) ? 1.2 : 1.0));
+                  state.cash += earned;
+                  state.debt = Math.max(0, state.debt - Math.round(earned * 0.5));
+                  state.combo = Math.min(2.5, +(state.combo + 0.1).toFixed(2));
+                  mc.bag.splice(i, 1);
+                  addFloat(mc.curId, `+${fmtMan(earned)}!`, '#34d399');
+                  addRing(mc.curId, '#f59e0b');
+                  addLog(`🎉 [${mc.name}] ${stById[mc.curId].name} 완료! +${fmtMan(earned)}`);
+                  if (state.quest) {
+                    state.quest.prog++;
+                    if (state.quest.prog >= state.quest.target) {
+                      state.cash += state.quest.reward;
+                      addFloat(mc.curId, `🏆 밀서 +${fmtMan(state.quest.reward)}!`, '#fcd34d');
+                      addLog(`🏆 [군령 밀서 달성!] +${fmtMan(state.quest.reward)}`);
+                      state.quest = null;
+                    }
+                  }
+                }
+              }
+              if (mc.bag.length > 0) {
+                const nextItem = mc.bag[0];
+                const nextGoal = nextItem.pickedUp ? nextItem.toId : nextItem.fromId;
+                mc.queue = findShortestPath(mc.curId, nextGoal) || [];
+              } else {
+                mc.queue = [];
+              }
+              renderUI();
+            }
+          }
+        }
+
+        // Calls expiration
+        for (let i = state.calls.length - 1; i >= 0; i--) {
+          state.calls[i].expiresSec -= dt;
+          if (state.calls[i].expiresSec <= 0) { state.calls.splice(i, 1); spawnCall(); }
+        }
+        const targetCap = targetCallCap();
+        while (state.calls.length < targetCap) spawnCall();
+
+        // Rivals
+        for (const r of state.rivals) {
+          if (!r.targetId) {
+            const edges = adj[r.curId] || [];
+            if (edges.length) r.targetId = edges[Math.floor(Math.random() * edges.length)].to;
+            r.progress = 0;
+          } else {
+            r.progress += dt * 0.45;
+            if (r.progress >= 1) {
+              r.curId = r.targetId; r.targetId = null; r.progress = 0;
+              const snatchIdx = state.calls.findIndex(c => c.fromId === r.curId);
+              if (snatchIdx >= 0 && Math.random() < 0.35) {
+                const sn = state.calls.splice(snatchIdx, 1)[0];
+                addLog(`⚡ ${r.name}가 [${stById[sn.fromId].name}] 콜 선점!`);
+                spawnCall(); renderUI();
+              }
+            }
+          }
+        }
+
+        draw();
+        requestAnimationFrame(loop);
+      }
+
+      for (let i = 0; i < 5; i++) spawnCall();
+      addLog('🏯 서울역에서 출발! 아무 역이나 눌러 경로를 예약하세요.');
+      renderUI();
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>

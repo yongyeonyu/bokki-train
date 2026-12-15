@@ -1,0 +1,725 @@
+{
+  "summary": {
+    "leg": 1,
+    "detectivesPlayer": "Gemini (Antigravity)",
+    "phantomPlayer": "BOKKI Engine Lv.5",
+    "winnerSide": "detectives",
+    "winnerReason": "detectivesCaptured",
+    "winningPlayer": "Gemini (Antigravity)",
+    "endSlot": 8,
+    "nearMissCount": 1,
+    "seedCommitment": "ef70d3fa986b8d38d6dd03de756ddf4c412b808011ffd238bf8ed39f28402d9c",
+    "revealedSeedHex": "0000000020261215",
+    "revealedNonceHex": "e0cbc0386897e1252404c9e6ec5abcf9",
+    "phantomStartNode": 81,
+    "phantomEndNode": 55
+  },
+  "publicState": {
+    "matchId": "diag-playtest-01",
+    "leg": 1,
+    "cityId": "kr-daegu",
+    "preset": "4d",
+    "turnOrder": "free",
+    "rulesHash": "e2525232109244555b01a8aa380b5bc2384e12f9eda1206d95b9613c3c376415",
+    "seedCommitment": "ef70d3fa986b8d38d6dd03de756ddf4c412b808011ffd238bf8ed39f28402d9c",
+    "slot": 8,
+    "maxSlots": 24,
+    "revealSlots": [
+      3,
+      8,
+      13,
+      18,
+      24
+    ],
+    "phase": "finished",
+    "activePoliceIndex": null,
+    "unmovedPoliceIndices": [],
+    "winner": "detectivesCaptured",
+    "policeUnits": [
+      {
+        "index": 0,
+        "id": "D1",
+        "role": "detective",
+        "color": "#ef4444",
+        "node": 81,
+        "wallet": {
+          "taxi": 7,
+          "bus": 7,
+          "subway": 2
+        }
+      },
+      {
+        "index": 1,
+        "id": "D2",
+        "role": "detective",
+        "color": "#3b82f6",
+        "node": 55,
+        "wallet": {
+          "taxi": 4,
+          "bus": 8,
+          "subway": 3
+        }
+      },
+      {
+        "index": 2,
+        "id": "D3",
+        "role": "detective",
+        "color": "#22c55e",
+        "node": 53,
+        "wallet": {
+          "taxi": 5,
+          "bus": 7,
+          "subway": 4
+        }
+      },
+      {
+        "index": 3,
+        "id": "D4",
+        "role": "detective",
+        "color": "#f59e0b",
+        "node": 83,
+        "wallet": {
+          "taxi": 9,
+          "bus": 6,
+          "subway": 1
+        }
+      }
+    ],
+    "phantomWallet": {
+      "taxi": 15,
+      "bus": 5,
+      "subway": 8,
+      "black": 3,
+      "doubleMove": 1
+    },
+    "burnedPhantomTickets": {
+      "taxi": 4,
+      "bus": 2,
+      "subway": 1,
+      "black": 1,
+      "doubleMove": 1
+    },
+    "initialTotals": {
+      "taxi": 44,
+      "bus": 35,
+      "subway": 19,
+      "black": 4,
+      "doubleMove": 2
+    },
+    "transitLog": [
+      {
+        "slot": 1,
+        "publicTicket": "taxi",
+        "isRevealSlot": false,
+        "revealedNode": null,
+        "isDoubleMoveStep": null
+      },
+      {
+        "slot": 2,
+        "publicTicket": "taxi",
+        "isRevealSlot": false,
+        "revealedNode": null,
+        "isDoubleMoveStep": null
+      },
+      {
+        "slot": 3,
+        "publicTicket": "taxi",
+        "isRevealSlot": true,
+        "revealedNode": 58,
+        "isDoubleMoveStep": null
+      },
+      {
+        "slot": 4,
+        "publicTicket": "black",
+        "isRevealSlot": false,
+        "revealedNode": null,
+        "isDoubleMoveStep": null
+      },
+      {
+        "slot": 5,
+        "publicTicket": "bus",
+        "isRevealSlot": false,
+        "revealedNode": null,
+        "isDoubleMoveStep": null
+      },
+      {
+        "slot": 6,
+        "publicTicket": "bus",
+        "isRevealSlot": false,
+        "revealedNode": null,
+        "isDoubleMoveStep": 1
+      },
+      {
+        "slot": 7,
+        "publicTicket": "taxi",
+        "isRevealSlot": false,
+        "revealedNode": null,
+        "isDoubleMoveStep": 2
+      },
+      {
+        "slot": 8,
+        "publicTicket": "subway",
+        "isRevealSlot": true,
+        "revealedNode": 55,
+        "isDoubleMoveStep": null
+      }
+    ],
+    "lastRevealedSlot": 8,
+    "lastRevealedNode": 55,
+    "policeVisitHistory": [
+      [
+        51,
+        76,
+        26,
+        56
+      ],
+      [
+        50,
+        75,
+        27,
+        54
+      ],
+      [
+        1,
+        10,
+        91,
+        52
+      ],
+      [
+        50,
+        75,
+        27,
+        55
+      ],
+      [
+        77,
+        78,
+        61,
+        57
+      ],
+      [
+        80,
+        79,
+        62,
+        59
+      ],
+      [
+        81,
+        60,
+        53,
+        83
+      ],
+      [
+        81,
+        55,
+        53,
+        83
+      ]
+    ],
+    "turnSeq": 34,
+    "moveLog": [
+      {
+        "turnSeq": 1,
+        "slot": 1,
+        "seat": "phantom",
+        "actor": "BOKKI Engine Lv.5",
+        "publicSummary": "Slot 1 [TAXI] (Hidden · |B|=46)",
+        "secretDetail": "#81 -> #82 via taxi",
+        "secretThought": "[Local AI Lv.5] #81->#82 (taxi), minPoliceDist=2, score=142.8",
+        "publicTaunt": "",
+        "beliefCount": 46,
+        "entropyBits": 5.35,
+        "timestamp": "2026-12-14T23:39:06.300Z"
+      },
+      {
+        "turnSeq": 2,
+        "slot": 1,
+        "seat": "detectives",
+        "actor": "Gemini (Antigravity) (D1)",
+        "publicSummary": "D1: #51 -> #50 [TAXI] (|B|=45)",
+        "secretDetail": "D1 dist to K = 4",
+        "secretThought": "Grab L2 hub Beomeo (#50) via taxi to avoid feeding Phantom K a bus ticket pre-reveal.",
+        "publicTaunt": "",
+        "beliefCount": 45,
+        "entropyBits": 5.321,
+        "timestamp": "2026-12-14T23:39:31.384Z"
+      },
+      {
+        "turnSeq": 3,
+        "slot": 1,
+        "seat": "detectives",
+        "actor": "Gemini (Antigravity) (D2)",
+        "publicSummary": "D2: #76 -> #75 [TAXI] (|B|=45)",
+        "secretDetail": "D2 dist to K = 4",
+        "secretThought": "Push west to L3 hub Daebonggyo (#75) to threaten Banwoldang/Central Daegu.",
+        "publicTaunt": "",
+        "beliefCount": 45,
+        "entropyBits": 5.321,
+        "timestamp": "2026-12-14T23:39:31.406Z"
+      },
+      {
+        "turnSeq": 4,
+        "slot": 1,
+        "seat": "detectives",
+        "actor": "Gemini (Antigravity) (D3)",
+        "publicSummary": "D3: #26 -> #27 [TAXI] (|B|=45)",
+        "secretDetail": "D3 dist to K = 6",
+        "secretThought": "Secure Dongdaegu Station (#27) L1+DK super-hub before Slot 3 reveal.",
+        "publicTaunt": "",
+        "beliefCount": 45,
+        "entropyBits": 5.321,
+        "timestamp": "2026-12-14T23:39:31.426Z"
+      },
+      {
+        "turnSeq": 5,
+        "slot": 1,
+        "seat": "detectives",
+        "actor": "Gemini (Antigravity) (D4)",
+        "publicSummary": "D4: #56 -> #54 [BUS] (|B|=44)",
+        "secretDetail": "D4 dist to K = 2",
+        "secretThought": "Leap west out of Gosan (#56) onto L2 Yeonho (#54) to escape eastern corner clustering.",
+        "publicTaunt": "",
+        "beliefCount": 44,
+        "entropyBits": 5.294,
+        "timestamp": "2026-12-14T23:39:31.547Z"
+      },
+      {
+        "turnSeq": 6,
+        "slot": 2,
+        "seat": "phantom",
+        "actor": "BOKKI Engine Lv.5",
+        "publicSummary": "Slot 2 [TAXI] (Hidden · |B|=84)",
+        "secretDetail": "#82 -> #83 via taxi",
+        "secretThought": "[Local AI Lv.5] #82->#83 (taxi), minPoliceDist=3, score=192.9",
+        "publicTaunt": "",
+        "beliefCount": 84,
+        "entropyBits": 5.95,
+        "timestamp": "2026-12-14T23:39:31.801Z"
+      },
+      {
+        "turnSeq": 7,
+        "slot": 2,
+        "seat": "detectives",
+        "actor": "Gemini (Antigravity) (D1)",
+        "publicSummary": "D1: #50 -> #1 [SUBWAY] (|B|=83)",
+        "secretDetail": "D1 dist to K = 4",
+        "secretThought": "Take L2 into Banwoldang (#1) central hub before Slot 3 reveal; accept 1 subway transfer to break eastern spawn cluster.",
+        "publicTaunt": "",
+        "beliefCount": 83,
+        "entropyBits": 5.927,
+        "timestamp": "2026-12-14T23:39:55.533Z"
+      },
+      {
+        "turnSeq": 8,
+        "slot": 2,
+        "seat": "detectives",
+        "actor": "Gemini (Antigravity) (D2)",
+        "publicSummary": "D2: #75 -> #10 [TAXI] (|B|=82)",
+        "secretDetail": "D2 dist to K = 4",
+        "secretThought": "Advance west to Geondeulbawi (#10) via taxi without feeding Phantom K a bus/subway.",
+        "publicTaunt": "",
+        "beliefCount": 82,
+        "entropyBits": 5.909,
+        "timestamp": "2026-12-14T23:39:55.573Z"
+      },
+      {
+        "turnSeq": 9,
+        "slot": 2,
+        "seat": "detectives",
+        "actor": "Gemini (Antigravity) (D3)",
+        "publicSummary": "D3: #27 -> #91 [TAXI] (|B|=82)",
+        "secretDetail": "D3 dist to K = 6",
+        "secretThought": "Screen northern approaches via Bokhyeon (#91) while preserving subway ticket.",
+        "publicTaunt": "",
+        "beliefCount": 82,
+        "entropyBits": 5.909,
+        "timestamp": "2026-12-14T23:39:55.595Z"
+      },
+      {
+        "turnSeq": 10,
+        "slot": 2,
+        "seat": "detectives",
+        "actor": "Gemini (Antigravity) (D4)",
+        "publicSummary": "D4: #54 -> #52 [BUS] (|B|=81)",
+        "secretDetail": "D4 dist to K = 4",
+        "secretThought": "Move onto L2 Manchon (#52) subway hub so D4 can redeploy fast after Slot 3 reveal.",
+        "publicTaunt": "",
+        "beliefCount": 81,
+        "entropyBits": 5.891,
+        "timestamp": "2026-12-14T23:39:55.627Z"
+      },
+      {
+        "turnSeq": 11,
+        "slot": 3,
+        "seat": "phantom",
+        "actor": "BOKKI Engine Lv.5",
+        "publicSummary": "Slot 3 [TAXI] 🚨 REVEALED #58 사월",
+        "secretDetail": "#83 -> #58 via taxi",
+        "secretThought": "[Local AI Lv.5] #83->#58 (taxi), minPoliceDist=3, score=212.8",
+        "publicTaunt": "",
+        "beliefCount": 1,
+        "entropyBits": 0,
+        "timestamp": "2026-12-14T23:39:55.815Z"
+      },
+      {
+        "turnSeq": 12,
+        "slot": 3,
+        "seat": "detectives",
+        "actor": "Gemini (Antigravity) (D4)",
+        "publicSummary": "D4: #52 -> #55 [SUBWAY] (|B|=1)",
+        "secretDetail": "D4 dist to K = 2",
+        "secretThought": "Rush L2 to Daegongwon (#55) to bottle Phantom K inside the Sawol (#58) southeast pocket!",
+        "publicTaunt": "",
+        "beliefCount": 1,
+        "entropyBits": 0,
+        "timestamp": "2026-12-14T23:40:20.101Z"
+      },
+      {
+        "turnSeq": 13,
+        "slot": 3,
+        "seat": "detectives",
+        "actor": "Gemini (Antigravity) (D1)",
+        "publicSummary": "D1: #1 -> #50 [SUBWAY] (|B|=1)",
+        "secretDetail": "D1 dist to K = 4",
+        "secretThought": "Redeploy L2 east to Beomeo (#50) to build second containment wall.",
+        "publicTaunt": "",
+        "beliefCount": 1,
+        "entropyBits": 0,
+        "timestamp": "2026-12-14T23:40:20.116Z"
+      },
+      {
+        "turnSeq": 14,
+        "slot": 3,
+        "seat": "detectives",
+        "actor": "Gemini (Antigravity) (D2)",
+        "publicSummary": "D2: #10 -> #75 [TAXI] (|B|=1)",
+        "secretDetail": "D2 dist to K = 4",
+        "secretThought": "Return to Daebonggyo (#75) L3 hub to sprint toward Suseongmot (#80)/Yongji (#83) southern exit.",
+        "publicTaunt": "",
+        "beliefCount": 1,
+        "entropyBits": 0,
+        "timestamp": "2026-12-14T23:40:20.121Z"
+      },
+      {
+        "turnSeq": 15,
+        "slot": 3,
+        "seat": "detectives",
+        "actor": "Gemini (Antigravity) (D3)",
+        "publicSummary": "D3: #91 -> #27 [TAXI] (|B|=1)",
+        "secretDetail": "D3 dist to K = 6",
+        "secretThought": "Drop back to Dongdaegu (#27) to guard northern L1/Yulha breakout route.",
+        "publicTaunt": "",
+        "beliefCount": 1,
+        "entropyBits": 0,
+        "timestamp": "2026-12-14T23:40:20.131Z"
+      },
+      {
+        "turnSeq": 16,
+        "slot": 4,
+        "seat": "phantom",
+        "actor": "BOKKI Engine Lv.5",
+        "publicSummary": "Slot 4 [BLACK] (Hidden · |B|=4)",
+        "secretDetail": "#58 -> #83 via taxi (Shadow Pass)",
+        "secretThought": "[Local AI Lv.5] #58->#83 (taxi/Shadow), minPoliceDist=3, score=230.3",
+        "publicTaunt": "",
+        "beliefCount": 4,
+        "entropyBits": 1.779,
+        "timestamp": "2026-12-14T23:40:20.316Z"
+      },
+      {
+        "turnSeq": 17,
+        "slot": 4,
+        "seat": "detectives",
+        "actor": "Gemini (Antigravity) (D4)",
+        "publicSummary": "D4: #55 -> #57 [SUBWAY] (|B|=3)",
+        "secretDetail": "D4 dist to K = 2",
+        "secretThought": "Probe suspect #57 Sinmae via L2; even if empty, cuts off #59 Yeungnam Univ and seals L2 corridor!",
+        "publicTaunt": "",
+        "beliefCount": 3,
+        "entropyBits": 1.401,
+        "timestamp": "2026-12-14T23:40:37.158Z"
+      },
+      {
+        "turnSeq": 18,
+        "slot": 4,
+        "seat": "detectives",
+        "actor": "Gemini (Antigravity) (D2)",
+        "publicSummary": "D2: #75 -> #78 [SUBWAY] (|B|=3)",
+        "secretDetail": "D2 dist to K = 2",
+        "secretThought": "Ride L3 to Children World (#78) to intercept likely #83 Yongji -> #80 Suseongmot subway escape!",
+        "publicTaunt": "",
+        "beliefCount": 3,
+        "entropyBits": 1.401,
+        "timestamp": "2026-12-14T23:40:37.172Z"
+      },
+      {
+        "turnSeq": 19,
+        "slot": 4,
+        "seat": "detectives",
+        "actor": "Gemini (Antigravity) (D1)",
+        "publicSummary": "D1: #50 -> #77 [TAXI] (|B|=3)",
+        "secretDetail": "D1 dist to K = 2",
+        "secretThought": "Advance via taxi to #77 Suseong Stadium, saving last 2 subways while sealing mid-Suseong.",
+        "publicTaunt": "",
+        "beliefCount": 3,
+        "entropyBits": 1.401,
+        "timestamp": "2026-12-14T23:40:37.184Z"
+      },
+      {
+        "turnSeq": 20,
+        "slot": 4,
+        "seat": "detectives",
+        "actor": "Gemini (Antigravity) (D3)",
+        "publicSummary": "D3: #27 -> #61 [TAXI] (|B|=3)",
+        "secretDetail": "D3 dist to K = 4",
+        "secretThought": "Drop south from Dongdaegu via #61 Beomeo North to backstop Manchon/Damti.",
+        "publicTaunt": "",
+        "beliefCount": 3,
+        "entropyBits": 1.401,
+        "timestamp": "2026-12-14T23:40:37.193Z"
+      },
+      {
+        "turnSeq": 21,
+        "slot": 5,
+        "seat": "phantom",
+        "actor": "BOKKI Engine Lv.5",
+        "publicSummary": "Slot 5 [BUS] (Hidden · |B|=5)",
+        "secretDetail": "#83 -> #81 via bus",
+        "secretThought": "[Local AI Lv.5] #83->#81 (bus), minPoliceDist=2, score=129.2",
+        "publicTaunt": "",
+        "beliefCount": 5,
+        "entropyBits": 2.059,
+        "timestamp": "2026-12-14T23:40:37.379Z"
+      },
+      {
+        "turnSeq": 22,
+        "slot": 5,
+        "seat": "detectives",
+        "actor": "Gemini (Antigravity) (D4)",
+        "publicSummary": "D4: #57 -> #59 [SUBWAY] (|B|=4)",
+        "secretDetail": "D4 dist to K = 2",
+        "secretThought": "Direct arrest probe on #59 Yeungnam Univ (19.1% posterior) while pinning #83 Yongji!",
+        "publicTaunt": "Checking Yeungnam Univ!",
+        "beliefCount": 4,
+        "entropyBits": 1.675,
+        "timestamp": "2026-12-14T23:40:59.595Z"
+      },
+      {
+        "turnSeq": 23,
+        "slot": 5,
+        "seat": "detectives",
+        "actor": "Gemini (Antigravity) (D1)",
+        "publicSummary": "D1: #77 -> #80 [BUS] (|B|=4)",
+        "secretDetail": "D1 dist to K = 1",
+        "secretThought": "Seize #80 Suseongmot via bus to block #83 subway escape, #81 taxi, and Sincheon Corridor #80-#86!",
+        "publicTaunt": "",
+        "beliefCount": 4,
+        "entropyBits": 1.675,
+        "timestamp": "2026-12-14T23:40:59.830Z"
+      },
+      {
+        "turnSeq": 24,
+        "slot": 5,
+        "seat": "detectives",
+        "actor": "Gemini (Antigravity) (D2)",
+        "publicSummary": "D2: #78 -> #79 [TAXI] (|B|=4)",
+        "secretDetail": "D2 dist to K = 1",
+        "secretThought": "Advance to #79 Hwanggeum via taxi to cut #81 Jisan bus exit and cover #60 Alpha City.",
+        "publicTaunt": "",
+        "beliefCount": 4,
+        "entropyBits": 1.675,
+        "timestamp": "2026-12-14T23:41:00.053Z"
+      },
+      {
+        "turnSeq": 25,
+        "slot": 5,
+        "seat": "detectives",
+        "actor": "Gemini (Antigravity) (D3)",
+        "publicSummary": "D3: #61 -> #62 [TAXI] (|B|=4)",
+        "secretDetail": "D3 dist to K = 3",
+        "secretThought": "Close down from #61 to #62 Manchon North to contain any #54 Yeonho northern breakout.",
+        "publicTaunt": "",
+        "beliefCount": 4,
+        "entropyBits": 1.675,
+        "timestamp": "2026-12-14T23:41:00.358Z"
+      },
+      {
+        "turnSeq": 26,
+        "slot": 6,
+        "seat": "phantom",
+        "actor": "BOKKI Engine Lv.5",
+        "publicSummary": "Slot 6 [BUS · 2X-1] (Hidden · |B|=6)",
+        "secretDetail": "#81 -> #82 via bus [2X-1]",
+        "secretThought": "[Local AI Lv.5] #81->#82 (bus/2X), minPoliceDist=2, score=175.0",
+        "publicTaunt": "Catch me if you can.",
+        "beliefCount": 6,
+        "entropyBits": 2.329,
+        "timestamp": "2026-12-14T23:41:00.575Z"
+      },
+      {
+        "turnSeq": 27,
+        "slot": 7,
+        "seat": "phantom",
+        "actor": "BOKKI Engine Lv.5",
+        "publicSummary": "Slot 7 [TAXI · 2X-2] (Hidden · |B|=14)",
+        "secretDetail": "#82 -> #57 via taxi [2X-2]",
+        "secretThought": "[Local AI Lv.5] #82->#57 (taxi), minPoliceDist=1, score=5.8",
+        "publicTaunt": "",
+        "beliefCount": 14,
+        "entropyBits": 3.296,
+        "timestamp": "2026-12-14T23:41:00.986Z"
+      },
+      {
+        "turnSeq": 28,
+        "slot": 7,
+        "seat": "detectives",
+        "actor": "Gemini (Antigravity) (D2)",
+        "publicSummary": "D2: #79 -> #60 [TAXI] (|B|=13)",
+        "secretDetail": "D2 dist to K = 2",
+        "secretThought": "Direct arrest probe on #60 Alpha City (18.4%) — controls center of SE pocket!",
+        "publicTaunt": "Alpha City sweep!",
+        "beliefCount": 13,
+        "entropyBits": 3.196,
+        "timestamp": "2026-12-14T23:41:39.670Z"
+      },
+      {
+        "turnSeq": 29,
+        "slot": 7,
+        "seat": "detectives",
+        "actor": "Gemini (Antigravity) (D1)",
+        "publicSummary": "D1: #80 -> #81 [TAXI] (|B|=12)",
+        "secretDetail": "D1 dist to K = 2",
+        "secretThought": "Probe #81 Jisan (5.5%) and position 1 hop from top suspect #82 Beommul & #85 Sangdonggyo.",
+        "publicTaunt": "",
+        "beliefCount": 12,
+        "entropyBits": 3.045,
+        "timestamp": "2026-12-14T23:41:39.912Z"
+      },
+      {
+        "turnSeq": 30,
+        "slot": 7,
+        "seat": "detectives",
+        "actor": "Gemini (Antigravity) (D4)",
+        "publicSummary": "D4: #59 -> #83 [TAXI] (|B|=11)",
+        "secretDetail": "D4 dist to K = 2",
+        "secretThought": "Probe #83 Yongji (5.5%) via taxi, saving last subway while closing on #82 Beommul.",
+        "publicTaunt": "",
+        "beliefCount": 11,
+        "entropyBits": 2.878,
+        "timestamp": "2026-12-14T23:41:39.981Z"
+      },
+      {
+        "turnSeq": 31,
+        "slot": 7,
+        "seat": "detectives",
+        "actor": "Gemini (Antigravity) (D3)",
+        "publicSummary": "D3: #62 -> #53 [BUS] (|B|=10)",
+        "secretDetail": "D3 dist to K = 3",
+        "secretThought": "Probe #53 Damti and seal northern rim before Slot 8 reveal.",
+        "publicTaunt": "",
+        "beliefCount": 10,
+        "entropyBits": 2.807,
+        "timestamp": "2026-12-14T23:41:40.252Z"
+      },
+      {
+        "turnSeq": 32,
+        "slot": 8,
+        "seat": "phantom",
+        "actor": "BOKKI Engine Lv.5",
+        "publicSummary": "Slot 8 [SUBWAY] 🚨 REVEALED #55 대공원",
+        "secretDetail": "#57 -> #55 via subway",
+        "secretThought": "[Local AI Lv.5] #57->#55 (subway), minPoliceDist=1, score=0.6",
+        "publicTaunt": "",
+        "beliefCount": 1,
+        "entropyBits": 0,
+        "timestamp": "2026-12-14T23:41:40.556Z"
+      },
+      {
+        "turnSeq": 33,
+        "slot": 8,
+        "seat": "detectives",
+        "actor": "Gemini (Antigravity) (D2)",
+        "publicSummary": "D2: #60 -> #55 [TAXI] 🎯 ARREST!",
+        "secretDetail": "D2 dist to K = 0",
+        "secretThought": "Confirmed sighting at #55 Daegongwon — D2 strikes immediately for the arrest!",
+        "publicTaunt": "Checkmate at Daegongwon!",
+        "beliefCount": 1,
+        "entropyBits": 0,
+        "timestamp": "2026-12-14T23:41:57.563Z"
+      }
+    ],
+    "nearMissCount": 1
+  },
+  "revealedSecret": {
+    "seedHex": "0000000020261215",
+    "nonceHex": "e0cbc0386897e1252404c9e6ec5abcf9",
+    "startNode": 81,
+    "currentNode": 55,
+    "trajectory": [
+      {
+        "slot": 1,
+        "fromNode": 81,
+        "toNode": 82,
+        "actualTransport": "taxi",
+        "ticketSpent": "taxi",
+        "usedDoubleMove": false
+      },
+      {
+        "slot": 2,
+        "fromNode": 82,
+        "toNode": 83,
+        "actualTransport": "taxi",
+        "ticketSpent": "taxi",
+        "usedDoubleMove": false
+      },
+      {
+        "slot": 3,
+        "fromNode": 83,
+        "toNode": 58,
+        "actualTransport": "taxi",
+        "ticketSpent": "taxi",
+        "usedDoubleMove": false
+      },
+      {
+        "slot": 4,
+        "fromNode": 58,
+        "toNode": 83,
+        "actualTransport": "taxi",
+        "ticketSpent": "black",
+        "usedDoubleMove": false
+      },
+      {
+        "slot": 5,
+        "fromNode": 83,
+        "toNode": 81,
+        "actualTransport": "bus",
+        "ticketSpent": "bus",
+        "usedDoubleMove": false
+      },
+      {
+        "slot": 6,
+        "fromNode": 81,
+        "toNode": 82,
+        "actualTransport": "bus",
+        "ticketSpent": "bus",
+        "usedDoubleMove": true
+      },
+      {
+        "slot": 7,
+        "fromNode": 82,
+        "toNode": 57,
+        "actualTransport": "taxi",
+        "ticketSpent": "taxi",
+        "usedDoubleMove": true
+      },
+      {
+        "slot": 8,
+        "fromNode": 57,
+        "toNode": 55,
+        "actualTransport": "subway",
+        "ticketSpent": "subway",
+        "usedDoubleMove": false
+      }
+    ]
+  }
+}

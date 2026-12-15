@@ -1,0 +1,3666 @@
+{
+  "cityId": "kr-daegu",
+  "version": "2.0.0",
+  "nameKo": "대구 메트로 1983",
+  "nameEn": "Daegu Metro 1983",
+  "canvasWidth": 1024,
+  "canvasHeight": 1024,
+  "revealSlots": [
+    3,
+    8,
+    13,
+    18,
+    24
+  ],
+  "maxSlots": 24,
+  "corridorNameKo": "신천대로 급행 회랑",
+  "corridorNameEn": "Sincheon Expressway Corridor",
+  "startCardPool": [
+    4,
+    9,
+    14,
+    18,
+    22,
+    26,
+    30,
+    34,
+    38,
+    44,
+    49,
+    51,
+    56,
+    64,
+    67,
+    70,
+    76,
+    81
+  ],
+  "nodes": [
+    {
+      "id": 1,
+      "nameKo": "반월당",
+      "nameEn": "Banwoldang",
+      "x": 512,
+      "y": 520,
+      "zone": "중구",
+      "metroLines": [
+        "L1",
+        "L2"
+      ],
+      "availableTransports": [
+        "bus",
+        "subway",
+        "taxi"
+      ],
+      "landmarkId": "lm_banwoldang"
+    },
+    {
+      "id": 2,
+      "nameKo": "청라언덕",
+      "nameEn": "Cheongna Hill",
+      "x": 432,
+      "y": 520,
+      "zone": "중구",
+      "metroLines": [
+        "L2",
+        "L3"
+      ],
+      "availableTransports": [
+        "bus",
+        "subway",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 3,
+      "nameKo": "명덕",
+      "nameEn": "Myeongdeok",
+      "x": 488,
+      "y": 592,
+      "zone": "중구",
+      "metroLines": [
+        "L1",
+        "L3"
+      ],
+      "availableTransports": [
+        "bus",
+        "subway",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 4,
+      "nameKo": "중앙로",
+      "nameEn": "Jungangno",
+      "x": 520,
+      "y": 456,
+      "zone": "중구",
+      "metroLines": [
+        "L1"
+      ],
+      "availableTransports": [
+        "bus",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 5,
+      "nameKo": "대구역",
+      "nameEn": "Daegu Station",
+      "x": 528,
+      "y": 396,
+      "zone": "북구",
+      "metroLines": [
+        "L1",
+        "DK"
+      ],
+      "availableTransports": [
+        "bus",
+        "subway",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 6,
+      "nameKo": "동성로",
+      "nameEn": "Dongseongno",
+      "x": 568,
+      "y": 488,
+      "zone": "중구",
+      "metroLines": [],
+      "availableTransports": [
+        "bus",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 7,
+      "nameKo": "경대병원",
+      "nameEn": "KNU Hospital",
+      "x": 584,
+      "y": 536,
+      "zone": "중구",
+      "metroLines": [
+        "L2"
+      ],
+      "availableTransports": [
+        "bus",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 8,
+      "nameKo": "서문시장",
+      "nameEn": "Seomun Market",
+      "x": 384,
+      "y": 472,
+      "zone": "중구",
+      "metroLines": [
+        "L3"
+      ],
+      "availableTransports": [
+        "bus",
+        "subway",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 9,
+      "nameKo": "남산",
+      "nameEn": "Namsan",
+      "x": 448,
+      "y": 568,
+      "zone": "중구",
+      "metroLines": [
+        "L3"
+      ],
+      "availableTransports": [
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 10,
+      "nameKo": "건들바위",
+      "nameEn": "Geondeulbawi",
+      "x": 544,
+      "y": 608,
+      "zone": "중구",
+      "metroLines": [
+        "L3"
+      ],
+      "availableTransports": [
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 11,
+      "nameKo": "달성공원",
+      "nameEn": "Dalseong Park",
+      "x": 388,
+      "y": 412,
+      "zone": "중구",
+      "metroLines": [
+        "L3"
+      ],
+      "availableTransports": [
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 12,
+      "nameKo": "교대",
+      "nameEn": "Natl Univ Edu",
+      "x": 456,
+      "y": 652,
+      "zone": "남구",
+      "metroLines": [
+        "L1"
+      ],
+      "availableTransports": [
+        "bus",
+        "subway",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 13,
+      "nameKo": "영대병원",
+      "nameEn": "Yeungnam Hosp",
+      "x": 412,
+      "y": 688,
+      "zone": "남구",
+      "metroLines": [
+        "L1"
+      ],
+      "availableTransports": [
+        "bus",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 14,
+      "nameKo": "현충로",
+      "nameEn": "Hyeonchungno",
+      "x": 368,
+      "y": 720,
+      "zone": "남구",
+      "metroLines": [
+        "L1"
+      ],
+      "availableTransports": [
+        "bus",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 15,
+      "nameKo": "안지랑",
+      "nameEn": "Anjirang",
+      "x": 320,
+      "y": 744,
+      "zone": "남구",
+      "metroLines": [
+        "L1"
+      ],
+      "availableTransports": [
+        "bus",
+        "subway",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 16,
+      "nameKo": "대명",
+      "nameEn": "Daemyeong",
+      "x": 272,
+      "y": 764,
+      "zone": "남구",
+      "metroLines": [
+        "L1"
+      ],
+      "availableTransports": [
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 17,
+      "nameKo": "서부정류장",
+      "nameEn": "Seobu Terminal",
+      "x": 224,
+      "y": 728,
+      "zone": "남구",
+      "metroLines": [
+        "L1"
+      ],
+      "availableTransports": [
+        "bus",
+        "subway",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 18,
+      "nameKo": "송현",
+      "nameEn": "Songhyeon",
+      "x": 192,
+      "y": 780,
+      "zone": "달서구",
+      "metroLines": [
+        "L1"
+      ],
+      "availableTransports": [
+        "bus",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 19,
+      "nameKo": "월촌",
+      "nameEn": "Wolchon",
+      "x": 168,
+      "y": 828,
+      "zone": "달서구",
+      "metroLines": [
+        "L1"
+      ],
+      "availableTransports": [
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 20,
+      "nameKo": "상인",
+      "nameEn": "Sangin",
+      "x": 156,
+      "y": 880,
+      "zone": "달서구",
+      "metroLines": [
+        "L1"
+      ],
+      "availableTransports": [
+        "bus",
+        "subway",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 21,
+      "nameKo": "월배",
+      "nameEn": "Wolbae",
+      "x": 116,
+      "y": 908,
+      "zone": "달서구",
+      "metroLines": [
+        "L1"
+      ],
+      "availableTransports": [
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 22,
+      "nameKo": "진천",
+      "nameEn": "Jincheon",
+      "x": 84,
+      "y": 868,
+      "zone": "달서구",
+      "metroLines": [
+        "L1"
+      ],
+      "availableTransports": [
+        "bus",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 23,
+      "nameKo": "대곡",
+      "nameEn": "Daegok",
+      "x": 80,
+      "y": 924,
+      "zone": "달서구",
+      "metroLines": [
+        "L1"
+      ],
+      "availableTransports": [
+        "subway",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 24,
+      "nameKo": "성당못",
+      "nameEn": "Seongdangmot",
+      "x": 280,
+      "y": 684,
+      "zone": "달서구",
+      "metroLines": [],
+      "availableTransports": [
+        "bus",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 25,
+      "nameKo": "칠성시장",
+      "nameEn": "Chilseong Mkt",
+      "x": 576,
+      "y": 368,
+      "zone": "북구",
+      "metroLines": [
+        "L1"
+      ],
+      "availableTransports": [
+        "bus",
+        "corridor",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 26,
+      "nameKo": "신천",
+      "nameEn": "Sincheon",
+      "x": 632,
+      "y": 424,
+      "zone": "동구",
+      "metroLines": [
+        "L1"
+      ],
+      "availableTransports": [
+        "bus",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 27,
+      "nameKo": "동대구역",
+      "nameEn": "Dongdaegu KTX",
+      "x": 696,
+      "y": 408,
+      "zone": "동구",
+      "metroLines": [
+        "L1",
+        "DK"
+      ],
+      "availableTransports": [
+        "bus",
+        "subway",
+        "taxi"
+      ],
+      "landmarkId": "lm_dongdaegu_ktx"
+    },
+    {
+      "id": 28,
+      "nameKo": "동구청",
+      "nameEn": "Dong-gu Office",
+      "x": 752,
+      "y": 384,
+      "zone": "동구",
+      "metroLines": [
+        "L1"
+      ],
+      "availableTransports": [
+        "bus",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 29,
+      "nameKo": "아양교",
+      "nameEn": "Ayanggyo",
+      "x": 784,
+      "y": 332,
+      "zone": "동구",
+      "metroLines": [
+        "L1"
+      ],
+      "availableTransports": [
+        "bus",
+        "subway",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 30,
+      "nameKo": "동촌",
+      "nameEn": "Dongchon",
+      "x": 832,
+      "y": 356,
+      "zone": "동구",
+      "metroLines": [
+        "L1"
+      ],
+      "availableTransports": [
+        "bus",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 31,
+      "nameKo": "해안",
+      "nameEn": "Haean",
+      "x": 872,
+      "y": 388,
+      "zone": "동구",
+      "metroLines": [
+        "L1"
+      ],
+      "availableTransports": [
+        "bus",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 32,
+      "nameKo": "방촌",
+      "nameEn": "Bangchon",
+      "x": 904,
+      "y": 424,
+      "zone": "동구",
+      "metroLines": [
+        "L1"
+      ],
+      "availableTransports": [
+        "bus",
+        "subway",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 33,
+      "nameKo": "용계",
+      "nameEn": "Yonggye",
+      "x": 936,
+      "y": 464,
+      "zone": "동구",
+      "metroLines": [
+        "L1"
+      ],
+      "availableTransports": [
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 34,
+      "nameKo": "율하",
+      "nameEn": "Yulha",
+      "x": 944,
+      "y": 520,
+      "zone": "동구",
+      "metroLines": [
+        "L1"
+      ],
+      "availableTransports": [
+        "bus",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 35,
+      "nameKo": "반야월",
+      "nameEn": "Banyawol",
+      "x": 948,
+      "y": 392,
+      "zone": "동구",
+      "metroLines": [
+        "L1"
+      ],
+      "availableTransports": [
+        "bus",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 36,
+      "nameKo": "안심",
+      "nameEn": "Ansim",
+      "x": 956,
+      "y": 336,
+      "zone": "동구",
+      "metroLines": [
+        "L1"
+      ],
+      "availableTransports": [
+        "bus",
+        "subway",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 37,
+      "nameKo": "반고개",
+      "nameEn": "Bangogae",
+      "x": 364,
+      "y": 540,
+      "zone": "서구",
+      "metroLines": [
+        "L2"
+      ],
+      "availableTransports": [
+        "bus",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 38,
+      "nameKo": "내당",
+      "nameEn": "Naedang",
+      "x": 316,
+      "y": 548,
+      "zone": "서구",
+      "metroLines": [
+        "L2"
+      ],
+      "availableTransports": [
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 39,
+      "nameKo": "두류",
+      "nameEn": "Duryu",
+      "x": 272,
+      "y": 564,
+      "zone": "달서구",
+      "metroLines": [
+        "L2"
+      ],
+      "availableTransports": [
+        "bus",
+        "subway",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 40,
+      "nameKo": "이월드",
+      "nameEn": "83 Tower",
+      "x": 316,
+      "y": 616,
+      "zone": "달서구",
+      "metroLines": [],
+      "availableTransports": [
+        "bus",
+        "taxi"
+      ],
+      "landmarkId": "lm_83tower"
+    },
+    {
+      "id": 41,
+      "nameKo": "감삼",
+      "nameEn": "Gamsam",
+      "x": 224,
+      "y": 568,
+      "zone": "달서구",
+      "metroLines": [
+        "L2"
+      ],
+      "availableTransports": [
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 42,
+      "nameKo": "죽전",
+      "nameEn": "Jukjeon",
+      "x": 180,
+      "y": 560,
+      "zone": "달서구",
+      "metroLines": [
+        "L2"
+      ],
+      "availableTransports": [
+        "bus",
+        "subway",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 43,
+      "nameKo": "용산",
+      "nameEn": "Yongsan",
+      "x": 136,
+      "y": 548,
+      "zone": "달서구",
+      "metroLines": [
+        "L2"
+      ],
+      "availableTransports": [
+        "bus",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 44,
+      "nameKo": "이곡",
+      "nameEn": "Igok",
+      "x": 104,
+      "y": 592,
+      "zone": "달서구",
+      "metroLines": [
+        "L2"
+      ],
+      "availableTransports": [
+        "bus",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 45,
+      "nameKo": "성서산단",
+      "nameEn": "Seongseo Ind",
+      "x": 88,
+      "y": 648,
+      "zone": "달서구",
+      "metroLines": [
+        "L2"
+      ],
+      "availableTransports": [
+        "bus",
+        "subway",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 46,
+      "nameKo": "계명대",
+      "nameEn": "Keimyung Univ",
+      "x": 76,
+      "y": 548,
+      "zone": "달서구",
+      "metroLines": [
+        "L2"
+      ],
+      "availableTransports": [
+        "bus",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 47,
+      "nameKo": "강창",
+      "nameEn": "Gangchang",
+      "x": 68,
+      "y": 488,
+      "zone": "달서구",
+      "metroLines": [
+        "L2"
+      ],
+      "availableTransports": [
+        "bus",
+        "subway",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 48,
+      "nameKo": "본리네거리",
+      "nameEn": "Bonni",
+      "x": 220,
+      "y": 648,
+      "zone": "달서구",
+      "metroLines": [],
+      "availableTransports": [
+        "bus",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 49,
+      "nameKo": "대구은행",
+      "nameEn": "DGB Station",
+      "x": 648,
+      "y": 544,
+      "zone": "수성구",
+      "metroLines": [
+        "L2"
+      ],
+      "availableTransports": [
+        "bus",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 50,
+      "nameKo": "범어",
+      "nameEn": "Beomeo",
+      "x": 712,
+      "y": 548,
+      "zone": "수성구",
+      "metroLines": [
+        "L2"
+      ],
+      "availableTransports": [
+        "bus",
+        "subway",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 51,
+      "nameKo": "수성구청",
+      "nameEn": "Suseong Office",
+      "x": 768,
+      "y": 556,
+      "zone": "수성구",
+      "metroLines": [
+        "L2"
+      ],
+      "availableTransports": [
+        "bus",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 52,
+      "nameKo": "만촌",
+      "nameEn": "Manchon",
+      "x": 820,
+      "y": 568,
+      "zone": "수성구",
+      "metroLines": [
+        "L2"
+      ],
+      "availableTransports": [
+        "bus",
+        "subway",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 53,
+      "nameKo": "담티",
+      "nameEn": "Damti",
+      "x": 860,
+      "y": 608,
+      "zone": "수성구",
+      "metroLines": [
+        "L2"
+      ],
+      "availableTransports": [
+        "bus",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 54,
+      "nameKo": "연호",
+      "nameEn": "Yeonho",
+      "x": 896,
+      "y": 656,
+      "zone": "수성구",
+      "metroLines": [
+        "L2"
+      ],
+      "availableTransports": [
+        "bus",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 55,
+      "nameKo": "대공원",
+      "nameEn": "Grand Park",
+      "x": 916,
+      "y": 708,
+      "zone": "수성구",
+      "metroLines": [
+        "L2"
+      ],
+      "availableTransports": [
+        "bus",
+        "subway",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 56,
+      "nameKo": "고산",
+      "nameEn": "Gosan",
+      "x": 936,
+      "y": 760,
+      "zone": "수성구",
+      "metroLines": [
+        "L2"
+      ],
+      "availableTransports": [
+        "bus",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 57,
+      "nameKo": "신매",
+      "nameEn": "Sinmae",
+      "x": 944,
+      "y": 816,
+      "zone": "수성구",
+      "metroLines": [
+        "L2"
+      ],
+      "availableTransports": [
+        "subway",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 58,
+      "nameKo": "사월",
+      "nameEn": "Sawol",
+      "x": 948,
+      "y": 872,
+      "zone": "수성구",
+      "metroLines": [
+        "L2"
+      ],
+      "availableTransports": [
+        "bus",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 59,
+      "nameKo": "영남대",
+      "nameEn": "Yeungnam Univ",
+      "x": 948,
+      "y": 928,
+      "zone": "경산",
+      "metroLines": [
+        "L2"
+      ],
+      "availableTransports": [
+        "bus",
+        "subway",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 60,
+      "nameKo": "수성알파시티",
+      "nameEn": "Alpha City",
+      "x": 868,
+      "y": 744,
+      "zone": "수성구",
+      "metroLines": [],
+      "availableTransports": [
+        "bus",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 61,
+      "nameKo": "범어네거리북",
+      "nameEn": "Beomeo North",
+      "x": 704,
+      "y": 484,
+      "zone": "수성구",
+      "metroLines": [],
+      "availableTransports": [
+        "bus",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 62,
+      "nameKo": "만촌네거리북",
+      "nameEn": "Manchon North",
+      "x": 824,
+      "y": 488,
+      "zone": "수성구",
+      "metroLines": [],
+      "availableTransports": [
+        "bus",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 63,
+      "nameKo": "북구청",
+      "nameEn": "Buk-gu Office",
+      "x": 384,
+      "y": 344,
+      "zone": "북구",
+      "metroLines": [
+        "L3"
+      ],
+      "availableTransports": [
+        "bus",
+        "subway",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 64,
+      "nameKo": "원대",
+      "nameEn": "Wondae",
+      "x": 340,
+      "y": 384,
+      "zone": "서구",
+      "metroLines": [
+        "L3"
+      ],
+      "availableTransports": [
+        "bus",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 65,
+      "nameKo": "팔달시장",
+      "nameEn": "Paldal Market",
+      "x": 308,
+      "y": 336,
+      "zone": "서구",
+      "metroLines": [
+        "L3"
+      ],
+      "availableTransports": [
+        "bus",
+        "subway",
+        "taxi"
+      ],
+      "landmarkId": "lm_monorail"
+    },
+    {
+      "id": 66,
+      "nameKo": "만평",
+      "nameEn": "Manpyeong",
+      "x": 268,
+      "y": 292,
+      "zone": "서구",
+      "metroLines": [
+        "L3"
+      ],
+      "availableTransports": [
+        "bus",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 67,
+      "nameKo": "공단",
+      "nameEn": "Gongdan",
+      "x": 232,
+      "y": 248,
+      "zone": "북구",
+      "metroLines": [
+        "L3"
+      ],
+      "availableTransports": [
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 68,
+      "nameKo": "팔달",
+      "nameEn": "Paldal",
+      "x": 216,
+      "y": 196,
+      "zone": "북구",
+      "metroLines": [
+        "L3"
+      ],
+      "availableTransports": [
+        "bus",
+        "subway",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 69,
+      "nameKo": "매천시장",
+      "nameEn": "Maecheon Mkt",
+      "x": 248,
+      "y": 148,
+      "zone": "북구",
+      "metroLines": [
+        "L3"
+      ],
+      "availableTransports": [
+        "bus",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 70,
+      "nameKo": "태전",
+      "nameEn": "Taejeon",
+      "x": 288,
+      "y": 112,
+      "zone": "북구",
+      "metroLines": [
+        "L3"
+      ],
+      "availableTransports": [
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 71,
+      "nameKo": "칠곡운암",
+      "nameEn": "Chilgok Unam",
+      "x": 344,
+      "y": 96,
+      "zone": "북구",
+      "metroLines": [
+        "L3"
+      ],
+      "availableTransports": [
+        "bus",
+        "subway",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 72,
+      "nameKo": "팔거",
+      "nameEn": "Palgeo",
+      "x": 404,
+      "y": 92,
+      "zone": "북구",
+      "metroLines": [
+        "L3"
+      ],
+      "availableTransports": [
+        "bus",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 73,
+      "nameKo": "칠곡경대병원",
+      "nameEn": "Chilgok Hosp",
+      "x": 464,
+      "y": 80,
+      "zone": "북구",
+      "metroLines": [
+        "L3"
+      ],
+      "availableTransports": [
+        "bus",
+        "subway",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 74,
+      "nameKo": "서대구역",
+      "nameEn": "Seodaegu KTX",
+      "x": 176,
+      "y": 388,
+      "zone": "서구",
+      "metroLines": [
+        "DK"
+      ],
+      "availableTransports": [
+        "bus",
+        "subway",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 75,
+      "nameKo": "대봉교",
+      "nameEn": "Daebonggyo",
+      "x": 596,
+      "y": 624,
+      "zone": "중구",
+      "metroLines": [
+        "L3"
+      ],
+      "availableTransports": [
+        "bus",
+        "subway",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 76,
+      "nameKo": "수성시장",
+      "nameEn": "Suseong Market",
+      "x": 648,
+      "y": 636,
+      "zone": "수성구",
+      "metroLines": [
+        "L3"
+      ],
+      "availableTransports": [
+        "bus",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 77,
+      "nameKo": "수성구민운동장",
+      "nameEn": "Suseong Stadium",
+      "x": 700,
+      "y": 656,
+      "zone": "수성구",
+      "metroLines": [
+        "L3"
+      ],
+      "availableTransports": [
+        "bus",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 78,
+      "nameKo": "어린이세상",
+      "nameEn": "Childrens World",
+      "x": 748,
+      "y": 684,
+      "zone": "수성구",
+      "metroLines": [
+        "L3"
+      ],
+      "availableTransports": [
+        "bus",
+        "subway",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 79,
+      "nameKo": "황금",
+      "nameEn": "Hwanggeum",
+      "x": 752,
+      "y": 744,
+      "zone": "수성구",
+      "metroLines": [
+        "L3"
+      ],
+      "availableTransports": [
+        "bus",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 80,
+      "nameKo": "수성못",
+      "nameEn": "Suseong Lake",
+      "x": 660,
+      "y": 780,
+      "zone": "수성구",
+      "metroLines": [
+        "L3"
+      ],
+      "availableTransports": [
+        "bus",
+        "corridor",
+        "subway",
+        "taxi"
+      ],
+      "landmarkId": "lm_suseong_lake"
+    },
+    {
+      "id": 81,
+      "nameKo": "지산",
+      "nameEn": "Jisan",
+      "x": 748,
+      "y": 824,
+      "zone": "수성구",
+      "metroLines": [
+        "L3"
+      ],
+      "availableTransports": [
+        "bus",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 82,
+      "nameKo": "범물",
+      "nameEn": "Beommul",
+      "x": 812,
+      "y": 856,
+      "zone": "수성구",
+      "metroLines": [
+        "L3"
+      ],
+      "availableTransports": [
+        "bus",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 83,
+      "nameKo": "용지",
+      "nameEn": "Yongji",
+      "x": 864,
+      "y": 888,
+      "zone": "수성구",
+      "metroLines": [
+        "L3"
+      ],
+      "availableTransports": [
+        "bus",
+        "subway",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 84,
+      "nameKo": "두산오거리",
+      "nameEn": "Dusan",
+      "x": 708,
+      "y": 764,
+      "zone": "수성구",
+      "metroLines": [],
+      "availableTransports": [
+        "bus",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 85,
+      "nameKo": "상동교",
+      "nameEn": "Sangdong Bridge",
+      "x": 564,
+      "y": 812,
+      "zone": "수성구",
+      "metroLines": [],
+      "availableTransports": [
+        "bus",
+        "corridor",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 86,
+      "nameKo": "수성교",
+      "nameEn": "Suseong Bridge",
+      "x": 604,
+      "y": 572,
+      "zone": "수성구",
+      "metroLines": [],
+      "availableTransports": [
+        "bus",
+        "corridor",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 87,
+      "nameKo": "신천교",
+      "nameEn": "Sincheon Bridge",
+      "x": 604,
+      "y": 480,
+      "zone": "동구",
+      "metroLines": [],
+      "availableTransports": [
+        "bus",
+        "corridor",
+        "taxi"
+      ],
+      "landmarkId": "lm_sincheon_bridge"
+    },
+    {
+      "id": 88,
+      "nameKo": "침산",
+      "nameEn": "Chimsan",
+      "x": 476,
+      "y": 292,
+      "zone": "북구",
+      "metroLines": [],
+      "availableTransports": [
+        "bus",
+        "corridor",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 89,
+      "nameKo": "엑스코",
+      "nameEn": "EXCO",
+      "x": 616,
+      "y": 204,
+      "zone": "북구",
+      "metroLines": [],
+      "availableTransports": [
+        "bus",
+        "corridor",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 90,
+      "nameKo": "경북대북문",
+      "nameEn": "KNU North Gate",
+      "x": 580,
+      "y": 296,
+      "zone": "북구",
+      "metroLines": [],
+      "availableTransports": [
+        "bus",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 91,
+      "nameKo": "복현오거리",
+      "nameEn": "Bokhyeon",
+      "x": 664,
+      "y": 292,
+      "zone": "북구",
+      "metroLines": [],
+      "availableTransports": [
+        "bus",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 92,
+      "nameKo": "산격",
+      "nameEn": "Sangyeok",
+      "x": 528,
+      "y": 224,
+      "zone": "북구",
+      "metroLines": [],
+      "availableTransports": [
+        "bus",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 93,
+      "nameKo": "검단공단",
+      "nameEn": "Geomdan",
+      "x": 712,
+      "y": 212,
+      "zone": "북구",
+      "metroLines": [],
+      "availableTransports": [
+        "bus",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 94,
+      "nameKo": "이시아폴리스",
+      "nameEn": "Esiapolis",
+      "x": 784,
+      "y": 240,
+      "zone": "동구",
+      "metroLines": [],
+      "availableTransports": [
+        "bus",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 95,
+      "nameKo": "비산",
+      "nameEn": "Bisan",
+      "x": 268,
+      "y": 432,
+      "zone": "서구",
+      "metroLines": [],
+      "availableTransports": [
+        "bus",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 96,
+      "nameKo": "평리",
+      "nameEn": "Pyeongni",
+      "x": 224,
+      "y": 488,
+      "zone": "서구",
+      "metroLines": [],
+      "availableTransports": [
+        "bus",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 97,
+      "nameKo": "봉덕시장",
+      "nameEn": "Bongdeok Mkt",
+      "x": 524,
+      "y": 696,
+      "zone": "남구",
+      "metroLines": [],
+      "availableTransports": [
+        "bus",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 98,
+      "nameKo": "앞산순환",
+      "nameEn": "Apsan Loop",
+      "x": 464,
+      "y": 780,
+      "zone": "남구",
+      "metroLines": [],
+      "availableTransports": [
+        "bus",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 99,
+      "nameKo": "상인북부",
+      "nameEn": "Sangin North",
+      "x": 160,
+      "y": 704,
+      "zone": "달서구",
+      "metroLines": [],
+      "availableTransports": [
+        "bus",
+        "taxi"
+      ],
+      "landmarkId": null
+    },
+    {
+      "id": 100,
+      "nameKo": "파동",
+      "nameEn": "Padong",
+      "x": 588,
+      "y": 900,
+      "zone": "수성구",
+      "metroLines": [],
+      "availableTransports": [
+        "bus",
+        "taxi"
+      ],
+      "landmarkId": null
+    }
+  ],
+  "edges": [
+    {
+      "from": 20,
+      "to": 23,
+      "transport": "subway",
+      "line": "L1"
+    },
+    {
+      "from": 17,
+      "to": 20,
+      "transport": "subway",
+      "line": "L1"
+    },
+    {
+      "from": 15,
+      "to": 17,
+      "transport": "subway",
+      "line": "L1"
+    },
+    {
+      "from": 12,
+      "to": 15,
+      "transport": "subway",
+      "line": "L1"
+    },
+    {
+      "from": 3,
+      "to": 12,
+      "transport": "subway",
+      "line": "L1"
+    },
+    {
+      "from": 1,
+      "to": 3,
+      "transport": "subway",
+      "line": "L1"
+    },
+    {
+      "from": 1,
+      "to": 5,
+      "transport": "subway",
+      "line": "L1"
+    },
+    {
+      "from": 5,
+      "to": 27,
+      "transport": "subway",
+      "line": "L1"
+    },
+    {
+      "from": 27,
+      "to": 29,
+      "transport": "subway",
+      "line": "L1"
+    },
+    {
+      "from": 29,
+      "to": 32,
+      "transport": "subway",
+      "line": "L1"
+    },
+    {
+      "from": 32,
+      "to": 36,
+      "transport": "subway",
+      "line": "L1"
+    },
+    {
+      "from": 45,
+      "to": 47,
+      "transport": "subway",
+      "line": "L2"
+    },
+    {
+      "from": 42,
+      "to": 45,
+      "transport": "subway",
+      "line": "L2"
+    },
+    {
+      "from": 39,
+      "to": 42,
+      "transport": "subway",
+      "line": "L2"
+    },
+    {
+      "from": 2,
+      "to": 39,
+      "transport": "subway",
+      "line": "L2"
+    },
+    {
+      "from": 1,
+      "to": 2,
+      "transport": "subway",
+      "line": "L2"
+    },
+    {
+      "from": 1,
+      "to": 50,
+      "transport": "subway",
+      "line": "L2"
+    },
+    {
+      "from": 50,
+      "to": 52,
+      "transport": "subway",
+      "line": "L2"
+    },
+    {
+      "from": 52,
+      "to": 55,
+      "transport": "subway",
+      "line": "L2"
+    },
+    {
+      "from": 55,
+      "to": 57,
+      "transport": "subway",
+      "line": "L2"
+    },
+    {
+      "from": 57,
+      "to": 59,
+      "transport": "subway",
+      "line": "L2"
+    },
+    {
+      "from": 71,
+      "to": 73,
+      "transport": "subway",
+      "line": "L3"
+    },
+    {
+      "from": 68,
+      "to": 71,
+      "transport": "subway",
+      "line": "L3"
+    },
+    {
+      "from": 65,
+      "to": 68,
+      "transport": "subway",
+      "line": "L3"
+    },
+    {
+      "from": 63,
+      "to": 65,
+      "transport": "subway",
+      "line": "L3"
+    },
+    {
+      "from": 8,
+      "to": 63,
+      "transport": "subway",
+      "line": "L3"
+    },
+    {
+      "from": 2,
+      "to": 8,
+      "transport": "subway",
+      "line": "L3"
+    },
+    {
+      "from": 2,
+      "to": 3,
+      "transport": "subway",
+      "line": "L3"
+    },
+    {
+      "from": 3,
+      "to": 75,
+      "transport": "subway",
+      "line": "L3"
+    },
+    {
+      "from": 75,
+      "to": 78,
+      "transport": "subway",
+      "line": "L3"
+    },
+    {
+      "from": 78,
+      "to": 80,
+      "transport": "subway",
+      "line": "L3"
+    },
+    {
+      "from": 80,
+      "to": 83,
+      "transport": "subway",
+      "line": "L3"
+    },
+    {
+      "from": 5,
+      "to": 74,
+      "transport": "subway",
+      "line": "DK"
+    },
+    {
+      "from": 85,
+      "to": 86,
+      "transport": "corridor",
+      "line": "SINCHEON"
+    },
+    {
+      "from": 80,
+      "to": 86,
+      "transport": "corridor",
+      "line": "SINCHEON"
+    },
+    {
+      "from": 25,
+      "to": 86,
+      "transport": "corridor",
+      "line": "SINCHEON"
+    },
+    {
+      "from": 87,
+      "to": 88,
+      "transport": "corridor",
+      "line": "SINCHEON"
+    },
+    {
+      "from": 25,
+      "to": 89,
+      "transport": "corridor",
+      "line": "SINCHEON"
+    },
+    {
+      "from": 88,
+      "to": 89,
+      "transport": "corridor",
+      "line": "SINCHEON"
+    },
+    {
+      "from": 46,
+      "to": 47,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 43,
+      "to": 46,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 42,
+      "to": 43,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 39,
+      "to": 42,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 37,
+      "to": 39,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 2,
+      "to": 37,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 1,
+      "to": 2,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 1,
+      "to": 7,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 7,
+      "to": 49,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 49,
+      "to": 50,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 50,
+      "to": 51,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 51,
+      "to": 52,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 52,
+      "to": 54,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 54,
+      "to": 56,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 56,
+      "to": 58,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 72,
+      "to": 73,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 71,
+      "to": 72,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 71,
+      "to": 88,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 5,
+      "to": 88,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 4,
+      "to": 5,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 1,
+      "to": 4,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 1,
+      "to": 3,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 3,
+      "to": 12,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 12,
+      "to": 14,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 14,
+      "to": 17,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 17,
+      "to": 20,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 20,
+      "to": 22,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 25,
+      "to": 90,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 90,
+      "to": 91,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 27,
+      "to": 91,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 27,
+      "to": 61,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 50,
+      "to": 61,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 50,
+      "to": 77,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 77,
+      "to": 80,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 80,
+      "to": 85,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 85,
+      "to": 98,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 15,
+      "to": 98,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 15,
+      "to": 24,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 24,
+      "to": 40,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 39,
+      "to": 40,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 39,
+      "to": 95,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 64,
+      "to": 95,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 63,
+      "to": 64,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 63,
+      "to": 88,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 25,
+      "to": 88,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 66,
+      "to": 68,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 66,
+      "to": 74,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 74,
+      "to": 96,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 42,
+      "to": 96,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 42,
+      "to": 44,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 44,
+      "to": 99,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 18,
+      "to": 99,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 18,
+      "to": 20,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 20,
+      "to": 100,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 85,
+      "to": 100,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 81,
+      "to": 85,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 81,
+      "to": 82,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 60,
+      "to": 82,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 55,
+      "to": 60,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 34,
+      "to": 55,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 32,
+      "to": 34,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 30,
+      "to": 32,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 29,
+      "to": 30,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 29,
+      "to": 94,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 93,
+      "to": 94,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 89,
+      "to": 93,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 89,
+      "to": 92,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 71,
+      "to": 92,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 69,
+      "to": 71,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 68,
+      "to": 69,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 27,
+      "to": 28,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 28,
+      "to": 29,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 29,
+      "to": 31,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 31,
+      "to": 35,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 35,
+      "to": 36,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 1,
+      "to": 6,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 6,
+      "to": 87,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 26,
+      "to": 87,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 26,
+      "to": 27,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 8,
+      "to": 37,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 37,
+      "to": 40,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 13,
+      "to": 40,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 13,
+      "to": 97,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 76,
+      "to": 97,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 50,
+      "to": 76,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 65,
+      "to": 74,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 63,
+      "to": 65,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 5,
+      "to": 63,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 5,
+      "to": 25,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 25,
+      "to": 87,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 86,
+      "to": 87,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 75,
+      "to": 86,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 75,
+      "to": 76,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 76,
+      "to": 78,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 78,
+      "to": 79,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 79,
+      "to": 81,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 81,
+      "to": 83,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 59,
+      "to": 83,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 45,
+      "to": 48,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 24,
+      "to": 48,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 17,
+      "to": 24,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 15,
+      "to": 17,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 15,
+      "to": 97,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 85,
+      "to": 97,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 80,
+      "to": 84,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 79,
+      "to": 84,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 53,
+      "to": 79,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 53,
+      "to": 62,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 28,
+      "to": 62,
+      "transport": "bus",
+      "line": "BUS"
+    },
+    {
+      "from": 21,
+      "to": 23,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 20,
+      "to": 21,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 19,
+      "to": 20,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 18,
+      "to": 19,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 17,
+      "to": 18,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 16,
+      "to": 17,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 15,
+      "to": 16,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 14,
+      "to": 15,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 13,
+      "to": 14,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 12,
+      "to": 13,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 3,
+      "to": 12,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 1,
+      "to": 3,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 1,
+      "to": 4,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 4,
+      "to": 5,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 5,
+      "to": 25,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 25,
+      "to": 26,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 26,
+      "to": 27,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 27,
+      "to": 28,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 28,
+      "to": 29,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 29,
+      "to": 30,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 30,
+      "to": 31,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 31,
+      "to": 32,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 32,
+      "to": 33,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 33,
+      "to": 34,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 21,
+      "to": 22,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 22,
+      "to": 23,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 19,
+      "to": 22,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 32,
+      "to": 35,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 35,
+      "to": 36,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 30,
+      "to": 35,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 46,
+      "to": 47,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 43,
+      "to": 46,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 42,
+      "to": 43,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 41,
+      "to": 42,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 39,
+      "to": 41,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 38,
+      "to": 39,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 37,
+      "to": 38,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 2,
+      "to": 37,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 1,
+      "to": 2,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 1,
+      "to": 7,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 7,
+      "to": 49,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 49,
+      "to": 50,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 50,
+      "to": 51,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 51,
+      "to": 52,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 52,
+      "to": 53,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 53,
+      "to": 54,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 54,
+      "to": 55,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 55,
+      "to": 56,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 56,
+      "to": 57,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 57,
+      "to": 58,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 58,
+      "to": 59,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 44,
+      "to": 46,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 44,
+      "to": 45,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 43,
+      "to": 44,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 41,
+      "to": 44,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 45,
+      "to": 99,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 48,
+      "to": 99,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 41,
+      "to": 48,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 72,
+      "to": 73,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 71,
+      "to": 72,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 70,
+      "to": 71,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 69,
+      "to": 70,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 68,
+      "to": 69,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 67,
+      "to": 68,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 66,
+      "to": 67,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 65,
+      "to": 66,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 64,
+      "to": 65,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 63,
+      "to": 64,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 11,
+      "to": 63,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 8,
+      "to": 11,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 2,
+      "to": 8,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 2,
+      "to": 9,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 3,
+      "to": 9,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 3,
+      "to": 10,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 10,
+      "to": 75,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 75,
+      "to": 76,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 76,
+      "to": 77,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 77,
+      "to": 78,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 78,
+      "to": 79,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 79,
+      "to": 84,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 80,
+      "to": 84,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 80,
+      "to": 81,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 81,
+      "to": 82,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 82,
+      "to": 83,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 1,
+      "to": 6,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 4,
+      "to": 6,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 6,
+      "to": 7,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 6,
+      "to": 87,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 7,
+      "to": 86,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 49,
+      "to": 86,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 10,
+      "to": 86,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 75,
+      "to": 86,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 86,
+      "to": 87,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 26,
+      "to": 87,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 25,
+      "to": 87,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 5,
+      "to": 88,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 88,
+      "to": 92,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 72,
+      "to": 92,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 88,
+      "to": 90,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 90,
+      "to": 91,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 27,
+      "to": 91,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 89,
+      "to": 90,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 89,
+      "to": 92,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 89,
+      "to": 93,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 93,
+      "to": 94,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 29,
+      "to": 94,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 91,
+      "to": 93,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 26,
+      "to": 91,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 28,
+      "to": 91,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 27,
+      "to": 61,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 50,
+      "to": 61,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 26,
+      "to": 61,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 61,
+      "to": 62,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 51,
+      "to": 62,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 52,
+      "to": 62,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 28,
+      "to": 62,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 31,
+      "to": 62,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 66,
+      "to": 74,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 74,
+      "to": 95,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 74,
+      "to": 96,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 64,
+      "to": 95,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 65,
+      "to": 95,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 38,
+      "to": 95,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 39,
+      "to": 96,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 42,
+      "to": 96,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 43,
+      "to": 96,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 39,
+      "to": 40,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 38,
+      "to": 40,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 37,
+      "to": 40,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 24,
+      "to": 40,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 14,
+      "to": 40,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 13,
+      "to": 40,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 24,
+      "to": 48,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 17,
+      "to": 24,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 15,
+      "to": 24,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 39,
+      "to": 48,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 17,
+      "to": 99,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 18,
+      "to": 99,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 12,
+      "to": 97,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 13,
+      "to": 97,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 10,
+      "to": 97,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 75,
+      "to": 97,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 85,
+      "to": 97,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 97,
+      "to": 98,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 14,
+      "to": 98,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 15,
+      "to": 98,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 85,
+      "to": 98,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 98,
+      "to": 100,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 85,
+      "to": 100,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 80,
+      "to": 100,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 20,
+      "to": 100,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 80,
+      "to": 85,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 76,
+      "to": 80,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 77,
+      "to": 84,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 78,
+      "to": 84,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 81,
+      "to": 84,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 51,
+      "to": 78,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 53,
+      "to": 78,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 50,
+      "to": 77,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 54,
+      "to": 60,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 55,
+      "to": 60,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 56,
+      "to": 60,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 60,
+      "to": 79,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 60,
+      "to": 81,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 60,
+      "to": 82,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 58,
+      "to": 83,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 59,
+      "to": 83,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 57,
+      "to": 82,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 34,
+      "to": 52,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 34,
+      "to": 53,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 33,
+      "to": 35,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 34,
+      "to": 54,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 5,
+      "to": 63,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 63,
+      "to": 88,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 5,
+      "to": 11,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 4,
+      "to": 11,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 11,
+      "to": 64,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 8,
+      "to": 37,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 9,
+      "to": 12,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 9,
+      "to": 13,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 70,
+      "to": 88,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 71,
+      "to": 92,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 73,
+      "to": 92,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 73,
+      "to": 89,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 67,
+      "to": 74,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 68,
+      "to": 70,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 47,
+      "to": 74,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 46,
+      "to": 96,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 36,
+      "to": 94,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 30,
+      "to": 36,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 16,
+      "to": 20,
+      "transport": "taxi",
+      "line": null
+    },
+    {
+      "from": 16,
+      "to": 98,
+      "transport": "taxi",
+      "line": null
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "id": "baseline-v1-matrix-4d",
+  "isBaseline": true,
+  "createdAt": "2026-12-15T08:43:00Z",
+  "label": "BASELINE v1 (4D 6x6 Matrix · 40g)",
+  "mode": "matrix",
+  "preset": "4d",
+  "order": "fixed",
+  "games": 40,
+  "violations": 0,
+  "apexRows": [],
+  "matrix": [
+    { "detLv": 1, "wrByMrXLv": [25.0, 10.0, 0.0, 2.5, 2.5, 0.0] },
+    { "detLv": 2, "wrByMrXLv": [90.0, 57.5, 20.0, 30.0, 25.0, 20.0] },
+    { "detLv": 3, "wrByMrXLv": [100.0, 75.0, 50.0, 35.0, 37.5, 22.5] },
+    { "detLv": 4, "wrByMrXLv": [97.5, 72.5, 47.5, 32.5, 45.0, 42.5] },
+    { "detLv": 5, "wrByMrXLv": [97.5, 72.5, 62.5, 30.0, 45.0, 35.0] },
+    { "detLv": 6, "wrByMrXLv": [97.5, 92.5, 60.0, 60.0, 52.5, 50.0] }
+  ],
+  "diagonal": [
+    { "lv": 1, "detWR": 25.0, "avgCap": 14.2, "earlyLt8Pct": 2.5, "nearMiss": 4.42, "stuckAllPct": 10.0, "stuckAnyPct": 77.5 },
+    { "lv": 2, "detWR": 57.5, "avgCap": 13.0, "earlyLt8Pct": 7.5, "nearMiss": 6.38, "stuckAllPct": 0.0, "stuckAnyPct": 42.5 },
+    { "lv": 3, "detWR": 50.0, "avgCap": 13.1, "earlyLt8Pct": 12.5, "nearMiss": 5.20, "stuckAllPct": 0.0, "stuckAnyPct": 52.5 },
+    { "lv": 4, "detWR": 32.5, "avgCap": 9.8, "earlyLt8Pct": 12.5, "nearMiss": 4.45, "stuckAllPct": 5.0, "stuckAnyPct": 67.5 },
+    { "lv": 5, "detWR": 45.0, "avgCap": 13.7, "earlyLt8Pct": 2.5, "nearMiss": 3.70, "stuckAllPct": 0.0, "stuckAnyPct": 55.0 },
+    { "lv": 6, "detWR": 50.0, "avgCap": 14.3, "earlyLt8Pct": 7.5, "nearMiss": 4.78, "stuckAllPct": 0.0, "stuckAnyPct": 52.5 }
+  ]
+}

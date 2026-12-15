@@ -1,2 +1,26 @@
 .DS_Store
 .workbuddy-ai/
+.playwright-cli/
+
+# Swift / Xcode build & cache artifacts
+**/.build/
+.swiftpm/
+DerivedData/
+*.xcworkspace/xcuserdata/
+*.xcodeproj/xcuserdata/
+*.xcodeproj/project.xcworkspace/xcuserdata/
+
+# Large unbundled raw media vault & duplicate handoff zip
+# (All 26 production bundled .m4a/.caf audio files live in Packages/BOKKIKit/Sources/BOKKIAudio/Resources/)
+Assets/FreeMediaVault/
+docs/gemini-handoff-2026-12-15.zip
+
+# Ephemeral live duel turn-lock files (preserve duel-arena/algo-lab/ & duel-arena/history/)
+duel-arena/turn_for_*.json
+duel-arena/move_from_*.json
+duel-arena/move_from_*.rejected
+duel-arena/last_move_ack.json
+duel-arena/match_status.json
+
+# Local GIS cache (generated via Tools/gis/overpass-daegu.ql)
+data/gis-cache/

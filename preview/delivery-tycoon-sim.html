@@ -1,0 +1,1379 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>배달원 타이쿤 — 알고리즘 검증 & HTML 시뮬레이터</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --panel: #131926;
+      --panel-2: #1a2233;
+      --border: #263147;
+      --text: #e6edf7;
+      --muted: #8b9bb4;
+      --accent: #3b82f6;
+      --green: #10b981;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --purple: #a855f7;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    /* Zero-Ads Top HUD */
+    .hud {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 16px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .hud-group { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+    .hud-stat { display: flex; flex-direction: column; }
+    .hud-label { font-size: 11px; color: var(--muted); }
+    .hud-val { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .hud-val.debt { color: #f87171; }
+    .hud-val.cash { color: #34d399; }
+    .badge {
+      font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 999px;
+      background: #1e293b; border: 1px solid var(--border); color: var(--text);
+    }
+    .badge.pure { background: rgba(16,185,129,.15); border-color: rgba(16,185,129,.4); color: #6ee7b7; }
+    .badge.assisted { background: rgba(245,158,11,.15); border-color: rgba(245,158,11,.4); color: #fcd34d; }
+    .badge.rush { background: rgba(239,68,68,.18); border-color: rgba(239,68,68,.45); color: #fca5a5; }
+    .speed-btns button {
+      background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+      padding: 4px 9px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600;
+    }
+    .speed-btns button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+    /* Main Split */
+    .main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 440px;
+      min-height: 0;
+    }
+    .map-wrap { position: relative; background: #070a10; overflow: hidden; }
+    canvas#mapCanvas { width: 100%; height: 100%; display: block; cursor: grab; }
+    canvas#mapCanvas:active { cursor: grabbing; }
+    .map-overlay {
+      position: absolute; left: 12px; bottom: 12px;
+      background: rgba(19, 25, 38, 0.9); border: 1px solid var(--border);
+      border-radius: 10px; padding: 8px 12px; font-size: 12px; color: var(--muted);
+      backdrop-filter: blur(6px);
+    }
+    .map-controls {
+      position: absolute; right: 12px; top: 12px; display: flex; flex-direction: column; gap: 6px;
+    }
+    .map-controls button {
+      width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--border);
+      background: rgba(19,25,38,0.92); color: var(--text); font-weight: 700; cursor: pointer;
+    }
+
+    /* Right Panel */
+    .side {
+      background: var(--panel);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .tabs { display: flex; border-bottom: 1px solid var(--border); }
+    .tabs button {
+      flex: 1; padding: 11px 8px; background: transparent; border: none; color: var(--muted);
+      font-weight: 700; font-size: 13px; cursor: pointer; border-bottom: 2px solid transparent;
+    }
+    .tabs button.active { color: var(--text); border-bottom-color: var(--accent); background: rgba(59,130,246,.07); }
+    .tab-body { flex: 1; overflow-y: auto; padding: 12px; display: none; flex-direction: column; gap: 12px; }
+    .tab-body.active { display: flex; }
+
+    .card {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 11px;
+    }
+    .card-title { font-size: 13px; font-weight: 700; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+    .btn {
+      background: var(--accent); color: #fff; border: none; border-radius: 7px;
+      padding: 7px 11px; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .btn.secondary { background: #263147; color: var(--text); }
+    .btn.green { background: var(--green); color: #042f2e; }
+    .btn.amber { background: var(--amber); color: #1c1917; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .job-item {
+      border: 1px solid var(--border); border-radius: 8px; padding: 9px; margin-bottom: 8px;
+      background: rgba(11,15,23,.55); cursor: pointer; transition: border-color .15s;
+    }
+    .job-item.selected { border-color: var(--accent); background: rgba(59,130,246,.1); }
+    .job-row { display: flex; justify-content: space-between; align-items: center; font-size: 12px; }
+    .mode-grid { display: grid; grid-template-columns: 1fr; gap: 6px; margin-top: 8px; }
+    .mode-btn {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 7px 9px; border-radius: 7px; border: 1px solid var(--border);
+      background: var(--panel); color: var(--text); font-size: 12px; cursor: pointer;
+    }
+    .mode-btn:hover:not(:disabled) { border-color: var(--accent); }
+    .mode-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .iap-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      padding: 7px 0; border-bottom: 1px dashed var(--border); font-size: 12px;
+    }
+    .iap-row:last-child { border-bottom: none; }
+
+    .log-box {
+      font-size: 11px; color: var(--muted); max-height: 120px; overflow-y: auto;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .sim-table { width: 100%; border-collapse: collapse; font-size: 11px; margin-top: 8px; }
+    .sim-table th, .sim-table td { border-bottom: 1px solid var(--border); padding: 6px 4px; text-align: right; }
+    .sim-table th:first-child, .sim-table td:first-child { text-align: left; }
+    canvas#chartCanvas { width: 100%; height: 190px; background: #0b0f17; border-radius: 8px; border: 1px solid var(--border); }
+
+    @media (max-width: 960px) {
+      .main { grid-template-columns: 1fr; grid-template-rows: 46vh 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Zero-Ads Simple Top HUD -->
+  <header class="hud">
+    <div class="hud-group" style="flex:1; min-width:260px;">
+      <div class="hud-stat" style="min-width:170px;">
+        <span class="hud-label">남은 빚 · <span id="hudDeadline">10년 0개월</span> 남음 (<span id="hudInterest">연 3.12%</span>)</span>
+        <span class="hud-val debt" id="hudDebt">10억 0,000만</span>
+        <div style="margin-top:4px; height:5px; background:#0b0f17; border-radius:99px; overflow:hidden;">
+          <div id="debtBar" style="width:0%; height:100%; background:#10b981;"></div>
+        </div>
+      </div>
+      <div class="hud-stat">
+        <span class="hud-label">내 지갑</span>
+        <span class="hud-val cash" id="hudCash">12만 원</span>
+      </div>
+      <div class="hud-stat">
+        <span class="hud-label">Day <span id="hudDay">1</span></span>
+        <span class="hud-val" id="hudClock">07:30</span>
+      </div>
+    </div>
+    <div class="hud-group">
+      <span class="badge rush" id="hudRush" style="display:none;">🔥 러시아워</span>
+      <span class="badge pure" id="hudRankBadge" style="display:none;">Assisted</span>
+      <button class="btn secondary" id="autoToggleBtn" style="padding:5px 10px;">🤖 자동 OFF</button>
+      <button class="btn secondary" id="speedToggleBtn" style="padding:5px 10px;">1x</button>
+    </div>
+  </header>
+
+  <main class="main">
+    <section class="map-wrap">
+      <canvas id="mapCanvas"></canvas>
+      <div class="map-overlay" id="mapInfo">
+        수도권 24개 노선 · 967개 역
+      </div>
+    </section>
+
+    <aside class="side">
+      <div class="tabs">
+        <button class="active" data-tab="play">배달</button>
+        <button data-tab="company">회사·순위</button>
+        <button data-tab="verify">검증</button>
+      </div>
+
+      <!-- Tab 1: Ultra-Minimal Courier Play -->
+      <div class="tab-body active" id="tab-play">
+        <div class="card">
+          <div class="card-title">
+            <span id="shiftBadge">근무 (07:30~22:00)</span>
+            <span class="badge" id="curComplexBadge">-</span>
+          </div>
+          <div style="display:flex; gap:8px; align-items:center; margin-bottom:8px; font-size:11px;">
+            <span>체력 <strong id="staminaVal">100%</strong></span>
+            <div style="flex:1; height:6px; background:#0b0f17; border-radius:99px; overflow:hidden;">
+              <div id="staminaBar" style="width:100%; height:100%; background:#10b981;"></div>
+            </div>
+            <span id="hungerBadge" style="color:var(--muted);">🍚 배고픔 0%</span>
+            <span id="bladderBadge" style="color:var(--muted);">🚻 0%</span>
+            <span id="coffeeBadge" style="display:none; color:#fcd34d;">☕</span>
+          </div>
+          <div id="smartNeedBox" style="margin-bottom:8px;"></div>
+          <div id="activeTripBox" style="font-size:12px; color:var(--muted);">
+            콜을 누르면 바로 출발합니다.
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>주변 콜</span>
+            <div style="display:flex; gap:4px;">
+              <select id="radiusSelect" style="background:var(--panel); color:var(--text); border:1px solid var(--border); border-radius:6px; padding:3px 5px; font-size:11px;">
+                <option value="3">내 주변 3km</option>
+                <option value="5" selected>내 주변 5km</option>
+                <option value="10">내 주변 10km</option>
+                <option value="999">수도권 전역</option>
+              </select>
+              <select id="diffSelect" style="background:var(--panel); color:var(--text); border:1px solid var(--border); border-radius:6px; padding:3px 5px; font-size:11px;">
+                <option value="easy">쉬움(2명)</option>
+                <option value="normal" selected>보통(5명)</option>
+                <option value="hard">어려움(10명)</option>
+              </select>
+              <select id="strategySelect" style="background:var(--panel); color:var(--text); border:1px solid var(--border); border-radius:6px; padding:3px 5px; font-size:11px;">
+                <option value="balanced">⚖️ 균형</option>
+                <option value="profit">⚡ 고수익</option>
+                <option value="territory">👑 영토</option>
+              </select>
+            </div>
+          </div>
+          <div id="jobList"></div>
+        </div>
+
+        <div class="log-box" id="logBox" style="padding:0 4px;"></div>
+      </div>
+
+      <!-- Tab 2: Company, Territory & Leaderboard -->
+      <div class="tab-body" id="tab-company">
+        <div class="card">
+          <div class="card-title">
+            <span>내 회사 · 권역 확장</span>
+            <span class="badge" id="companyBadge">1인 배달원</span>
+          </div>
+          <div id="companyBox" style="font-size:12px;"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>오늘 수익 순위</span></div>
+          <div id="leaderboardBox" style="font-size:12px;"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>IAP 테스트</span></div>
+          <div class="iap-row">
+            <span>전 노선 풀 라이선스 (₩6,600)</span>
+            <button class="btn" id="iapFullBtn">ON</button>
+          </div>
+          <div class="iap-row">
+            <span>배차 레이더 (₩2,500)</span>
+            <button class="btn" id="iapRadarBtn">ON</button>
+          </div>
+          <div class="iap-row">
+            <span>긴급 지원금 +5,000만</span>
+            <button class="btn amber" id="iapAssistBtn">적용</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 2: 10-Year Algorithm Verification -->
+      <div class="tab-body" id="tab-verify">
+        <div class="card">
+          <div class="card-title"><span>10년 · 10억 상환 밸런스 검증</span></div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px; font-size:12px;">
+            <label><input type="checkbox" id="chkFullLicense" checked /> 전 노선 풀 라이선스</label>
+            <label><input type="checkbox" id="chkCrisis" /> 2016 금리 폭등(최대 4.8%)</label>
+          </div>
+          <button class="btn green" id="runVerifyBtn" style="width:100%;">4개 전략 동시 10년 시뮬레이션 실행</button>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>남은 빚 추이 (월별, 억원)</span></div>
+          <canvas id="chartCanvas" width="400" height="190"></canvas>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>전략별 결과 비교</span></div>
+          <table class="sim-table" id="simTable">
+            <thead>
+              <tr><th>전략</th><th>결과</th><th>기간</th><th>총 이자</th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+          <div id="simMilestones" style="margin-top:8px; font-size:11px; color:var(--muted);"></div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <script src="./rail-data.js"></script>
+  <script src="./timetable-data.js"></script>
+  <script src="./sim-engine.js"></script>
+  <script>
+    (function () {
+      const S = window.DeliverySim;
+      const net = S.buildNetwork(window.RAIL_DATA);
+
+      // Index real KRIC weekday train journeys for fast frame-by-frame live train rendering
+      const liveTrainsIndex = (window.TIMETABLE_DATA || []).map(([lineIdx, stops]) => ({
+        line: window.RAIL_DATA.lines[lineIdx],
+        stops,
+        startMin: stops[0][2],
+        endMin: stops[stops.length - 1][1]
+      }));
+
+      function getActiveTrainsAt(minuteOfDay) {
+        const out = [];
+        for (const j of liveTrainsIndex) {
+          if (minuteOfDay < j.startMin || minuteOfDay > j.endMin) continue;
+          const st = j.stops;
+          for (let i = 0; i < st.length - 1; i++) {
+            const dep = st[i][2];
+            const arrNext = st[i + 1][1];
+            const arrCur = st[i][1];
+            if (minuteOfDay >= arrCur && minuteOfDay <= arrNext) {
+              const s1 = window.RAIL_DATA.stations[st[i][0]];
+              const s2 = window.RAIL_DATA.stations[st[i + 1][0]];
+              if (!s1 || !s2) break;
+              const u = minuteOfDay <= dep ? 0 : Math.min(1, (minuteOfDay - dep) / Math.max(0.1, arrNext - dep));
+              out.push({
+                color: j.line.color,
+                lat: s1.lat + (s2.lat - s1.lat) * u,
+                lon: s1.lon + (s2.lon - s1.lon) * u
+              });
+              break;
+            }
+          }
+        }
+        return out;
+      }
+
+      const state = {
+        debt: S.INITIAL_DEBT,
+        month: 1,
+        day: 1,
+        minute: 450, // 07:30
+        annualRate: 0.0312,
+        cash: 120000,
+        todayEarn: 0,
+        stamina: 100,
+        hunger: 0,       // 0~100%, >=75% drains stamina faster & slows courier
+        bladder: 0,      // 0~100%, >=80% slows courier down
+        coffeeBuffMins: 0,
+        autoMode: false,
+        strategy: 'balanced', // 'balanced' | 'profit' | 'territory'
+        difficulty: 'normal', // 'easy' (2) | 'normal' (5) | 'hard' (10)
+        viewRadiusKm: 5,
+        speed: 1,
+        unlocked: new Set(['walk', 'subway']),
+        mastery: {},
+        iapFull: true,
+        iapRadar: true,
+        assisted: false,
+        companyFounded: false,
+        branches: new Set(['gangnam']), // starts in 강남권
+        staff: [],
+        territoryScore: {}, // territoryId -> { me: n, rival: n }
+        curComplex: net.complexes.find(c => c.name === '강남') || net.complexes[0],
+        jobs: [],
+        selectedJobId: null,
+        activeTrip: null,
+        rivals: [],
+        logs: []
+      };
+
+      S.TERRITORY_HUBS.forEach(h => { state.territoryScore[h.id] = { me: 0, rival: 3 }; });
+
+      const RIVAL_POOL = [
+        { name: '강남로지스', color: '#ec4899' }, { name: '한강익스프레스', color: '#a855f7' },
+        { name: '서부퀵', color: '#14b8a6' }, { name: '동부특송', color: '#f97316' },
+        { name: '여의도연합', color: '#eab308' }, { name: '김기사', color: '#f43f5e' },
+        { name: '박프로', color: '#8b5cf6' }, { name: '최베테랑', color: '#06b6d4' },
+        { name: '이신입', color: '#84cc16' }, { name: '정스피드', color: '#fb923c' }
+      ];
+
+      function rivalTargetCount() {
+        return state.difficulty === 'easy' ? 2 : (state.difficulty === 'hard' ? 10 : 5);
+      }
+
+      function initRivals() {
+        const initN = state.difficulty === 'easy' ? 2 : (state.difficulty === 'hard' ? 6 : 3);
+        state.rivals = [];
+        for (let i = 0; i < initN; i++) {
+          const h = S.TERRITORY_HUBS[i % S.TERRITORY_HUBS.length];
+          const rp = RIVAL_POOL[i % RIVAL_POOL.length];
+          const cx = net.complexes.find(c => c.name === h.anchor) || net.complexes[(i * 41) % net.complexes.length];
+          state.rivals.push({ id: `R${i}`, name: rp.name, color: rp.color, homeHub: h.id, curComplex: cx, todayEarn: 0, trip: null });
+        }
+      }
+
+      function maybeSpawnNewRival() {
+        const cap = rivalTargetCount();
+        if (state.rivals.length >= cap) return;
+        const i = state.rivals.length;
+        const h = S.TERRITORY_HUBS[i % S.TERRITORY_HUBS.length];
+        const rp = RIVAL_POOL[i % RIVAL_POOL.length];
+        const cx = net.complexes.find(c => c.name === h.anchor) || net.complexes[(i * 53) % net.complexes.length];
+        state.rivals.push({ id: `R${i}`, name: rp.name, color: rp.color, homeHub: h.id, curComplex: cx, todayEarn: 0, trip: null });
+        addLog(`🚨 신규 경쟁자 [${rp.name}]가 ${h.name}에 합류했습니다! (총 ${state.rivals.length}명)`);
+      }
+
+      function buildTripSegments(trip, masteryMap) {
+        const pSegs = trip.pickupNeeded && trip.pickupTrip.route ? S.buildRouteTimeline(net, trip.pickupTrip.route, masteryMap) : [];
+        const pickupOffset = pSegs.length ? pSegs[pSegs.length - 1].endMin : (trip.pickupNeeded ? trip.pickupTrip.minutes : 0);
+        const d1Segs = trip.deliveryTrip && trip.deliveryTrip.route ? S.buildRouteTimeline(net, trip.deliveryTrip.route, masteryMap) : [];
+        const d1End = d1Segs.length ? pickupOffset + d1Segs[d1Segs.length - 1].endMin : pickupOffset + trip.deliveryTrip.minutes;
+        const d2Segs = trip.leg2Trip && trip.leg2Trip.route ? S.buildRouteTimeline(net, trip.leg2Trip.route, masteryMap) : [];
+        const segs = pSegs
+          .concat(d1Segs.map(s => ({ ...s, startMin: s.startMin + pickupOffset, endMin: s.endMin + pickupOffset })))
+          .concat(d2Segs.map(s => ({ ...s, startMin: s.startMin + d1End, endMin: s.endMin + d1End })));
+        return { segs, pickupOffset, leg1End: d1End };
+      }
+
+      function assignAgentTrip(agent, isStaff) {
+        let job = null;
+        const snatchProb = state.difficulty === 'hard' ? 0.42 : (state.difficulty === 'easy' ? 0.16 : 0.28);
+        if (!isStaff && state.jobs.length > 0 && Math.random() < snatchProb) {
+          const idx = Math.floor(Math.random() * state.jobs.length);
+          job = state.jobs.splice(idx, 1)[0];
+          if (state.selectedJobId === job.id) state.selectedJobId = state.jobs[0] ? state.jobs[0].id : null;
+          addLog(`⚡ ${agent.name}가 [${job.from.name}] 콜을 선점했습니다!`);
+          spawnOneJob();
+        } else {
+          job = S.generateJob(net, agent.curComplex, state.minute, new Set(['walk', 'subway']), allowedLines(), Math.random, isStaff ? state.branches : null);
+        }
+        const trip = S.estimateJobTrip(net, agent.curComplex, job, 'subway', state.minute, isStaff ? state.mastery : {}, allowedLines());
+        if (!trip.feasible) return;
+        const built = buildTripSegments(trip, {});
+        const totalMins = built.segs.length ? built.segs[built.segs.length - 1].endMin : trip.minutes;
+        agent.trip = { job, segs: built.segs, elapsed: 0, totalMins, startComplex: agent.curComplex };
+      }
+
+      function getPosOnSegments(segs, elapsed, fallbackComplex) {
+        if (!segs || segs.length === 0) return { lat: fallbackComplex.lat, lon: fallbackComplex.lon, seg: null };
+        for (const s of segs) {
+          if (elapsed <= s.endMin) {
+            const u = Math.max(0, Math.min(1, (elapsed - s.startMin) / Math.max(0.1, s.endMin - s.startMin)));
+            return {
+              lat: s.fromSt.lat + (s.toSt.lat - s.fromSt.lat) * u,
+              lon: s.fromSt.lon + (s.toSt.lon - s.fromSt.lon) * u,
+              seg: s
+            };
+          }
+        }
+        const last = segs[segs.length - 1].toSt;
+        return { lat: last.lat, lon: last.lon, seg: segs[segs.length - 1] };
+      }
+
+      // Map camera
+      const cam = { cx: 126.99, cy: 37.54, scale: 1450, dragging: false, lx: 0, ly: 0 };
+      const canvas = document.getElementById('mapCanvas');
+      const ctx = canvas.getContext('2d');
+
+      function fmtWon(n) {
+        if (Math.abs(n) >= 100_000_000) {
+          const eok = Math.floor(n / 100_000_000);
+          const man = Math.round((n % 100_000_000) / 10_000);
+          return `${eok}억 ${man.toLocaleString()}만`;
+        }
+        if (Math.abs(n) >= 10_000) return `${Math.round(n / 10_000).toLocaleString()}만 원`;
+        return `${Math.round(n).toLocaleString()}원`;
+      }
+
+      function addLog(msg) {
+        state.logs.unshift(`[${fmtClock(state.minute)}] ${msg}`);
+        if (state.logs.length > 30) state.logs.pop();
+        document.getElementById('logBox').innerHTML = state.logs.map(l => `<div>${l}</div>`).join('');
+      }
+
+      function fmtClock(m) {
+        const hh = Math.floor((m % 1440) / 60);
+        const mm = Math.floor(m % 60);
+        return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+      }
+
+      function allowedLines() { return state.iapFull ? null : S.FREE_LINES; }
+
+      function spawnOneJob(forceLocal = false) {
+        const branchArg = state.companyFounded ? state.branches : null;
+        const j = S.generateJob(net, state.curComplex, state.minute, state.unlocked, allowedLines(), Math.random, branchArg, !forceLocal);
+        j.expiresLeft = j.expiresInMins;
+        state.jobs.push(j);
+        if (!state.selectedJobId) state.selectedJobId = j.id;
+      }
+
+      function isJobInPlayerRange(j) {
+        if (state.viewRadiusKm >= 999) return true;
+        const dKm = S.haversineMeters(state.curComplex.lat, state.curComplex.lon, j.from.lat, j.from.lon) / 1000;
+        if (dKm <= state.viewRadiusKm) return true;
+        if (state.companyFounded) {
+          for (const h of S.TERRITORY_HUBS) {
+            if (state.branches.has(h.id) && S.haversineMeters(h.lat, h.lon, j.from.lat, j.from.lon) <= h.radiusKm * 1000) return true;
+          }
+        }
+        return false;
+      }
+
+      function getVisibleJobs() {
+        return state.jobs
+          .filter(isJobInPlayerRange)
+          .sort((a, b) => S.haversineMeters(state.curComplex.lat, state.curComplex.lon, a.from.lat, a.from.lon) - S.haversineMeters(state.curComplex.lat, state.curComplex.lon, b.from.lat, b.from.lon));
+      }
+
+      function refreshJobs() {
+        state.jobs = [];
+        // Global Seoul/Gyeonggi pool (22 calls) + 2 guaranteed local calls
+        for (let i = 0; i < 22; i++) spawnOneJob(false);
+        for (let i = 0; i < 2; i++) spawnOneJob(true);
+        const vis = getVisibleJobs();
+        state.selectedJobId = vis[0] ? vis[0].id : null;
+        renderPlayUI();
+      }
+
+      function renderHUD() {
+        document.getElementById('hudDebt').textContent = fmtWon(state.debt);
+        const paidPct = Math.max(0, Math.min(100, ((S.INITIAL_DEBT - state.debt) / S.INITIAL_DEBT) * 100));
+        document.getElementById('debtBar').style.width = `${paidPct.toFixed(1)}%`;
+        const remMonths = Math.max(0, S.MAX_MONTHS - (state.month - 1));
+        document.getElementById('hudDeadline').textContent = `${Math.floor(remMonths / 12)}년 ${remMonths % 12}개월`;
+        document.getElementById('hudInterest').textContent = `연 ${(state.annualRate * 100).toFixed(2)}%`;
+        document.getElementById('hudCash').textContent = fmtWon(state.cash);
+        document.getElementById('hudDay').textContent = state.day;
+        document.getElementById('hudClock').textContent = fmtClock(state.minute);
+        document.getElementById('hudRush').style.display = S.isRushHour(state.minute) ? 'inline-block' : 'none';
+        const rb = document.getElementById('hudRankBadge');
+        rb.style.display = state.assisted ? 'inline-block' : 'none';
+        rb.textContent = 'Assisted';
+        rb.className = 'badge assisted';
+
+        // Stamina, shift, bladder, coffee UI
+        const stVal = Math.max(0, Math.round(state.stamina));
+        document.getElementById('staminaVal').textContent = `${stVal}%`;
+        const sb = document.getElementById('staminaBar');
+        sb.style.width = `${stVal}%`;
+        sb.style.background = stVal > 45 ? '#10b981' : (stVal > 20 ? '#f59e0b' : '#ef4444');
+        const blVal = Math.min(100, Math.round(state.bladder));
+        const bb = document.getElementById('bladderBadge');
+        bb.textContent = blVal >= 80 ? `🚻 급함 ${blVal}%` : `🚻 ${blVal}%`;
+        bb.style.color = blVal >= 80 ? '#f87171' : 'var(--muted)';
+        const huVal = Math.min(100, Math.round(state.hunger));
+        const hb = document.getElementById('hungerBadge');
+        hb.textContent = huVal >= 75 ? `🍚 배고픔 ${huVal}%!` : `🍚 배고픔 ${huVal}%`;
+        hb.style.color = huVal >= 75 ? '#f87171' : 'var(--muted)';
+        document.getElementById('coffeeBadge').style.display = state.coffeeBuffMins > 0 ? 'inline' : 'none';
+        const overtime = state.minute >= 1320 || state.minute < 450;
+        document.getElementById('shiftBadge').textContent = overtime ? '야근 중 (체력 소모↑)' : '근무 중 (07:30~22:00)';
+      }
+
+      function renderPlayUI() {
+        renderHUD();
+        document.getElementById('curComplexBadge').textContent = `${state.curComplex.name} (${state.curComplex.lines.slice(0, 3).join('·')})`;
+
+        const tripBox = document.getElementById('activeTripBox');
+        if (state.activeTrip) {
+          const t = state.activeTrip;
+          const pct = Math.min(100, Math.round((t.elapsed / t.totalMins) * 100));
+          const pos = getPosOnSegments(t.segs, t.elapsed, t.startComplex);
+          const segInfo = pos.seg
+            ? (pos.seg.isTransfer
+                ? `🔄 [${pos.seg.toSt.line}] 환승 이동 중 (${pos.seg.toSt.name})`
+                : `🚇 [${pos.seg.line}] ${pos.seg.fromSt.name} → ${pos.seg.toSt.name}`)
+            : `🚶 도보 이동 중`;
+          const pMins = t.pickupOffset;
+          const inPickup = t.elapsed < pMins;
+          const cancelLeft = Math.max(0, t.pickupDeadline - t.elapsed);
+          let phaseLabel;
+          if (inPickup) {
+            phaseLabel = `픽업 중 (${t.job.from.name}) · 취소까지 ${cancelLeft.toFixed(0)}분`;
+          } else if (t.job.via && t.elapsed < t.leg1End) {
+            phaseLabel = `묶음 1차 배달 중 (${t.job.via.name})`;
+          } else if (t.job.via) {
+            phaseLabel = `묶음 2차 배달 중 (${t.job.to.name})`;
+          } else {
+            phaseLabel = `배달 중 (${t.job.to.name})`;
+          }
+          tripBox.innerHTML = `
+            <div><strong style="color:${inPickup && cancelLeft <= 5 ? '#f87171' : 'var(--text)'}">${phaseLabel}</strong></div>
+            <div style="font-size:11px; color:#93c5fd; margin-top:2px;">${segInfo}</div>
+            <div style="margin:6px 0; height:7px; background:#0b0f17; border-radius:4px; overflow:hidden;">
+              <div style="width:${pct}%; height:100%; background:${inPickup ? '#38bdf8' : '#f59e0b'};"></div>
+            </div>
+            <div>경과 ${t.elapsed.toFixed(1)}분 / 총 ${t.totalMins.toFixed(1)}분 ${t.delayNote || ''}</div>
+          `;
+        } else {
+          tripBox.textContent = '대기 중 — 만료 전에 지도 위 콜을 눌러 지하철로 출발하세요.';
+        }
+
+        const jl = document.getElementById('jobList');
+        const visJobs = getVisibleJobs().slice(0, 4);
+        jl.innerHTML = visJobs.length === 0
+          ? `<div style="font-size:12px; color:var(--muted); padding:8px 0;">반경 ${state.viewRadiusKm}km 내 콜이 없습니다. 반경을 넓혀보세요.</div>`
+          : visJobs.map(j => {
+          const tr = S.estimateJobTrip(net, state.curComplex, j, 'subway', state.minute, state.mastery, allowedLines());
+          const modeId = tr.feasible ? 'subway' : 'walk';
+          const useTr = tr.feasible ? tr : S.estimateJobTrip(net, state.curComplex, j, 'walk', state.minute, state.mastery, allowedLines());
+          const pEst = useTr.pickupNeeded ? useTr.pickupTrip.minutes : 0;
+          const pLimit = Math.max(15, Math.round(j.pickupKm * 2.3 + 11));
+          const riskTag = pEst > pLimit ? ' ⚠️취소위험' : '';
+          const rem = Math.max(0, Math.ceil(j.expiresLeft));
+          const routeTitle = j.via ? `📦×2 ${j.from.name} → ${j.via.name} → ${j.to.name}` : `${j.from.name} → ${j.to.name}`;
+          return `
+          <div class="job-item ${j.id === state.selectedJobId ? 'selected' : ''}" data-jid="${j.id}" data-mode="${modeId}">
+            <div class="job-row">
+              <strong>${routeTitle}</strong>
+              <span style="color:#34d399; font-weight:700;">+${fmtWon(j.baseFare)}</span>
+            </div>
+            <div class="job-row" style="color:var(--muted); margin-top:3px;">
+              <span>${modeId === 'subway' ? '🚇' : '🚶'} ${Math.round(useTr.minutes)}분${riskTag}</span>
+              <span style="color:${rem <= 5 ? '#f87171' : '#fcd34d'};">⏳ ${rem}분</span>
+            </div>
+          </div>`;
+        }).join('');
+
+        // 1-tap on job card -> immediately start trip!
+        jl.querySelectorAll('.job-item').forEach(el => {
+          el.onclick = () => {
+            if (state.activeTrip) return;
+            const job = state.jobs.find(x => x.id === el.dataset.jid);
+            if (job) startTrip(job, el.dataset.mode);
+          };
+        });
+
+        // Smart single contextual action button (only shows what's needed!)
+        const sn = document.getElementById('smartNeedBox');
+        if (state.activeTrip) {
+          sn.innerHTML = '';
+        } else if (state.bladder >= 75) {
+          sn.innerHTML = `<button class="btn amber" id="smartActionBtn" data-act="restroom" style="width:100%;">🚻 화장실 다녀오기 (5분)</button>`;
+        } else if (state.hunger >= 75 || state.stamina < 45) {
+          if (state.cash >= 10_000) {
+            sn.innerHTML = `<button class="btn amber" id="smartActionBtn" data-act="eat" style="width:100%;">🍚 밥 먹기 (-10,000원 · 25분)</button>`;
+          } else {
+            sn.innerHTML = `<button class="btn amber" id="smartActionBtn" data-act="eat" style="width:100%;" disabled>🍚 밥 먹기 (-10,000원 · 잔액 부족)</button>`;
+          }
+        } else if (state.minute >= 1320 || state.minute < 450) {
+          sn.innerHTML = `<button class="btn secondary" id="smartActionBtn" data-act="endshift" style="width:100%;">🌙 오늘 퇴근하기 (내일 07:30 출근)</button>`;
+        } else if (state.stamina < 80 && state.coffeeBuffMins <= 0 && state.cash >= 4_500) {
+          sn.innerHTML = `<button class="btn secondary" id="smartActionBtn" data-act="coffee" style="width:100%;">☕ 커피 한 잔 (4,500원 · 속도+15%)</button>`;
+        } else {
+          sn.innerHTML = '';
+        }
+        const sab = document.getElementById('smartActionBtn');
+        if (sab) sab.onclick = () => runLifeAction(sab.dataset.act);
+
+        // Company & Three-Kingdoms Territory Expansion UI
+        document.getElementById('companyBadge').textContent = state.companyFounded
+          ? `대표 (${state.branches.size}권역 · 직원 ${state.staff.length}명)`
+          : '1인 배달원';
+        const cBox = document.getElementById('companyBox');
+        if (!state.companyFounded) {
+          cBox.innerHTML = `
+            <div style="color:var(--muted); margin-bottom:8px;">회사를 설립하면 직원을 고용하고 다른 권역으로 콜 범위를 넓힐 수 있습니다.</div>
+            <button class="btn green" id="foundCompanyBtn" style="width:100%;" ${state.cash < 2_000_000 ? 'disabled' : ''}>
+              🏢 배달 회사 설립 (200만 원 필요)
+            </button>
+          `;
+          const fb = document.getElementById('foundCompanyBtn');
+          if (fb) fb.onclick = () => {
+            if (state.cash < 2_000_000) return;
+            state.cash -= 2_000_000;
+            state.companyFounded = true;
+            addLog('🏢 내 배달 회사 설립! 이제 지사 개설과 직원 고용이 가능합니다.');
+            refreshJobs();
+          };
+        } else {
+          const branchBtns = S.TERRITORY_HUBS.map(h => {
+            const owned = state.branches.has(h.id);
+            const sc = state.territoryScore[h.id] || { me: 0, rival: 1 };
+            const dom = sc.me > sc.rival ? '👑지배' : `${sc.me}:${sc.rival}`;
+            return `<button class="btn ${owned ? 'secondary' : ''}" data-branch="${h.id}" style="padding:5px 8px; font-size:11px;" ${owned || state.cash < 2_500_000 ? 'disabled' : ''}>
+              ${owned ? `✅ ${h.name}(${dom})` : `➕ ${h.name}(250만)`}
+            </button>`;
+          }).join('');
+          cBox.innerHTML = `
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+              <span>소속 직원: <strong>${state.staff.length}/6명</strong></span>
+              <button class="btn" id="hireStaffBtn" ${state.staff.length >= 6 || state.cash < 1_500_000 ? 'disabled' : ''}>
+                👤 직원 고용 (150만)
+              </button>
+            </div>
+            <div style="font-size:11px; color:var(--muted); margin-bottom:4px;">권역 지사 (점유 시 해당 권역 콜 수주):</div>
+            <div style="display:flex; gap:5px; flex-wrap:wrap;">${branchBtns}</div>
+          `;
+          document.getElementById('hireStaffBtn').onclick = () => {
+            if (state.cash < 1_500_000 || state.staff.length >= 6) return;
+            state.cash -= 1_500_000;
+            const idx = state.staff.length + 1;
+            state.staff.push({ id: `S${idx}`, name: `직원 ${idx}호`, curComplex: state.curComplex, trip: null });
+            addLog(`👤 [직원 ${idx}호] 고용 완료! 지도에서 자동 배달을 시작합니다.`);
+            renderPlayUI();
+          };
+          cBox.querySelectorAll('button[data-branch]').forEach(b => {
+            b.onclick = () => {
+              const hid = b.dataset.branch;
+              if (state.branches.has(hid) || state.cash < 2_500_000) return;
+              state.cash -= 2_500_000;
+              state.branches.add(hid);
+              const hub = S.TERRITORY_HUBS.find(x => x.id === hid);
+              addLog(`🚩 [${hub.name}] 지사 개설! 이제 해당 권역의 콜도 받을 수 있습니다.`);
+              refreshJobs();
+            };
+          });
+        }
+
+        // Leaderboard (Player Company vs AI Rivals)
+        const board = [{ name: state.companyFounded ? '내 회사 (지하철)' : '나 (1인)', earn: state.todayEarn, isMe: true, color: '#3b82f6' }]
+          .concat(state.rivals.map(r => ({ name: r.name, earn: r.todayEarn, isMe: false, color: r.color })))
+          .sort((a, b) => b.earn - a.earn);
+        document.getElementById('leaderboardBox').innerHTML = board.map((b, i) => `
+          <div style="display:flex; justify-content:space-between; padding:4px 6px; border-radius:6px; background:${b.isMe ? 'rgba(59,130,246,0.16)' : 'transparent'};">
+            <span><strong>${i + 1}위</strong> <span style="color:${b.color}">●</span> ${b.name}</span>
+            <span style="font-weight:700;">${fmtWon(b.earn)}</span>
+          </div>
+        `).join('');
+      }
+
+      function startTrip(job, modeId) {
+        const trip = S.estimateJobTrip(net, state.curComplex, job, modeId, state.minute, state.mastery, allowedLines());
+        if (!trip.feasible) return;
+        // Remove accepted job from board and spawn a replacement
+        state.jobs = state.jobs.filter(j => j.id !== job.id);
+        spawnOneJob();
+        state.selectedJobId = state.jobs[0] ? state.jobs[0].id : null;
+
+        let segs = [];
+        let pickupOffset = 0;
+        let leg1End = 0;
+        if (modeId === 'subway') {
+          const built = buildTripSegments(trip, state.mastery);
+          segs = built.segs;
+          pickupOffset = built.pickupOffset;
+          leg1End = built.leg1End;
+        } else {
+          pickupOffset = trip.pickupTrip ? trip.pickupTrip.minutes : 0;
+          leg1End = pickupOffset + trip.deliveryTrip.minutes;
+        }
+
+        const trainDelayMins = (modeId === 'subway' && Math.random() < 0.12) ? 6 : 0;
+        // Stamina / hunger / bladder / coffee speed modifiers
+        let paceMult = 1.0;
+        if (state.stamina < 25) paceMult *= 1.25;
+        if (state.hunger >= 75) paceMult *= 1.15;
+        if (state.bladder >= 80) paceMult *= 1.15;
+        if (state.coffeeBuffMins > 0) paceMult *= 0.85;
+        const baseTotal = (segs.length ? segs[segs.length - 1].endMin : trip.minutes) * paceMult;
+        const pickupDeadline = Math.max(15, Math.round(job.pickupKm * 2.3 + 11));
+        state.activeTrip = {
+          startComplex: state.curComplex,
+          job,
+          modeId,
+          trip,
+          segs: segs.map(s => ({ ...s, startMin: s.startMin * paceMult, endMin: s.endMin * paceMult })),
+          pickupOffset: pickupOffset * paceMult,
+          leg1End: leg1End * paceMult,
+          pickupDeadline,
+          elapsed: 0,
+          totalMins: baseTotal + trainDelayMins,
+          trainDelayMins,
+          delayNote: trainDelayMins > 0 ? '⚠️ 열차 지연(+6분)' : ''
+        };
+        const logDest = job.via ? `${job.from.name} → ${job.via.name} → ${job.to.name} (묶음)` : `${job.from.name} → ${job.to.name}`;
+        addLog(`${S.VEHICLES[modeId].badge} ${state.curComplex.name} → ${logDest} 출발`);
+        renderPlayUI();
+      }
+
+      function cancelTripDueToPickupDelay() {
+        const t = state.activeTrip;
+        const pos = getPosOnSegments(t.segs, t.elapsed, t.startComplex);
+        // Leave player at the nearest station complex where cancellation happened
+        if (pos.seg && pos.seg.fromSt) {
+          state.curComplex = net.stationToComplex.get(pos.seg.fromSt.id) || state.curComplex;
+        }
+        const fareLoss = t.modeId === 'subway' ? 1400 : 0;
+        state.cash = Math.max(0, state.cash - fareLoss);
+        addLog(`❌ [${t.job.from.name}] 픽업 지연(${t.pickupDeadline}분 초과)으로 고객이 콜을 취소했습니다! (-${fareLoss.toLocaleString()}원)`);
+        state.activeTrip = null;
+        renderPlayUI();
+      }
+
+      function completeTrip() {
+        const t = state.activeTrip;
+        const damaged = (t.modeId === 'subway' && S.isRushHour(state.minute) && Math.random() < 0.12);
+        const res = S.settleJob(t.job, t.trip, { trainDelayMins: t.trainDelayMins, damaged });
+        const terr = S.getTerritoryForComplex(t.job.to);
+        const sc = state.territoryScore[terr.id];
+        const domBonus = sc && sc.me > sc.rival ? 1.2 : 1.0;
+        const earned = Math.round(res.net * domBonus);
+        state.cash += earned;
+        state.todayEarn += earned;
+        const overtime = state.minute >= 1320 || state.minute < 450;
+        const hungryMult = state.hunger >= 75 ? 1.35 : 1.0;
+        const drain = (8 + Math.min(10, t.totalMins * 0.12)) * (overtime ? 1.5 : 1.0) * hungryMult;
+        state.stamina = Math.max(0, state.stamina - drain);
+        state.hunger = Math.min(100, state.hunger + 12 + t.totalMins * 0.15);
+        state.bladder = Math.min(100, state.bladder + 14 + (state.coffeeBuffMins > 0 ? 8 : 0));
+        if (sc) sc.me += 1;
+        state.curComplex = t.job.to;
+        if (t.modeId === 'subway' && t.trip.route) {
+          for (const st of t.trip.route.pathStations) {
+            const cx = net.stationToComplex.get(st.id);
+            if (cx) state.mastery[cx.id] = Math.min(5, (state.mastery[cx.id] || 0) + 0.15);
+          }
+        }
+        addLog(`정산 완료: +${earned.toLocaleString()}원 (${terr.name} 점유+1)`);
+        state.activeTrip = null;
+        renderPlayUI();
+      }
+
+      // 2D Map Rendering
+      function project(lat, lon) {
+        const w = canvas.width, h = canvas.height;
+        const x = w / 2 + (lon - cam.cx) * cam.scale * Math.cos(37.5 * Math.PI / 180);
+        const y = h / 2 - (lat - cam.cy) * cam.scale;
+        return [x, y];
+      }
+
+      function drawMap() {
+        const rect = canvas.parentElement.getBoundingClientRect();
+        if (canvas.width !== Math.floor(rect.width) || canvas.height !== Math.floor(rect.height)) {
+          canvas.width = Math.floor(rect.width);
+          canvas.height = Math.floor(rect.height);
+        }
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        const allowed = allowedLines();
+        // Draw Three-Kingdoms Territory Zones
+        for (const h of S.TERRITORY_HUBS) {
+          const [hx, hy] = project(h.lat, h.lon);
+          const rPx = (h.radiusKm / 111) * cam.scale;
+          const owned = state.branches.has(h.id);
+          const sc = state.territoryScore[h.id] || { me: 0, rival: 1 };
+          const iDominate = owned && sc.me > sc.rival;
+          ctx.beginPath();
+          ctx.arc(hx, hy, rPx, 0, Math.PI * 2);
+          ctx.fillStyle = owned ? 'rgba(59,130,246,0.08)' : 'rgba(255,255,255,0.02)';
+          ctx.fill();
+          ctx.strokeStyle = owned ? 'rgba(59,130,246,0.45)' : 'rgba(148,163,184,0.18)';
+          ctx.lineWidth = owned ? 1.8 : 1;
+          ctx.setLineDash([5, 5]);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = owned ? '#93c5fd' : '#64748b';
+          ctx.font = 'bold 11px sans-serif';
+          ctx.fillText(`${h.name} ${iDominate ? '👑내영토' : (owned ? '🚩지사' : h.rivalName)}`, hx - 28, hy - rPx + 14);
+        }
+
+        for (const l of window.RAIL_DATA.lines) {
+          const segs = window.RAIL_DATA.shapes[l.id] || [];
+          const locked = allowed && !allowed.has(l.id);
+          ctx.strokeStyle = locked ? 'rgba(100,116,139,0.22)' : l.color;
+          ctx.lineWidth = locked ? 1 : 2.2;
+          for (const seg of segs) {
+            ctx.beginPath();
+            seg.forEach((pt, idx) => {
+              const [x, y] = project(pt[0], pt[1]);
+              if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+            });
+            ctx.stroke();
+          }
+        }
+
+        // Draw complexes
+        for (const c of net.complexes) {
+          const [x, y] = project(c.lat, c.lon);
+          if (x < -10 || y < -10 || x > canvas.width + 10 || y > canvas.height + 10) continue;
+          ctx.fillStyle = c.isTransfer ? '#f8fafc' : '#64748b';
+          ctx.beginPath();
+          ctx.arc(x, y, c.isTransfer ? 3 : 1.6, 0, Math.PI * 2);
+          ctx.fill();
+          if (cam.scale > 2200 && c.isTransfer) {
+            ctx.fillStyle = '#cbd5e1';
+            ctx.font = '10px sans-serif';
+            ctx.fillText(c.name, x + 5, y + 3);
+          }
+        }
+
+        // Draw real KRIC timetable trains currently running at state.minute
+        const activeTrains = getActiveTrainsAt(state.minute);
+        for (const tr of activeTrains) {
+          const [tx, ty] = project(tr.lat, tr.lon);
+          if (tx < -10 || ty < -10 || ty > canvas.width + 10 || ty > canvas.height + 10) continue;
+          ctx.fillStyle = tr.color;
+          ctx.fillRect(tx - 3, ty - 3, 6, 6);
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 0.8;
+          ctx.strokeRect(tx - 3, ty - 3, 6, 6);
+        }
+        document.getElementById('mapInfo').textContent =
+          `수도권 ${window.RAIL_DATA.lines.length}개 노선 · 운행 중 열차 ${activeTrains.length}대 (KRIC 시간표)`;
+
+        // Draw player's km search radius circle
+        if (state.viewRadiusKm < 999) {
+          const [cxp, cyp] = project(state.curComplex.lat, state.curComplex.lon);
+          const radPx = (state.viewRadiusKm / 111) * cam.scale;
+          ctx.beginPath(); ctx.arc(cxp, cyp, radPx, 0, Math.PI * 2);
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.5)'; ctx.lineWidth = 1.5;
+          ctx.setLineDash([4, 4]); ctx.stroke(); ctx.setLineDash([]);
+        }
+
+        // Draw global Seoul/Gyeonggi calls (faint dots outside radius, full pins inside radius)
+        state.jobHitboxes = [];
+        for (const j of state.jobs) {
+          const inRange = isJobInPlayerRange(j);
+          const isSel = !state.activeTrip && j.id === state.selectedJobId;
+          const [jx, jy] = project(j.from.lat, j.from.lon);
+          if (!inRange) {
+            ctx.fillStyle = 'rgba(16, 185, 129, 0.28)';
+            ctx.beginPath(); ctx.arc(jx, jy, 3, 0, Math.PI * 2); ctx.fill();
+            continue;
+          }
+          state.jobHitboxes.push({ id: j.id, x: jx, y: jy });
+
+          ctx.fillStyle = isSel ? '#38bdf8' : '#10b981';
+          ctx.beginPath(); ctx.arc(jx, jy, isSel ? 7 : 5.5, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#0b0f17'; ctx.lineWidth = 1.5; ctx.stroke();
+
+          const rem = Math.max(0, Math.ceil(j.expiresLeft));
+          const tag = `${j.isBundle ? '📦×2' : '📦'} ${j.from.name} ${(j.baseFare / 10000).toFixed(1)}만 (${rem}m)`;
+          ctx.font = isSel ? 'bold 11px sans-serif' : '10px sans-serif';
+          const tw = ctx.measureText(tag).width + 8;
+          ctx.fillStyle = isSel ? 'rgba(14,116,144,0.92)' : (rem <= 5 ? 'rgba(153,27,27,0.88)' : 'rgba(15,23,42,0.85)');
+          ctx.fillRect(jx + 7, jy - 9, tw, 16);
+          ctx.fillStyle = isSel ? '#e0f2fe' : '#a7f3d0';
+          ctx.fillText(tag, jx + 11, jy + 3);
+        }
+
+        // Highlight real station-by-station subway path (or preview selected job's subway path)
+        const selJob = state.activeTrip ? state.activeTrip.job : state.jobs.find(j => j.id === state.selectedJobId);
+        let drawSegs = state.activeTrip ? state.activeTrip.segs : null;
+        if (!drawSegs && selJob) {
+          const previewTrip = S.estimateJobTrip(net, state.curComplex, selJob, 'subway', state.minute, state.mastery, allowedLines());
+          if (previewTrip.feasible) {
+            drawSegs = buildTripSegments(previewTrip, state.mastery).segs;
+          }
+        }
+        if (drawSegs && drawSegs.length > 0) {
+          for (const s of drawSegs) {
+            const [sx1, sy1] = project(s.fromSt.lat, s.fromSt.lon);
+            const [sx2, sy2] = project(s.toSt.lat, s.toSt.lon);
+            ctx.strokeStyle = s.isTransfer ? '#ffffff' : (net.linesById[s.line]?.color || '#f59e0b');
+            ctx.lineWidth = s.isTransfer ? 2.5 : 4.2;
+            if (s.isTransfer) ctx.setLineDash([3, 3]); else ctx.setLineDash([]);
+            ctx.beginPath(); ctx.moveTo(sx1, sy1); ctx.lineTo(sx2, sy2); ctx.stroke();
+          }
+          ctx.setLineDash([]);
+        }
+        if (selJob) {
+          if (selJob.via) {
+            const [vx, vy] = project(selJob.via.lat, selJob.via.lon);
+            ctx.fillStyle = '#38bdf8';
+            ctx.beginPath(); ctx.arc(vx, vy, 5.5, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#e0f2fe'; ctx.font = 'bold 10px sans-serif';
+            ctx.fillText(`📍1차: ${selJob.via.name}`, vx + 8, vy + 4);
+          }
+          const [x2, y2] = project(selJob.to.lat, selJob.to.lon);
+          ctx.fillStyle = '#f59e0b';
+          ctx.beginPath(); ctx.arc(x2, y2, 6, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#fef3c7';
+          ctx.font = 'bold 11px sans-serif';
+          ctx.fillText(`🏁 ${selJob.to.name}`, x2 + 8, y2 + 4);
+        }
+
+        // Draw AI Rival couriers riding subway lines
+        for (const r of state.rivals) {
+          const rPos = r.trip ? getPosOnSegments(r.trip.segs, r.trip.elapsed, r.trip.startComplex) : { lat: r.curComplex.lat, lon: r.curComplex.lon };
+          const [rx, ry] = project(rPos.lat, rPos.lon);
+          ctx.fillStyle = r.color;
+          ctx.beginPath(); ctx.arc(rx, ry, 5.5, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#0b0f17'; ctx.lineWidth = 1.5; ctx.stroke();
+          ctx.fillStyle = r.color; ctx.font = 'bold 10px sans-serif';
+          ctx.fillText(r.name, rx + 7, ry + 3);
+        }
+
+        // Draw Player's Hired Staff riding subway lines
+        for (const stf of state.staff) {
+          const sPos = stf.trip ? getPosOnSegments(stf.trip.segs, stf.trip.elapsed, stf.trip.startComplex) : { lat: stf.curComplex.lat, lon: stf.curComplex.lon };
+          const [sx, sy] = project(sPos.lat, sPos.lon);
+          ctx.fillStyle = '#38bdf8';
+          ctx.beginPath(); ctx.arc(sx, sy, 5, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.4; ctx.stroke();
+          ctx.fillStyle = '#bae6fd'; ctx.font = 'bold 10px sans-serif';
+          ctx.fillText(stf.name, sx + 7, sy + 3);
+        }
+
+        // Player position (follows actual subway station-by-station timeline!)
+        let pLat = state.curComplex.lat, pLon = state.curComplex.lon;
+        if (state.activeTrip) {
+          const t = state.activeTrip;
+          if (t.segs && t.segs.length > 0) {
+            const pPos = getPosOnSegments(t.segs, t.elapsed, t.startComplex);
+            pLat = pPos.lat; pLon = pPos.lon;
+          } else {
+            const u = Math.min(1, t.elapsed / Math.max(0.1, t.totalMins));
+            pLat = t.startComplex.lat + (t.job.to.lat - t.startComplex.lat) * u;
+            pLon = t.startComplex.lon + (t.job.to.lon - t.startComplex.lon) * u;
+          }
+        }
+        const [px, py] = project(pLat, pLon);
+        ctx.fillStyle = '#3b82f6';
+        ctx.beginPath(); ctx.arc(px, py, 7.5, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.2; ctx.stroke();
+        ctx.fillStyle = '#ffffff'; ctx.font = 'bold 10px sans-serif';
+        ctx.fillText('나', px + 10, py + 3);
+      }
+
+      // Pan, Zoom & Click job pin on map
+      let downX = 0, downY = 0;
+      canvas.addEventListener('mousedown', e => { cam.dragging = true; cam.lx = e.clientX; cam.ly = e.clientY; downX = e.clientX; downY = e.clientY; });
+      window.addEventListener('mouseup', e => {
+        if (cam.dragging && Math.hypot(e.clientX - downX, e.clientY - downY) < 5 && state.jobHitboxes) {
+          const rect = canvas.getBoundingClientRect();
+          const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+          for (const hb of state.jobHitboxes) {
+            if (Math.hypot(mx - hb.x, my - hb.y) <= 16) {
+              if (!state.activeTrip) {
+                const job = state.jobs.find(x => x.id === hb.id);
+                if (job) {
+                  const tr = S.estimateJobTrip(net, state.curComplex, job, 'subway', state.minute, state.mastery, allowedLines());
+                  startTrip(job, tr.feasible ? 'subway' : 'walk');
+                }
+              } else {
+                state.selectedJobId = hb.id;
+                renderPlayUI();
+              }
+              break;
+            }
+          }
+        }
+        cam.dragging = false;
+      });
+      window.addEventListener('mousemove', e => {
+        if (!cam.dragging) return;
+        const dx = e.clientX - cam.lx, dy = e.clientY - cam.ly;
+        cam.lx = e.clientX; cam.ly = e.clientY;
+        cam.cx -= dx / (cam.scale * Math.cos(37.5 * Math.PI / 180));
+        cam.cy += dy / cam.scale;
+      });
+      canvas.addEventListener('wheel', e => {
+        e.preventDefault();
+        cam.scale = Math.min(12000, Math.max(400, cam.scale * (e.deltaY < 0 ? 1.12 : 0.89)));
+      }, { passive: false });
+
+      // Single speed toggle button (1x -> 4x -> 20x -> 1x)
+      document.getElementById('speedToggleBtn').onclick = (e) => {
+        const next = state.speed === 1 ? 4 : (state.speed === 4 ? 20 : 1);
+        state.speed = next;
+        e.target.textContent = `${next}x`;
+      };
+
+      // Auto Mode & Strategy Selector
+      document.getElementById('autoToggleBtn').onclick = (e) => {
+        state.autoMode = !state.autoMode;
+        e.target.textContent = state.autoMode ? '🤖 자동 ON' : '🤖 자동 OFF';
+        e.target.className = `btn ${state.autoMode ? 'green' : 'secondary'}`;
+        addLog(state.autoMode ? `🤖 자동 모드 ON (${state.strategy})` : '🖐️ 수동 모드 전환');
+      };
+      document.getElementById('strategySelect').onchange = (e) => {
+        state.strategy = e.target.value;
+        addLog(`전략 변경: ${e.target.options[e.target.selectedIndex].text}`);
+      };
+      document.getElementById('diffSelect').onchange = (e) => {
+        state.difficulty = e.target.value;
+        initRivals();
+        addLog(`난이도 변경: ${e.target.options[e.target.selectedIndex].text} (경쟁 배달원 ${state.rivals.length}명 시작)`);
+        renderPlayUI();
+      };
+      document.getElementById('radiusSelect').onchange = (e) => {
+        state.viewRadiusKm = Number(e.target.value);
+        renderPlayUI();
+      };
+
+      function runAutoStep() {
+        if (!state.autoMode || state.activeTrip) return;
+
+        // 1. Strategic company/branch/staff decisions
+        if (!state.companyFounded && state.cash >= 2_200_000) {
+          state.cash -= 2_000_000;
+          state.companyFounded = true;
+          addLog('🤖 [자동] 내 배달 회사 설립!');
+          refreshJobs();
+        } else if (state.companyFounded) {
+          if (state.strategy === 'territory') {
+            const nextBranch = S.TERRITORY_HUBS.find(h => !state.branches.has(h.id));
+            if (nextBranch && state.cash >= 2_800_000) {
+              state.cash -= 2_500_000;
+              state.branches.add(nextBranch.id);
+              addLog(`🤖 [자동] ${nextBranch.name} 지사 개설!`);
+              refreshJobs();
+            }
+          }
+          if (state.staff.length < 6 && state.cash >= 1_800_000) {
+            state.cash -= 1_500_000;
+            const idx = state.staff.length + 1;
+            state.staff.push({ id: `S${idx}`, name: `직원 ${idx}호`, curComplex: state.curComplex, trip: null });
+            addLog(`🤖 [자동] 직원 ${idx}호 고용!`);
+          }
+          if (state.strategy === 'profit' && state.cash >= 15_000_000 && state.debt > 0) {
+            const repay = Math.min(state.debt, state.cash - 5_000_000);
+            state.debt -= repay; state.cash -= repay;
+            addLog(`🤖 [자동] 빚 ${fmtWon(repay)} 상환!`);
+          }
+        }
+
+        // 2. Life / stamina / hunger management
+        if (state.bladder >= 75) { runLifeAction('restroom'); return; }
+        if ((state.hunger >= 75 || state.stamina < 35) && state.cash >= 10_000) { runLifeAction('eat'); return; }
+        if (state.minute >= 1320 || state.minute < 450) { runLifeAction('endshift'); return; }
+        if (state.strategy === 'profit' && state.stamina < 80 && state.coffeeBuffMins <= 0 && state.cash >= 4_500) {
+          runLifeAction('coffee'); return;
+        }
+
+        // 3. Pick best visible job according to strategy (avoiding pickup cancellation!)
+        const candJobs = getVisibleJobs();
+        if (candJobs.length === 0) return;
+        let best = null;
+        for (const j of candJobs) {
+          const sub = S.estimateJobTrip(net, state.curComplex, j, 'subway', state.minute, state.mastery, allowedLines());
+          const modeId = sub.feasible ? 'subway' : 'walk';
+          const tr = sub.feasible ? sub : S.estimateJobTrip(net, state.curComplex, j, 'walk', state.minute, state.mastery, allowedLines());
+          if (!tr.feasible) continue;
+
+          const pEst = tr.pickupNeeded ? tr.pickupTrip.minutes : 0;
+          const pLimit = Math.max(15, Math.round(j.pickupKm * 2.3 + 11));
+          const safe = pEst <= pLimit;
+
+          let score = (j.baseFare - tr.cost) / Math.max(1, tr.minutes);
+          if (!safe && state.strategy !== 'profit') score *= 0.25; // avoid cancellation risk
+          if (state.strategy === 'profit') score *= (j.baseFare / 15000);
+          if (state.strategy === 'territory') {
+            const terr = S.getTerritoryForComplex(j.to);
+            const sc = state.territoryScore[terr.id];
+            if (sc && sc.me <= sc.rival) score *= 1.8; // prioritize contested/losing territories
+          }
+          if (!best || score > best.score) best = { job: j, modeId, score };
+        }
+        if (best) startTrip(best.job, best.modeId);
+      }
+      document.querySelectorAll('.tabs button').forEach(b => {
+        b.onclick = () => {
+          document.querySelectorAll('.tabs button').forEach(x => x.classList.remove('active'));
+          document.querySelectorAll('.tab-body').forEach(x => x.classList.remove('active'));
+          b.classList.add('active');
+          document.getElementById(`tab-${b.dataset.tab}`).classList.add('active');
+        };
+      });
+
+      // IAP toggles
+      document.getElementById('iapFullBtn').onclick = (e) => {
+        state.iapFull = !state.iapFull;
+        e.target.textContent = state.iapFull ? 'ON (₩6,600)' : 'OFF (무료체험 1~4호선)';
+        e.target.className = `btn ${state.iapFull ? '' : 'secondary'}`;
+        refreshJobs();
+      };
+      document.getElementById('iapRadarBtn').onclick = (e) => {
+        state.iapRadar = !state.iapRadar;
+        e.target.textContent = state.iapRadar ? 'ON (₩2,500)' : 'OFF';
+        e.target.className = `btn ${state.iapRadar ? '' : 'secondary'}`;
+        renderPlayUI();
+      };
+      document.getElementById('iapAssistBtn').onclick = () => {
+        state.cash += 50_000_000;
+        state.assisted = true;
+        addLog('지원 모드 IAP 적용 (+5,000만 원) — 랭킹이 Assisted로 분리됩니다.');
+        renderPlayUI();
+      };
+      function runLifeAction(act) {
+        if (state.activeTrip) return;
+        if (act === 'eat' && state.cash >= 10_000) {
+          state.cash -= 10_000;
+          state.minute += 25;
+          state.hunger = 0;
+          state.stamina = Math.min(100, state.stamina + 45);
+          state.bladder = Math.min(100, state.bladder + 15);
+          addLog('🍚 식사 완료! (-10,000원 · 배고픔 0% · 체력 +45%)');
+        } else if (act === 'coffee' && state.cash >= 4_500) {
+          state.cash -= 4_500;
+          state.minute += 5;
+          state.stamina = Math.min(100, state.stamina + 20);
+          state.coffeeBuffMins = 45;
+          state.bladder = Math.min(100, state.bladder + 18);
+          addLog('☕ 커피 한 잔! (-4,500원 · 체력 +20% · 속도 +15%)');
+        } else if (act === 'restroom') {
+          state.minute += 5;
+          state.bladder = 0;
+          addLog('🚻 화장실 다녀옴!');
+        } else if (act === 'endshift') {
+          state.day++;
+          if (state.day > 30) { state.day = 1; state.month++; }
+          state.minute = 450;
+          state.stamina = 100;
+          state.hunger = 0;
+          state.bladder = 0;
+          state.coffeeBuffMins = 0;
+          state.todayEarn = 0;
+          state.rivals.forEach(r => { r.todayEarn = 0; });
+          addLog(`🌙 퇴근! Day ${state.day} 07:30 출근`);
+          refreshJobs();
+          return;
+        }
+        renderPlayUI();
+      }
+
+      // 10-Year Verification Runner
+      function runVerification() {
+        const fullLicense = document.getElementById('chkFullLicense').checked;
+        const crisisRate = document.getElementById('chkCrisis').checked;
+        const strategies = [
+          { id: 'balanced', label: '균형 성장 (차량+사무소)', color: '#3b82f6' },
+          { id: 'chaining_master', label: '콜 체이닝 마스터', color: '#10b981' },
+          { id: 'moto_rush', label: '오토바이 고집', color: '#f59e0b' },
+          { id: 'subway_only', label: '지하철 전용 (MVP)', color: '#a855f7' }
+        ];
+        const results = strategies.map(st => ({
+          ...st,
+          res: S.runTenYearSimulation(net, st.id, { fullLicense, crisisRate })
+        }));
+
+        const tbody = document.querySelector('#simTable tbody');
+        tbody.innerHTML = results.map(({ label, color, res }) => {
+          const status = res.cleared ? '✅ 완납' : (res.bankruptMonth ? '💥 파산' : '⏳ 미완납');
+          const dur = res.cleared
+            ? `${Math.floor(res.clearedMonth / 12)}년 ${res.clearedMonth % 12}개월`
+            : `잔여 ${fmtWon(res.finalDebt)}`;
+          return `<tr>
+            <td><span style="color:${color}">●</span> ${label}</td>
+            <td>${status}</td>
+            <td>${dur}</td>
+            <td>${fmtWon(res.totalInterestPaid)}</td>
+          </tr>`;
+        }).join('');
+
+        const bal = results[0].res;
+        document.getElementById('simMilestones').innerHTML =
+          `<strong>균형 성장 마일스톤:</strong> ` +
+          bal.milestones.map(m => `${m.month}개월(${m.text})`).join(' → ');
+
+        // Draw Debt Curve Chart
+        const cc = document.getElementById('chartCanvas');
+        const cctx = cc.getContext('2d');
+        cctx.clearRect(0, 0, cc.width, cc.height);
+        cctx.strokeStyle = '#263147';
+        cctx.beginPath();
+        for (let g = 0; g <= 10; g += 2.5) {
+          const y = cc.height - 16 - (g / 11) * (cc.height - 28);
+          cctx.moveTo(28, y); cctx.lineTo(cc.width - 8, y);
+        }
+        cctx.stroke();
+
+        for (const { color, res } of results) {
+          cctx.strokeStyle = color;
+          cctx.lineWidth = 2;
+          cctx.beginPath();
+          res.monthlyHistory.forEach((h, idx) => {
+            const x = 28 + (h.month / 120) * (cc.width - 38);
+            const y = cc.height - 16 - ((h.debt / 100_000_000) / 11) * (cc.height - 28);
+            if (idx === 0) cctx.moveTo(x, y); else cctx.lineTo(x, y);
+          });
+          cctx.stroke();
+        }
+      }
+
+      document.getElementById('runVerifyBtn').onclick = runVerification;
+
+      // Tick loop
+      let lastTs = performance.now();
+      function loop(ts) {
+        const dtSec = Math.min(0.1, (ts - lastTs) / 1000);
+        lastTs = ts;
+        if (state.speed > 0) {
+          const dMin = dtSec * 0.48 * state.speed; // 1x ≈ 1초당 0.48분(약 29초), 4x/20x 토글 가능
+          state.minute += dMin;
+          if (state.coffeeBuffMins > 0) state.coffeeBuffMins = Math.max(0, state.coffeeBuffMins - dMin);
+          state.hunger = Math.min(100, state.hunger + dMin * 0.11);
+          state.bladder = Math.min(100, state.bladder + dMin * 0.08);
+          if (state.minute >= 1440) {
+            state.minute -= 1440;
+            state.day++;
+            state.todayEarn = 0;
+            state.rivals.forEach(r => { r.todayEarn = 0; });
+            if (state.day > 30) { state.day = 1; state.month++; }
+          }
+
+          // Update job expiration countdowns
+          let expiredAny = false;
+          for (let i = state.jobs.length - 1; i >= 0; i--) {
+            state.jobs[i].expiresLeft -= dMin;
+            if (state.jobs[i].expiresLeft <= 0) {
+              const exp = state.jobs.splice(i, 1)[0];
+              if (state.selectedJobId === exp.id) state.selectedJobId = null;
+              spawnOneJob();
+              expiredAny = true;
+            }
+          }
+
+          // Update AI Rivals (and dynamically grow rival count by difficulty)
+          let rivalUpdated = false;
+          if (state.minute > 540 && state.rivals.length < rivalTargetCount()) maybeSpawnNewRival();
+          if (state.minute > 720 && state.rivals.length < rivalTargetCount()) maybeSpawnNewRival();
+          if (state.minute > 900 && state.rivals.length < rivalTargetCount()) maybeSpawnNewRival();
+          if (state.minute > 1080 && state.rivals.length < rivalTargetCount()) maybeSpawnNewRival();
+          for (const r of state.rivals) {
+            if (!r.trip) assignAgentTrip(r, false);
+            if (r.trip) {
+              r.trip.elapsed += dMin;
+              if (r.trip.elapsed >= r.trip.totalMins) {
+                r.todayEarn += Math.round(r.trip.job.baseFare * 0.92);
+                const terr = S.getTerritoryForComplex(r.trip.job.to);
+                if (state.territoryScore[terr.id]) state.territoryScore[terr.id].rival += 1;
+                r.curComplex = r.trip.job.to;
+                r.trip = null;
+                rivalUpdated = true;
+              }
+            }
+          }
+
+          // Update Player's Hired Staff
+          for (const stf of state.staff) {
+            if (!stf.trip) assignAgentTrip(stf, true);
+            if (stf.trip) {
+              stf.trip.elapsed += dMin;
+              if (stf.trip.elapsed >= stf.trip.totalMins) {
+                const earn = Math.round(stf.trip.job.baseFare * 0.78);
+                state.cash += earn;
+                state.todayEarn += earn;
+                const terr = S.getTerritoryForComplex(stf.trip.job.to);
+                if (state.territoryScore[terr.id]) state.territoryScore[terr.id].me += 1;
+                stf.curComplex = stf.trip.job.to;
+                stf.trip = null;
+                rivalUpdated = true;
+              }
+            }
+          }
+
+          if (state.activeTrip) {
+            state.activeTrip.elapsed += dMin;
+            const t = state.activeTrip;
+            if (t.pickupOffset > 0 && t.elapsed < t.pickupOffset && t.elapsed >= t.pickupDeadline) {
+              cancelTripDueToPickupDelay();
+            } else if (t.elapsed >= t.totalMins) {
+              completeTrip();
+            } else {
+              renderPlayUI();
+            }
+          } else {
+            runAutoStep();
+            if (expiredAny || rivalUpdated) renderPlayUI();
+            else renderHUD();
+          }
+        }
+        drawMap();
+        requestAnimationFrame(loop);
+      }
+
+      document.getElementById('mapInfo').textContent =
+        `수도권 ${window.RAIL_DATA.lines.length}개 노선 · ${window.RAIL_DATA.stations.length}개 역 · 환승 복합체 ${net.complexes.length}개`;
+      initRivals();
+      addLog('시뮬레이터 준비 완료. 경쟁자보다 먼저 콜을 잡아 지하철로 배달하세요!');
+      refreshJobs();
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>

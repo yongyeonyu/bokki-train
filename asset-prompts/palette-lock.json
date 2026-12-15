@@ -1,0 +1,49 @@
+{
+  "project": "BOKKI Train",
+  "artDirection": "16-Bit Pixel Noir Tactical Strategy (Into the Breach x Papers, Please x Korean Night Metro)",
+  "outlineHex": "#0B0F1A",
+  "outlineWidthPx": 1,
+  "filtering": "nearest-neighbor",
+  "dithering": "Bayer 4x4 (terrain/shadows only; flat shading on icons & pawns)",
+  "masterPalette32": {
+    "terrain": ["#0B0F1A", "#121826", "#1A2234", "#232E45", "#2F3D59", "#3E4F70"],
+    "waterCorridor": ["#0D1F38", "#153257", "#1F4A7A", "#38BDF8"],
+    "transitCore": {
+      "taxi": ["#F59E0B", "#FDE68A"],
+      "bus": ["#14B8A6", "#5EEAD4"],
+      "subway": ["#EF4444", "#FCA5A5"]
+    },
+    "daeguMetroLines": {
+      "L1": "#D93848",
+      "L2": "#22C55E",
+      "L3": "#EAB308",
+      "DK": "#3B82F6"
+    },
+    "units": {
+      "detective1": "#F43F5E",
+      "detective2": "#06B6D4",
+      "detective3": "#10B981",
+      "detective4": "#F97316",
+      "detective5": "#A855F7",
+      "bobby": "#64748B",
+      "mrXAccent": "#C084FC"
+    },
+    "uiAndInk": {
+      "highlight": "#F8FAFC",
+      "cream": "#E2E8F0",
+      "revealGold": "#FACC15",
+      "arrestRed": "#DC2626",
+      "aidedBlue": "#2563EB"
+    }
+  },
+  "spriteGridSpecs": {
+    "lut_palettes.png": { "cell": [32, 1], "grid": [1, 4], "total": [32, 4] },
+    "station_badges_sheet.png": { "cell": [24, 24], "grid": [7, 5], "total": [168, 120] },
+    "pawns_sheet.png": { "cell": [24, 32], "grid": [8, 2], "total": [192, 64] },
+    "tickets_and_markers_sheet.png": { "cell": [16, 16], "grid": [8, 2], "total": [128, 32] },
+    "stamps_sheet.png": { "cell": [64, 32], "grid": [3, 2], "total": [192, 64] },
+    "portraits_sheet.png": { "cell": [48, 48], "grid": [6, 1], "total": [288, 48] },
+    "landmarks_city_sheet.png": { "cell": [32, 32], "grid": [6, 1], "total": [192, 32] },
+    "city_map_tile_chunk.png": { "cell": [512, 512], "grid": [1, 1], "total": [512, 512] }
+  }
+}

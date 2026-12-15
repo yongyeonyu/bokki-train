@@ -1,0 +1,970 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>스코틀랜드 야드: 대구 1983 (16-Bit Pixel Noir)</title>
+  <style>
+    :root {
+      --bg: #12151f;
+      --panel: #1b2030;
+      --panel2: #242b3f;
+      --paper: #e8dec8;
+      --paper-ink: #1e1b18;
+      --border: #3d4863;
+      --text: #f3f0e6;
+      --muted: #98a4bd;
+      --gold: #f5b942;
+      --red: #e04453;
+    }
+    * { box-sizing: border-box; user-select: none; }
+    body {
+      margin: 0; height: 100vh; display: flex; flex-direction: column; overflow: hidden;
+      background: var(--bg); color: var(--text);
+      font-family: "DungGeunMo", "Apple SD Gothic Neo", "Courier New", monospace;
+      image-rendering: pixelated;
+    }
+    .hud {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 8px 14px; background: var(--panel); border-bottom: 3px solid #090b10; flex-wrap: wrap;
+    }
+    .turn-track { display: flex; gap: 3px; align-items: center; flex-wrap: wrap; }
+    .turn-dot {
+      width: 20px; height: 20px; font-size: 10px; font-weight: 900;
+      display: flex; align-items: center; justify-content: center;
+      background: #141824; border: 2px solid var(--border); color: var(--muted);
+    }
+    .turn-dot.reveal { border-color: var(--red); color: #ff8c97; }
+    .turn-dot.done { background: #262e42; color: #5f6c8a; }
+    .turn-dot.cur { background: var(--gold); border-color: #fff3c4; color: #12151f; }
+    .main { flex: 1; display: grid; grid-template-columns: 1fr 365px; min-height: 0; }
+    .board-wrap { position: relative; background: #0e131d; overflow: hidden; }
+    canvas#board { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; image-rendering: pixelated; }
+    canvas#board:active { cursor: grabbing; }
+    .legend {
+      position: absolute; left: 10px; top: 10px; display: flex; gap: 10px; flex-wrap: wrap;
+      padding: 5px 10px; background: rgba(18, 21, 31, 0.92);
+      border: 2px solid var(--border); box-shadow: 3px 3px 0 #07090d;
+      font-size: 11px; pointer-events: none;
+    }
+    .mode-picker {
+      position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%);
+      display: none; gap: 8px; padding: 10px 14px;
+      background: var(--panel); border: 3px solid var(--gold);
+      box-shadow: 4px 4px 0 #000; z-index: 10; align-items: center;
+    }
+    .side {
+      background: var(--panel); border-left: 3px solid #090b10;
+      display: flex; flex-direction: column; gap: 8px; padding: 10px; overflow-y: auto;
+    }
+    .card {
+      background: var(--panel2); border: 2px solid var(--border);
+      box-shadow: 3px 3px 0 #090b10; padding: 9px;
+    }
+    .card.paper {
+      background: var(--paper); color: var(--paper-ink); border-color: #7c6f5b;
+    }
+    .card-title { font-size: 12px; font-weight: 900; margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center; }
+    .btn {
+      background: var(--gold); color: #12151f; border: 2px solid #090b10;
+      box-shadow: 2px 2px 0 #090b10; padding: 5px 9px; font-size: 11px; font-weight: 900; cursor: pointer;
+      font-family: inherit;
+    }
+    .btn:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 #090b10; }
+    .btn.secondary { background: #333d57; color: var(--text); }
+    .btn.purple { background: #8b5cf6; color: #fff; }
+    .btn.active { border-color: #fff; outline: 2px solid var(--gold); }
+    .det-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 5px 8px; margin-bottom: 4px; font-size: 11px;
+      border: 2px solid var(--border); background: #141926;
+    }
+    .det-row.active { border-color: var(--gold); background: #262e45; }
+    .log-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; }
+    .log-slot {
+      padding: 3px 2px; font-size: 10px; font-weight: 900; text-align: center;
+      background: #ddd0b3; border: 2px solid #b5a484; color: #6e614d; min-height: 28px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+    }
+    .log-slot.reveal { border-color: #c83232; background: #f2d5d0; color: #9c1f1f; }
+    .log-slot.filled { background: #fff9eb; color: #1e1b18; }
+    .stamp-num { color: #c81e1e; font-size: 9px; font-weight: 900; }
+    .banner-end {
+      position: absolute; inset: 0; background: rgba(10,12,18,0.88);
+      display: none; flex-direction: column; align-items: center; justify-content: center; gap: 12px; z-index: 20;
+    }
+    @media (max-width: 900px) { .main { grid-template-columns: 1fr; grid-template-rows: 54vh 1fr; } }
+  </style>
+</head>
+<body>
+  <header class="hud">
+    <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+      <strong style="font-size:14px; color:var(--gold);">🕵️ DAEGU YARD 1983</strong>
+      <div class="turn-track" id="turnTrack"></div>
+    </div>
+    <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+      <select id="detCountSel" class="btn secondary" style="padding:4px 6px;">
+        <option value="3" selected>형사 3명</option>
+        <option value="4">형사 4명</option>
+        <option value="5">형사 5명</option>
+      </select>
+      <button class="btn secondary" id="hintToggleBtn">추론 보조 OFF</button>
+      <button class="btn" id="playDetBtn">형사 플레이</button>
+      <button class="btn purple" id="playXBtn">괴도 X 플레이</button>
+    </div>
+  </header>
+
+  <main class="main">
+    <section class="board-wrap">
+      <canvas id="board"></canvas>
+      <div class="legend">
+        <span style="color:#f5c542;">■ 🚕택시(1칸)</span>
+        <span style="color:#2ec27e;">■ 🚌버스(중거리)</span>
+        <span style="color:#e04453;">■ 🚇지하철(장거리)</span>
+        <span style="color:#38bdf8;">≈ 🛣️신천대로(X전용)</span>
+      </div>
+      <div class="mode-picker" id="modePicker"></div>
+      <div class="banner-end" id="endBanner">
+        <div id="endTitle" style="font-size:24px; font-weight:900; color:var(--gold);"></div>
+        <div id="endDesc" style="font-size:13px; color:var(--text);"></div>
+        <button class="btn" id="endRestartBtn">다시 한 판 하기</button>
+      </div>
+    </section>
+
+    <aside class="side">
+      <div class="card">
+        <div class="card-title">
+          <span>👮 형사 팀 (쓴 티켓 → X 귀속)</span>
+          <span id="phaseLbl" style="color:var(--gold);">형사 1 차례</span>
+        </div>
+        <div id="detList"></div>
+      </div>
+
+      <div class="card paper">
+        <div class="card-title">
+          <span>📋 MR. X TRAVEL LOG (24)</span>
+          <span id="lastSeenLbl" style="color:#b91c1c;">미공개</span>
+        </div>
+        <div id="xTicketsBox" style="font-size:10.5px; color:#4b4337; margin-bottom:6px; font-weight:700;"></div>
+        <div id="xSpecialControls" style="display:none; gap:6px; margin-bottom:7px;"></div>
+        <div class="log-grid" id="xLogGrid"></div>
+      </div>
+
+      <div class="card" style="flex:1;">
+        <div class="card-title"><span>수사 본부 무전</span></div>
+        <div id="msgLog" style="font-size:11px; color:var(--muted); display:flex; flex-direction:column; gap:4px;"></div>
+      </div>
+    </aside>
+  </main>
+
+  <script src="./daegu-map-data.js"></script>
+  <script>
+    (function () {
+      // 8-bit Web Audio Synth SFX (zero external assets)
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      let actx = null;
+      function playBeep(freq, dur = 0.08, type = 'square', vol = 0.06) {
+        if (!AudioCtx) return;
+        try {
+          if (!actx) actx = new AudioCtx();
+          const osc = actx.createOscillator(), g = actx.createGain();
+          osc.type = type; osc.frequency.setValueAtTime(freq, actx.currentTime);
+          g.gain.setValueAtTime(vol, actx.currentTime);
+          g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + dur);
+          osc.connect(g); g.connect(actx.destination);
+          osc.start(); osc.stop(actx.currentTime + dur);
+        } catch (_) {}
+      }
+      function sfxMove(mode) {
+        if (mode === 'subway') { playBeep(520, 0.07); setTimeout(() => playBeep(780, 0.1), 65); }
+        else if (mode === 'bus') playBeep(420, 0.08);
+        else if (mode === 'black') { playBeep(190, 0.14, 'sawtooth'); }
+        else playBeep(330, 0.06);
+      }
+      function sfxReveal() { playBeep(880, 0.09); setTimeout(() => playBeep(660, 0.14), 100); }
+      function sfxWin() { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => playBeep(f, 0.12), i * 95)); }
+
+      // Pixel Art Sprite Matrices (10x12 pixels)
+      // Detective: Fedora + Trenchcoat ('C' = coat color, 'H' = hat/dark, 'S' = skin, 'W' = eye/collar)
+      const SPRITE_DET = [
+        '..HHHHHH..',
+        '.HHHHHHHH.',
+        'HHHHHHHHHH',
+        '..SSSSSS..',
+        '..SWSWSS..',
+        '..SSSSSS..',
+        '.CCWWWWCC.',
+        'CCCCCCCCCC',
+        'CCCHHHCCCC',
+        '.CCCCCCCC.',
+        '..CC..CC..',
+        '..HH..HH..'
+      ];
+      // Mr. X: Tall Top Hat + White Mask + Crimson Cape ('K'=black, 'W'=mask, 'R'=cape)
+      const SPRITE_MRX = [
+        '..KKKKKK..',
+        '..KKKKKK..',
+        '..KKKKKK..',
+        'KKKKKKKKKK',
+        '..WWWWWW..',
+        '..WKWKWW..',
+        '..WWWWWW..',
+        '.RKKKKKKR.',
+        'RRKKKKKKRR',
+        'RR.KKKK.RR',
+        '.R.K..K.R.',
+        '...K..K...'
+      ];
+      // 83 Tower (Duryu) mini pixel landmark
+      const SPRITE_TOWER = [
+        '...Y...',
+        '...W...',
+        '..WWW..',
+        '.WWWWW.',
+        '..WWW..',
+        '...W...',
+        '...W...',
+        '..W.W..',
+        '.W...W.'
+      ];
+
+      function drawPixelSprite(ctx, matrix, cx, cy, pxSize, palette) {
+        const h = matrix.length, w = matrix[0].length;
+        const ox = Math.round(cx - (w * pxSize) / 2);
+        const oy = Math.round(cy - (h * pxSize) / 2);
+        for (let r = 0; r < h; r++) {
+          for (let c = 0; c < w; c++) {
+            const ch = matrix[r][c];
+            if (ch === '.' || !palette[ch]) continue;
+            ctx.fillStyle = palette[ch];
+            ctx.fillRect(ox + c * pxSize, oy + r * pxSize, pxSize, pxSize);
+          }
+        }
+      }
+
+      const REVEAL_SLOTS = new Set([3, 8, 13, 18, 24]);
+      const MAX_SLOTS = 24;
+
+      const NODES = [
+        { num: 1,  id: 'banwoldang', name: '반월당',     lon: 128.5934, lat: 35.8648, subway: true,  bus: true },
+        { num: 2,  id: 'jungangno',  name: '중앙로',     lon: 128.5944, lat: 35.8712, subway: false, bus: true },
+        { num: 3,  id: 'daegust',    name: '대구역',     lon: 128.5960, lat: 35.8760, subway: false, bus: true },
+        { num: 4,  id: 'chilseong',  name: '칠성시장',   lon: 128.6042, lat: 35.8762, subway: false, bus: true, sincheon: true },
+        { num: 5,  id: 'sincheon',   name: '신천교',     lon: 128.6135, lat: 35.8758, subway: false, bus: true, sincheon: true },
+        { num: 6,  id: 'dongdaegu',  name: '동대구역',   lon: 128.6286, lat: 35.8778, subway: true,  bus: true },
+        { num: 7,  id: 'ayangs',     name: '아양교',     lon: 128.6410, lat: 35.8870, subway: false, bus: true },
+        { num: 8,  id: 'bangchon',   name: '방촌',       lon: 128.6625, lat: 35.8835, subway: false, bus: true },
+        { num: 9,  id: 'ansim',      name: '안심',       lon: 128.7025, lat: 35.8725, subway: true,  bus: true },
+        { num: 10, id: 'cheongna',   name: '청라언덕',   lon: 128.5830, lat: 35.8655, subway: true,  bus: true },
+
+        { num: 11, id: 'myeongdeok', name: '명덕',       lon: 128.5910, lat: 35.8576, subway: true,  bus: true },
+        { num: 12, id: 'anjirang',   name: '안지랑',     lon: 128.5750, lat: 35.8458, subway: false, bus: true },
+        { num: 13, id: 'seobu',      name: '서부정류장', lon: 128.5562, lat: 35.8390, subway: true,  bus: true },
+        { num: 14, id: 'wolchon',    name: '월촌',       lon: 128.5450, lat: 35.8295, subway: false, bus: false },
+        { num: 15, id: 'sangin',     name: '상인',       lon: 128.5380, lat: 35.8195, subway: true,  bus: true },
+        { num: 16, id: 'daegok',     name: '대곡',       lon: 128.5180, lat: 35.8090, subway: false, bus: true },
+        { num: 17, id: 'seolhwa',    name: '설화명곡',   lon: 128.4940, lat: 35.7985, subway: false, bus: false },
+        { num: 18, id: 'kyungdae',   name: '경대병원',   lon: 128.6062, lat: 35.8645, subway: false, bus: true },
+        { num: 19, id: 'suseonggyo', name: '수성교',     lon: 128.6130, lat: 35.8595, subway: false, bus: true, sincheon: true },
+        { num: 20, id: 'beomeo',     name: '범어',       lon: 128.6255, lat: 35.8590, subway: true,  bus: true },
+
+        { num: 21, id: 'manchon',    name: '만촌',       lon: 128.6445, lat: 35.8588, subway: false, bus: true },
+        { num: 22, id: 'damti',      name: '담티',       lon: 128.6620, lat: 35.8515, subway: false, bus: true },
+        { num: 23, id: 'gosan',      name: '고산',       lon: 128.6860, lat: 35.8445, subway: false, bus: true },
+        { num: 24, id: 'yeungnam',   name: '영남대',     lon: 128.7250, lat: 35.8365, subway: true,  bus: true },
+        { num: 25, id: 'bangogae',   name: '반고개',     lon: 128.5715, lat: 35.8620, subway: false, bus: false },
+        { num: 26, id: 'duryu',      name: '두류(83타워)',lon: 128.5565, lat: 35.8575, subway: true,  bus: true, landmark: 'tower' },
+        { num: 27, id: 'jukjeon',    name: '죽전',       lon: 128.5385, lat: 35.8515, subway: false, bus: true },
+        { num: 28, id: 'seongseo',   name: '성서(계대)', lon: 128.5085, lat: 35.8520, subway: true,  bus: true },
+        { num: 29, id: 'munyang',    name: '문양',       lon: 128.4580, lat: 35.8625, subway: false, bus: false },
+        { num: 30, id: 'seomun',     name: '서문시장',   lon: 128.5815, lat: 35.8710, subway: false, bus: true },
+
+        { num: 31, id: 'wondae',     name: '원대',       lon: 128.5775, lat: 35.8815, subway: false, bus: false },
+        { num: 32, id: 'paldal',     name: '팔달시장',   lon: 128.5745, lat: 35.8895, subway: true,  bus: true },
+        { num: 33, id: 'chimsan',    name: '침산교',     lon: 128.5975, lat: 35.8935, subway: false, bus: true, sincheon: true },
+        { num: 34, id: 'palgeo',     name: '팔거',       lon: 128.5620, lat: 35.9255, subway: false, bus: true },
+        { num: 35, id: 'chilgok',    name: '칠곡경대',   lon: 128.5625, lat: 35.9510, subway: true,  bus: true },
+        { num: 36, id: 'exco',       name: '엑스코',     lon: 128.6120, lat: 35.9070, subway: false, bus: true },
+        { num: 37, id: 'seodaegu',   name: '서대구역',   lon: 128.5390, lat: 35.8815, subway: false, bus: true },
+        { num: 38, id: 'children',   name: '어린이회관', lon: 128.6225, lat: 35.8445, subway: false, bus: true },
+        { num: 39, id: 'suseongmot', name: '수성못',     lon: 128.6170, lat: 35.8295, subway: true,  bus: true, sincheon: true },
+        { num: 40, id: 'yongji',     name: '용지',       lon: 128.6365, lat: 35.8185, subway: false, bus: true }
+      ];
+
+      const TAXI_EDGES = [
+        ['banwoldang','jungangno'],['jungangno','daegust'],['daegust','chilseong'],['chilseong','sincheon'],
+        ['sincheon','dongdaegu'],['dongdaegu','ayangs'],['ayangs','bangchon'],['bangchon','ansim'],
+        ['banwoldang','cheongna'],['banwoldang','myeongdeok'],['cheongna','myeongdeok'],
+        ['myeongdeok','anjirang'],['anjirang','seobu'],['seobu','wolchon'],['wolchon','sangin'],
+        ['sangin','daegok'],['daegok','seolhwa'],
+        ['banwoldang','kyungdae'],['kyungdae','suseonggyo'],['suseonggyo','beomeo'],['beomeo','manchon'],
+        ['manchon','damti'],['damti','gosan'],['gosan','yeungnam'],
+        ['cheongna','bangogae'],['bangogae','duryu'],['duryu','jukjeon'],['jukjeon','seongseo'],['seongseo','munyang'],
+        ['cheongna','seomun'],['seomun','wondae'],['wondae','paldal'],['paldal','palgeo'],['palgeo','chilgok'],
+        ['daegust','seomun'],['daegust','wondae'],['chilseong','chimsan'],['chimsan','exco'],['exco','ayangs'],
+        ['paldal','chimsan'],['paldal','seodaegu'],['seodaegu','duryu'],['seodaegu','jukjeon'],['seodaegu','wondae'],
+        ['duryu','seobu'],['bangogae','anjirang'],['seongseo','daegok'],['munyang','seolhwa'],
+        ['myeongdeok','suseonggyo'],['suseonggyo','children'],['children','beomeo'],['children','suseongmot'],
+        ['suseongmot','yongji'],['suseongmot','anjirang'],['yongji','damti'],['manchon','dongdaegu'],
+        ['kyungdae','sincheon'],['exco','sincheon'],['chilgok','exco'],['palgeo','seodaegu'],
+        ['gosan','ansim'],['yongji','sangin'],['seomun','jungangno']
+      ];
+      const BUS_EDGES = [
+        ['banwoldang','dongdaegu'],['dongdaegu','ansim'],['dongdaegu','exco'],['exco','chilgok'],
+        ['chilgok','paldal'],['paldal','seodaegu'],['seodaegu','seongseo'],['seodaegu','banwoldang'],
+        ['seongseo','sangin'],['sangin','seobu'],['seobu','duryu'],['duryu','banwoldang'],
+        ['banwoldang','beomeo'],['beomeo','damti'],['damti','yeungnam'],['beomeo','dongdaegu'],
+        ['beomeo','suseongmot'],['suseongmot','seobu'],['suseongmot','yongji'],['yongji','gosan'],
+        ['daegust','chimsan'],['chimsan','ayangs'],['ayangs','manchon'],['manchon','children'],
+        ['children','myeongdeok'],['myeongdeok','seobu'],['seomun','duryu'],['jukjeon','daegok'],
+        ['chilseong','kyungdae'],['sincheon','manchon'],['palgeo','chimsan']
+      ];
+      const SUBWAY_EDGES = [
+        ['sangin','seobu'], ['seobu','myeongdeok'], ['myeongdeok','banwoldang'],
+        ['banwoldang','dongdaegu'], ['dongdaegu','ansim'],
+        ['seongseo','duryu'], ['duryu','cheongna'], ['cheongna','banwoldang'],
+        ['banwoldang','beomeo'], ['beomeo','yeungnam'],
+        ['chilgok','paldal'], ['paldal','cheongna'], ['cheongna','myeongdeok'],
+        ['myeongdeok','suseongmot']
+      ];
+      const SINCHEON_EDGES = [
+        ['chimsan','chilseong'], ['chilseong','sincheon'], ['sincheon','suseonggyo'], ['suseonggyo','suseongmot']
+      ];
+      const START_POOL = [
+        'daegust','dongdaegu','ayangs','ansim','seobu','sangin','daegok','beomeo','manchon',
+        'yeungnam','duryu','seongseo','paldal','chilgok','exco','seodaegu','suseongmot','yongji'
+      ];
+
+      const nodeById = Object.fromEntries(NODES.map(n => [n.id, n]));
+      const adj = {};
+      for (const n of NODES) adj[n.id] = [];
+      const addE = (a, b, mode) => { adj[a].push({ to: b, mode }); adj[b].push({ to: a, mode }); };
+      TAXI_EDGES.forEach(([a, b]) => addE(a, b, 'taxi'));
+      BUS_EDGES.forEach(([a, b]) => addE(a, b, 'bus'));
+      SUBWAY_EDGES.forEach(([a, b]) => addE(a, b, 'subway'));
+      SINCHEON_EDGES.forEach(([a, b]) => addE(a, b, 'sincheon'));
+
+      const state = {
+        playerRole: 'detectives',
+        detCount: 3,
+        slot: 0,
+        activeDetIdx: 0,
+        showHint: false,
+        gameOver: false,
+        winner: null,
+        detectives: [],
+        mrX: null,
+        possibleSet: new Set(),
+        anims: [], // { who: 'det'|'x', idx, fromId, toId, t }
+        pings: [], // { id, t } red target ping when clicking a witness stamp!
+        msgs: []
+      };
+
+      function focusStation(stId) {
+        const n = nodeById[stId];
+        if (!n) return;
+        cam.lon = n.lon;
+        cam.lat = n.lat;
+        if (cam.scale < 4600) cam.scale = 4800;
+        state.pings.push({ id: stId, t: 0 });
+        playBeep(740, 0.06);
+      }
+
+      function addMsg(m) {
+        state.msgs.unshift(m);
+        if (state.msgs.length > 16) state.msgs.pop();
+        document.getElementById('msgLog').innerHTML = state.msgs.map(x => `<div>${x}</div>`).join('');
+      }
+
+      function recomputePossibleLocations() {
+        const logs = state.mrX.log;
+        if (logs.length === 0) { state.possibleSet = new Set(NODES.map(n => n.id)); return; }
+        let startIdx = 0;
+        let curSet = new Set(NODES.map(n => n.id));
+        if (state.mrX.lastRevealSlot !== null) {
+          startIdx = state.mrX.lastRevealSlot;
+          curSet = new Set([state.mrX.lastRevealPos]);
+        }
+        for (let i = startIdx; i < logs.length; i++) {
+          const entry = logs[i];
+          const nextSet = new Set();
+          for (const id of curSet) {
+            for (const e of adj[id]) {
+              if (entry.mode === 'black' || e.mode === entry.mode) nextSet.add(e.to);
+            }
+          }
+          curSet = nextSet;
+        }
+        state.possibleSet = curSet;
+      }
+
+      function startNewGame(role = 'detectives') {
+        state.playerRole = role;
+        state.detCount = Number(document.getElementById('detCountSel').value) || 3;
+        state.slot = 0;
+        state.activeDetIdx = 0;
+        state.gameOver = false;
+        state.winner = null;
+        state.anims = [];
+        document.getElementById('endBanner').style.display = 'none';
+        document.getElementById('modePicker').style.display = 'none';
+
+        const deck = [...START_POOL].sort(() => Math.random() - 0.5);
+        const detStarts = deck.slice(0, state.detCount);
+        const detColors = ['#58a6ff', '#3fb950', '#f0883e', '#d2a8ff', '#e3b341'];
+        state.detectives = detStarts.map((pos, i) => ({
+          id: i + 1, name: `형사 ${i + 1}`, color: detColors[i],
+          pos, tickets: { taxi: 10, bus: 8, subway: 4 }
+        }));
+
+        let xStart = deck[state.detCount], bestDist = -1;
+        for (const cand of deck.slice(state.detCount)) {
+          const cn = nodeById[cand];
+          let minD = Infinity;
+          for (const dp of detStarts) minD = Math.min(minD, Math.hypot(cn.lon - nodeById[dp].lon, cn.lat - nodeById[dp].lat));
+          if (minD > bestDist) { bestDist = minD; xStart = cand; }
+        }
+
+        state.mrX = {
+          pos: xStart,
+          tickets: { taxi: 4, bus: 3, subway: 3, black: state.detCount, doubleMove: 2 },
+          doubleArmed: false, doubleStep: 0, blackArmed: false,
+          lastRevealPos: null, lastRevealSlot: null, log: []
+        };
+        state.msgs = [];
+
+        if (role === 'detectives') {
+          mrXTakeAITurn();
+          addMsg(`🕵️ 수사 개시! 형사 ${state.detCount}명이 24턴 안에 괴도 X를 검거하세요.`);
+        } else {
+          recomputePossibleLocations();
+          addMsg(`🎭 괴도 X 모드! 신천대로(블랙티켓)와 더블무브로 24턴을 버티세요.`);
+        }
+        renderUI();
+      }
+
+      function executeMrXStep(targetId, rawMode, useBlack) {
+        if (state.slot >= MAX_SLOTS) return false;
+        const loggedMode = useBlack ? 'black' : rawMode;
+        if (useBlack) {
+          if (state.mrX.tickets.black <= 0) return false;
+          state.mrX.tickets.black--;
+        } else {
+          if (state.mrX.tickets[rawMode] <= 0) return false;
+          state.mrX.tickets[rawMode]--;
+        }
+        const prevPos = state.mrX.pos;
+        state.slot++;
+        state.mrX.pos = targetId;
+        state.anims.push({ who: 'x', fromId: prevPos, toId: targetId, t: 0 });
+        const isRev = REVEAL_SLOTS.has(state.slot);
+        state.mrX.log.push({ slot: state.slot, mode: loggedMode, revealNum: isRev ? nodeById[targetId].num : null, revealId: isRev ? targetId : null });
+
+        if (isRev) {
+          state.mrX.lastRevealPos = targetId;
+          state.mrX.lastRevealSlot = state.slot;
+          sfxReveal();
+          addMsg(`🚨 [${state.slot}턴 목격!] ${nodeById[targetId].num}번 ${nodeById[targetId].name}!`);
+        } else {
+          sfxMove(loggedMode);
+          const ic = loggedMode === 'taxi' ? '🚕' : (loggedMode === 'bus' ? '🚌' : (loggedMode === 'subway' ? '🚇' : '🖤'));
+          addMsg(`🎭 ${state.slot}턴: 괴도 X 이동 (${ic})`);
+        }
+        recomputePossibleLocations();
+        return true;
+      }
+
+      function mrXTakeAITurn() {
+        if (state.gameOver) return;
+        const detPos = new Set(state.detectives.map(d => d.pos));
+        function pickBest(fromId) {
+          const opts = adj[fromId].filter(e => {
+            if (detPos.has(e.to)) return false;
+            if (e.mode === 'sincheon') return state.mrX.tickets.black > 0;
+            return state.mrX.tickets[e.mode] > 0 || state.mrX.tickets.black > 0;
+          });
+          if (opts.length === 0) return null;
+          let best = opts[0], bestScore = -Infinity;
+          for (const opt of opts) {
+            const st = nodeById[opt.to];
+            let minD = Infinity;
+            for (const d of state.detectives) minD = Math.min(minD, Math.hypot(st.lon - nodeById[d.pos].lon, st.lat - nodeById[d.pos].lat));
+            const deg = adj[opt.to].length;
+            const sc = minD * 1000 + (deg <= 2 ? -25 : deg * 2.5) + (opt.mode === 'subway' || opt.mode === 'sincheon' ? 14 : 0) + Math.random() * 12;
+            if (sc > bestScore) { bestScore = sc; best = opt; }
+          }
+          return best;
+        }
+
+        const first = pickBest(state.mrX.pos);
+        if (!first) { endGame('detectives', '괴도 X가 포위되어 이동 불가! 검거 성공!'); return; }
+
+        let minDetD = Infinity;
+        for (const d of state.detectives) minDetD = Math.min(minDetD, Math.hypot(nodeById[state.mrX.pos].lon - nodeById[d.pos].lon, nodeById[state.mrX.pos].lat - nodeById[d.pos].lat));
+        const canDouble = state.mrX.tickets.doubleMove > 0 && state.slot <= MAX_SLOTS - 2 && minDetD < 0.028 && state.slot >= 3;
+        const useBlack1 = first.mode === 'sincheon' || state.mrX.tickets[first.mode] <= 0 || (state.mrX.tickets.black > 0 && state.slot >= 4 && Math.random() < 0.25);
+
+        if (canDouble) {
+          state.mrX.tickets.doubleMove--;
+          addMsg('⚡ 괴도 X [✖️2 더블 무브] 발동! (로그 2칸 진행)');
+        }
+        executeMrXStep(first.to, first.mode, useBlack1);
+        if (canDouble && state.slot < MAX_SLOTS) {
+          const second = pickBest(state.mrX.pos);
+          if (second) executeMrXStep(second.to, second.mode, second.mode === 'sincheon' || state.mrX.tickets[second.mode] <= 0);
+        }
+      }
+
+      function detectivesTakeAITurn() {
+        for (let i = 0; i < state.detectives.length; i++) {
+          const d = state.detectives[i];
+          const occ = new Set(state.detectives.filter((_, idx) => idx !== i).map(x => x.pos));
+          const opts = adj[d.pos].filter(e => e.mode !== 'sincheon' && !occ.has(e.to) && d.tickets[e.mode] > 0);
+          if (opts.length === 0) continue;
+          const cands = state.possibleSet.size > 0 ? Array.from(state.possibleSet) : [d.pos];
+          const target = nodeById[cands[Math.floor(Math.random() * cands.length)]];
+          let best = opts[0], bestD = Infinity;
+          for (const opt of opts) {
+            const dist = Math.hypot(nodeById[opt.to].lon - target.lon, nodeById[opt.to].lat - target.lat) + Math.random() * 0.015;
+            if (dist < bestD) { bestD = dist; best = opt; }
+          }
+          const prevPos = d.pos;
+          d.tickets[best.mode]--; state.mrX.tickets[best.mode]++; d.pos = best.to;
+          state.anims.push({ who: 'det', idx: i, fromId: prevPos, toId: best.to, t: 0 });
+          if (d.pos === state.mrX.pos) {
+            endGame('detectives', `${d.name}가 [${nodeById[d.pos].num}번 ${nodeById[d.pos].name}]에서 당신을 체포했습니다!`);
+            return;
+          }
+        }
+        if (state.slot >= MAX_SLOTS) {
+          endGame('mrX', `24턴 완주! 당신(괴도 X)이 [${nodeById[state.mrX.pos].name}]에서 탈출했습니다!`);
+          return;
+        }
+        renderUI();
+      }
+
+      function canDetectiveMove(d, idx) {
+        const occ = new Set(state.detectives.filter((_, i) => i !== idx).map(x => x.pos));
+        return adj[d.pos].some(e => e.mode !== 'sincheon' && !occ.has(e.to) && d.tickets[e.mode] > 0);
+      }
+
+      function advanceDetectiveTurn() {
+        let tries = 0;
+        do {
+          state.activeDetIdx++;
+          if (state.activeDetIdx >= state.detectives.length) {
+            state.activeDetIdx = 0;
+            if (state.slot >= MAX_SLOTS) {
+              endGame('mrX', `24턴 종료! 괴도 X가 [${nodeById[state.mrX.pos].name}]에서 탈출했습니다.`);
+              return;
+            }
+            mrXTakeAITurn();
+            if (state.gameOver) return;
+          }
+          tries++;
+        } while (!canDetectiveMove(state.detectives[state.activeDetIdx], state.activeDetIdx) && tries < 10);
+        if (tries >= 10) endGame('mrX', '모든 형사가 이동 불가! 괴도 X 승리!');
+      }
+
+      function moveDetective(detIdx, targetId, mode) {
+        const det = state.detectives[detIdx];
+        if (det.tickets[mode] <= 0) return;
+        if (state.detectives.some((d, i) => i !== detIdx && d.pos === targetId)) return;
+        const prevPos = det.pos;
+        det.tickets[mode]--;
+        state.mrX.tickets[mode]++;
+        det.pos = targetId;
+        state.anims.push({ who: 'det', idx: detIdx, fromId: prevPos, toId: targetId, t: 0 });
+        sfxMove(mode);
+        document.getElementById('modePicker').style.display = 'none';
+
+        if (targetId === state.mrX.pos) {
+          endGame('detectives', `${det.name}가 [${nodeById[targetId].num}번 ${nodeById[targetId].name}]에서 괴도 X를 검거했습니다!`);
+          return;
+        }
+        advanceDetectiveTurn();
+        renderUI();
+      }
+
+      function endGame(winner, reason) {
+        state.gameOver = true;
+        state.winner = winner;
+        sfxWin();
+        document.getElementById('endTitle').textContent = winner === 'detectives' ? '🎉 CASE CLOSED! 검거 성공!' : '🎭 MR. X ESCAPED! 탈출 성공!';
+        document.getElementById('endDesc').textContent = reason;
+        document.getElementById('endBanner').style.display = 'flex';
+        renderUI();
+      }
+
+      function renderUI() {
+        let ttHtml = '';
+        for (let t = 1; t <= MAX_SLOTS; t++) {
+          const cls = t < state.slot ? 'done' : (t === state.slot ? 'cur' : '');
+          const rev = REVEAL_SLOTS.has(t) ? 'reveal' : '';
+          ttHtml += `<div class="turn-dot ${cls} ${rev}">${t}</div>`;
+        }
+        document.getElementById('turnTrack').innerHTML = ttHtml;
+
+        const curDet = state.detectives[state.activeDetIdx];
+        document.getElementById('phaseLbl').textContent = state.gameOver ? '사건 종료'
+          : (state.playerRole === 'mrX' ? '당신(괴도 X) 차례' : `${curDet.name} 차례`);
+
+        document.getElementById('detList').innerHTML = state.detectives.map((d, idx) => `
+          <div class="det-row ${!state.gameOver && state.playerRole === 'detectives' && idx === state.activeDetIdx ? 'active' : ''}">
+            <div>
+              <strong style="color:${d.color};">■ ${d.name}</strong>
+              <span style="color:var(--muted);">(${nodeById[d.pos].num}.${nodeById[d.pos].name})</span>
+            </div>
+            <div style="font-size:10.5px;">🚕${d.tickets.taxi} 🚌${d.tickets.bus} 🚇${d.tickets.subway}</div>
+          </div>
+        `).join('');
+
+        const lsl = document.getElementById('lastSeenLbl');
+        if (state.mrX.lastRevealPos) {
+          lsl.textContent = `📍 목격: ${nodeById[state.mrX.lastRevealPos].num}번 ${nodeById[state.mrX.lastRevealPos].name} (클릭)`;
+          lsl.style.cursor = 'pointer';
+          lsl.style.textDecoration = 'underline';
+          lsl.onclick = () => focusStation(state.mrX.lastRevealPos);
+        } else {
+          lsl.textContent = '미공개 (3T)';
+          lsl.style.cursor = 'default';
+          lsl.style.textDecoration = 'none';
+          lsl.onclick = null;
+        }
+
+        const xt = state.mrX.tickets;
+        document.getElementById('xTicketsBox').textContent =
+          `보유: 🚕${xt.taxi} 🚌${xt.bus} 🚇${xt.subway} 🖤${xt.black} ✖️2(${xt.doubleMove})`;
+
+        const xsc = document.getElementById('xSpecialControls');
+        if (state.playerRole === 'mrX' && !state.gameOver) {
+          xsc.style.display = 'flex';
+          xsc.innerHTML = `
+            <button class="btn secondary ${state.mrX.blackArmed ? 'active' : ''}" id="armBlackBtn" ${xt.black <= 0 ? 'disabled' : ''}>🖤 블랙(${xt.black})</button>
+            <button class="btn purple ${state.mrX.doubleArmed ? 'active' : ''}" id="armDoubleBtn" ${xt.doubleMove <= 0 || state.slot > MAX_SLOTS - 2 ? 'disabled' : ''}>✖️2 더블(${xt.doubleMove})</button>
+          `;
+          document.getElementById('armBlackBtn').onclick = () => { state.mrX.blackArmed = !state.mrX.blackArmed; renderUI(); };
+          document.getElementById('armDoubleBtn').onclick = () => {
+            if (state.mrX.doubleArmed || xt.doubleMove <= 0) return;
+            state.mrX.tickets.doubleMove--; state.mrX.doubleArmed = true; state.mrX.doubleStep = 1;
+            addMsg('⚡ 더블 무브 발동! 이번 턴 2회 연속 이동하세요.');
+            renderUI();
+          };
+        } else xsc.style.display = 'none';
+
+        let gridHtml = '';
+        for (let s = 1; s <= MAX_SLOTS; s++) {
+          const entry = state.mrX.log[s - 1];
+          const rev = REVEAL_SLOTS.has(s) ? 'reveal' : '';
+          if (entry) {
+            const ic = entry.mode === 'taxi' ? '🚕' : (entry.mode === 'bus' ? '🚌' : (entry.mode === 'subway' ? '🚇' : '🖤'));
+            const stamp = entry.revealNum ? `<span class="stamp-num">#${entry.revealNum}</span>` : '';
+            const clickAttr = entry.revealId ? `data-focus="${entry.revealId}" style="cursor:pointer;" title="클릭하여 지도에 표시"` : '';
+            gridHtml += `<div class="log-slot filled ${rev}" ${clickAttr}><span>${s}${ic}</span>${stamp}</div>`;
+          } else {
+            gridHtml += `<div class="log-slot ${rev}">${s}</div>`;
+          }
+        }
+        const xlg = document.getElementById('xLogGrid');
+        xlg.innerHTML = gridHtml;
+        xlg.querySelectorAll('[data-focus]').forEach(el => {
+          el.onclick = () => focusStation(el.dataset.focus);
+        });
+      }
+
+      const cam = { lon: 128.595, lat: 35.868, scale: 3450, dragging: false, lx: 0, ly: 0 };
+      const canvas = document.getElementById('board');
+      const ctx = canvas.getContext('2d');
+
+      function project(lon, lat) {
+        const w = canvas.clientWidth, h = canvas.clientHeight;
+        return [
+          Math.round(w / 2 + (lon - cam.lon) * cam.scale * Math.cos(35.87 * Math.PI / 180)),
+          Math.round(h / 2 - (lat - cam.lat) * cam.scale)
+        ];
+      }
+
+      function getAnimatedPos(who, idx, fallbackId) {
+        const anim = state.anims.find(a => a.who === who && (who === 'x' || a.idx === idx));
+        if (!anim) return project(nodeById[fallbackId].lon, nodeById[fallbackId].lat);
+        const a = nodeById[anim.fromId], b = nodeById[anim.toId];
+        return project(a.lon + (b.lon - a.lon) * anim.t, a.lat + (b.lat - a.lat) * anim.t);
+      }
+
+      let lastTs = performance.now();
+      function draw(ts) {
+        const dt = Math.min(0.1, (ts - lastTs) / 1000);
+        lastTs = ts;
+        for (let i = state.anims.length - 1; i >= 0; i--) {
+          state.anims[i].t += dt * 4.5;
+          if (state.anims[i].t >= 1) state.anims.splice(i, 1);
+        }
+        for (let i = state.pings.length - 1; i >= 0; i--) {
+          state.pings[i].t += dt * 1.4;
+          if (state.pings[i].t >= 1) state.pings.splice(i, 1);
+        }
+
+        const dpr = window.devicePixelRatio || 1;
+        const rect = canvas.parentElement.getBoundingClientRect();
+        if (canvas.width !== Math.floor(rect.width * dpr) || canvas.height !== Math.floor(rect.height * dpr)) {
+          canvas.width = Math.floor(rect.width * dpr);
+          canvas.height = Math.floor(rect.height * dpr);
+        }
+        ctx.save();
+        ctx.scale(dpr, dpr);
+        ctx.imageSmoothingEnabled = false;
+        ctx.clearRect(0, 0, rect.width, rect.height);
+
+        // Subtle retro pixel grid background
+        ctx.fillStyle = '#0e131d';
+        ctx.fillRect(0, 0, rect.width, rect.height);
+        ctx.fillStyle = 'rgba(255,255,255,0.025)';
+        for (let gx = 0; gx < rect.width; gx += 24) ctx.fillRect(gx, 0, 1, rect.height);
+        for (let gy = 0; gy < rect.height; gy += 24) ctx.fillRect(0, gy, rect.width, 1);
+
+        // 1. Real Daegu Districts (16-bit flat noir map tones)
+        if (window.DAEGU_MAP) {
+          for (const dist of window.DAEGU_MAP.districts) {
+            ctx.fillStyle = dist.name === '중구' ? '#252c3f' : '#192030';
+            ctx.strokeStyle = '#33405c'; ctx.lineWidth = 2;
+            let sLon = 0, sLat = 0, cnt = 0;
+            for (const poly of dist.polys) {
+              ctx.beginPath();
+              poly.forEach(([lon, lat], i) => {
+                const [x, y] = project(lon, lat);
+                if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+                sLon += lon; sLat += lat; cnt++;
+              });
+              ctx.closePath(); ctx.fill(); ctx.stroke();
+            }
+            if (cnt > 0 && dist.name !== '달성군') {
+              const [lx, ly] = project(sLon / cnt, sLat / cnt);
+              ctx.fillStyle = 'rgba(152,164,189,0.22)'; ctx.font = 'bold 13px monospace';
+              ctx.fillText(dist.name, lx - 14, ly);
+            }
+          }
+          // Pixelated Geumho & Sincheon River with animated wave dashes
+          ctx.strokeStyle = '#1b4965'; ctx.lineWidth = 8; ctx.lineCap = 'butt';
+          for (const rv of Object.values(window.DAEGU_MAP.rivers)) {
+            ctx.beginPath();
+            rv.forEach(([lon, lat], i) => { const [x, y] = project(lon, lat); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+            ctx.stroke();
+          }
+          ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2; ctx.setLineDash([4, 8]);
+          ctx.lineDashOffset = -(ts * 0.015);
+          for (const rv of Object.values(window.DAEGU_MAP.rivers)) {
+            ctx.beginPath();
+            rv.forEach(([lon, lat], i) => { const [x, y] = project(lon, lat); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+            ctx.stroke();
+          }
+          ctx.setLineDash([]); ctx.lineDashOffset = 0;
+        }
+
+        // 2. Transit Edges
+        ctx.strokeStyle = 'rgba(245,197,66,0.42)'; ctx.lineWidth = 2;
+        for (const [a, b] of TAXI_EDGES) {
+          const [x1, y1] = project(nodeById[a].lon, nodeById[a].lat);
+          const [x2, y2] = project(nodeById[b].lon, nodeById[b].lat);
+          ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+        }
+        ctx.strokeStyle = 'rgba(46,194,126,0.68)'; ctx.lineWidth = 2.5; ctx.setLineDash([6, 4]);
+        for (const [a, b] of BUS_EDGES) {
+          const [x1, y1] = project(nodeById[a].lon, nodeById[a].lat);
+          const [x2, y2] = project(nodeById[b].lon, nodeById[b].lat);
+          ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+        }
+        ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 3; ctx.setLineDash([4, 6]);
+        for (const [a, b] of SINCHEON_EDGES) {
+          const [x1, y1] = project(nodeById[a].lon, nodeById[a].lat);
+          const [x2, y2] = project(nodeById[b].lon, nodeById[b].lat);
+          ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+        }
+        ctx.setLineDash([]);
+        ctx.strokeStyle = '#e04453'; ctx.lineWidth = 4;
+        for (const [a, b] of SUBWAY_EDGES) {
+          const [x1, y1] = project(nodeById[a].lon, nodeById[a].lat);
+          const [x2, y2] = project(nodeById[b].lon, nodeById[b].lat);
+          ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+        }
+
+        // Reachable stations
+        const reachSet = new Set();
+        if (!state.gameOver) {
+          if (state.playerRole === 'detectives') {
+            const curDet = state.detectives[state.activeDetIdx];
+            const occ = new Set(state.detectives.filter((_, i) => i !== state.activeDetIdx).map(d => d.pos));
+            for (const e of adj[curDet.pos]) if (e.mode !== 'sincheon' && !occ.has(e.to) && curDet.tickets[e.mode] > 0) reachSet.add(e.to);
+          } else {
+            const occ = new Set(state.detectives.map(d => d.pos));
+            for (const e of adj[state.mrX.pos]) {
+              if (occ.has(e.to)) continue;
+              if (state.mrX.blackArmed ? state.mrX.tickets.black > 0 : (e.mode !== 'sincheon' && state.mrX.tickets[e.mode] > 0)) reachSet.add(e.to);
+            }
+          }
+        }
+
+        // 3. Authentic 3-Band Pixel Station Badges (Yellow=Taxi, Green=Bus, Red=Subway)
+        for (const n of NODES) {
+          const [px, py] = project(n.lon, n.lat);
+
+          if (n.landmark === 'tower') {
+            drawPixelSprite(ctx, SPRITE_TOWER, px - 18, py - 14, 2, { Y: '#facc15', W: '#cbd5e1' });
+          }
+          if (state.showHint && state.possibleSet.has(n.id)) {
+            ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 2; ctx.setLineDash([3, 3]);
+            ctx.strokeRect(px - 14, py - 12, 28, 24); ctx.setLineDash([]);
+          }
+          if (reachSet.has(n.id)) {
+            ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2;
+            ctx.strokeRect(px - 12, py - 10, 24, 20);
+          }
+
+          // Pixel 3-band badge (18x14)
+          const bw = 18, bh = 14, bx = px - 9, by = py - 7;
+          ctx.fillStyle = '#090b10'; ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
+          ctx.fillStyle = '#f5c542'; ctx.fillRect(bx, by, bw, bh); // Taxi base
+          if (n.bus) { ctx.fillStyle = '#2ec27e'; ctx.fillRect(bx, by + 5, bw, bh - 5); }
+          if (n.subway) { ctx.fillStyle = '#e04453'; ctx.fillRect(bx, by + 9, bw, bh - 9); }
+          if (n.sincheon) { ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2; ctx.strokeRect(bx - 1, by - 1, bw + 2, bh + 2); }
+
+          // Number box inside badge
+          ctx.fillStyle = 'rgba(10,12,18,0.82)'; ctx.fillRect(bx + 2, by + 2, bw - 4, bh - 4);
+          ctx.fillStyle = '#fff'; ctx.font = 'bold 9px monospace';
+          ctx.fillText(String(n.num), px - (n.num >= 10 ? 5 : 2.5), py + 3);
+
+          // Station label with crisp pixel shadow
+          ctx.font = n.subway ? 'bold 10px monospace' : '9px monospace';
+          ctx.fillStyle = '#090b10'; ctx.fillText(n.name, px + 13, py + 4);
+          ctx.fillStyle = n.subway ? '#fef3c7' : '#cbd5e1'; ctx.fillText(n.name, px + 12, py + 3);
+        }
+
+        // 4. Pixel Sprite: Mr. X (visible in mrX mode, game over, or last revealed station)
+        const showXId = (state.playerRole === 'mrX' || state.gameOver) ? state.mrX.pos : state.mrX.lastRevealPos;
+        if (showXId) {
+          const [xx, xy] = (state.playerRole === 'mrX' || state.gameOver)
+            ? getAnimatedPos('x', 0, showXId)
+            : project(nodeById[showXId].lon, nodeById[showXId].lat);
+          const bob = Math.floor(ts / 300) % 2 === 0 ? 0 : -2;
+          drawPixelSprite(ctx, SPRITE_MRX, xx, xy - 16 + bob, 2, { K: '#111827', W: '#f8fafc', R: '#e04453' });
+        }
+
+        // 5. Pixel Sprites: Detectives (with 2-frame active bounce!)
+        state.detectives.forEach((d, idx) => {
+          const [dx, dy] = getAnimatedPos('det', idx, d.pos);
+          const isTurn = !state.gameOver && state.playerRole === 'detectives' && idx === state.activeDetIdx;
+          const bob = isTurn && (Math.floor(ts / 220) % 2 === 0) ? -3 : 0;
+          if (isTurn) {
+            ctx.strokeStyle = '#f5b942'; ctx.lineWidth = 2;
+            ctx.strokeRect(dx - 13, dy - 26 + bob, 26, 28);
+          }
+          drawPixelSprite(ctx, SPRITE_DET, dx, dy - 13 + bob, 2, { H: '#1f2937', S: '#f3d2b3', W: '#ffffff', C: d.color });
+          ctx.fillStyle = '#090b10'; ctx.fillRect(dx + 7, dy - 24 + bob, 11, 11);
+          ctx.fillStyle = d.color; ctx.font = 'bold 9px monospace'; ctx.fillText(String(d.id), dx + 10, dy - 15 + bob);
+        });
+
+        // 5.5 Witness focus ping rings
+        for (const pg of state.pings) {
+          const [px, py] = project(nodeById[pg.id].lon, nodeById[pg.id].lat);
+          const r = 12 + pg.t * 36;
+          ctx.strokeStyle = '#ff4d5a';
+          ctx.globalAlpha = Math.max(0, 1 - pg.t);
+          ctx.lineWidth = 3;
+          ctx.strokeRect(px - r, py - r, r * 2, r * 2);
+          ctx.globalAlpha = 1;
+        }
+
+        ctx.restore();
+        requestAnimationFrame(draw);
+      }
+
+      // Pan, Zoom & Click
+      let downX = 0, downY = 0;
+      canvas.addEventListener('mousedown', e => { cam.dragging = true; cam.lx = e.clientX; cam.ly = e.clientY; downX = e.clientX; downY = e.clientY; });
+      window.addEventListener('mousemove', e => {
+        if (!cam.dragging) return;
+        const dx = e.clientX - cam.lx, dy = e.clientY - cam.ly;
+        cam.lx = e.clientX; cam.ly = e.clientY;
+        cam.lon -= dx / (cam.scale * Math.cos(35.87 * Math.PI / 180));
+        cam.lat += dy / cam.scale;
+      });
+      canvas.addEventListener('wheel', e => {
+        e.preventDefault();
+        cam.scale = Math.min(12000, Math.max(1600, cam.scale * (e.deltaY < 0 ? 1.12 : 0.89)));
+      }, { passive: false });
+
+      window.addEventListener('mouseup', e => {
+        const wasClick = cam.dragging && Math.hypot(e.clientX - downX, e.clientY - downY) < 5;
+        cam.dragging = false;
+        if (!wasClick || state.gameOver) return;
+
+        const rect = canvas.getBoundingClientRect();
+        const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+        let clicked = null, bestD = 26;
+        for (const n of NODES) {
+          const [px, py] = project(n.lon, n.lat);
+          const d = Math.hypot(mx - px, my - py);
+          if (d < bestD) { bestD = d; clicked = n; }
+        }
+        if (!clicked) { document.getElementById('modePicker').style.display = 'none'; return; }
+
+        if (state.playerRole === 'mrX') {
+          const occ = new Set(state.detectives.map(d => d.pos));
+          if (occ.has(clicked.id)) return;
+          const edges = adj[state.mrX.pos].filter(ed => ed.to === clicked.id && (state.mrX.blackArmed ? state.mrX.tickets.black > 0 : (ed.mode !== 'sincheon' && state.mrX.tickets[ed.mode] > 0)));
+          if (edges.length === 0) return;
+
+          const finishX = (ed) => {
+            document.getElementById('modePicker').style.display = 'none';
+            executeMrXStep(clicked.id, ed.mode, state.mrX.blackArmed);
+            state.mrX.blackArmed = false;
+            if (state.mrX.doubleArmed && state.mrX.doubleStep === 1 && state.slot < MAX_SLOTS) {
+              state.mrX.doubleStep = 2; renderUI(); return;
+            }
+            state.mrX.doubleArmed = false;
+            detectivesTakeAITurn();
+          };
+          const unique = []; const seen = new Set();
+          for (const ed of edges) { if (!seen.has(ed.mode)) { seen.add(ed.mode); unique.push(ed); } }
+          if (unique.length === 1 || state.mrX.blackArmed) finishX(unique[0]);
+          else {
+            const mp = document.getElementById('modePicker');
+            mp.innerHTML = `<span style="font-size:12px;"><strong>${clicked.num}.${clicked.name}</strong>:</span>` +
+              unique.map(ed => `<button class="btn" data-m="${ed.mode}">${ed.mode==='taxi'?'🚕택시':(ed.mode==='bus'?'🚌버스':'🚇지하철')}</button>`).join('');
+            mp.style.display = 'flex';
+            mp.querySelectorAll('button').forEach(b => { b.onclick = () => finishX(unique.find(u => u.mode === b.dataset.m)); });
+          }
+          return;
+        }
+
+        const curDet = state.detectives[state.activeDetIdx];
+        if (state.detectives.some((d, i) => i !== state.activeDetIdx && d.pos === clicked.id)) return;
+        const edges = adj[curDet.pos].filter(ed => ed.mode !== 'sincheon' && ed.to === clicked.id && curDet.tickets[ed.mode] > 0);
+        if (edges.length === 0) return;
+
+        const uniqueModes = []; const seen = new Set();
+        for (const ed of edges) { if (!seen.has(ed.mode)) { seen.add(ed.mode); uniqueModes.push(ed); } }
+        if (uniqueModes.length === 1) moveDetective(state.activeDetIdx, clicked.id, uniqueModes[0].mode);
+        else {
+          const mp = document.getElementById('modePicker');
+          mp.innerHTML = `<span style="font-size:12px;"><strong>${clicked.num}.${clicked.name}</strong>:</span>` +
+            uniqueModes.map(ed => `<button class="btn" data-m="${ed.mode}">${ed.mode==='taxi'?'🚕택시':(ed.mode==='bus'?'🚌버스':'🚇지하철')}</button>`).join('');
+          mp.style.display = 'flex';
+          mp.querySelectorAll('button').forEach(b => { b.onclick = () => moveDetective(state.activeDetIdx, clicked.id, b.dataset.m); });
+        }
+      });
+
+      document.getElementById('hintToggleBtn').onclick = (e) => {
+        state.showHint = !state.showHint;
+        e.target.textContent = state.showHint ? '추론 보조 ON' : '추론 보조 OFF';
+      };
+      document.getElementById('detCountSel').onchange = () => startNewGame(state.playerRole);
+      document.getElementById('playDetBtn').onclick = () => startNewGame('detectives');
+      document.getElementById('playXBtn').onclick = () => startNewGame('mrX');
+      document.getElementById('endRestartBtn').onclick = () => startNewGame(state.playerRole);
+
+      startNewGame('detectives');
+      requestAnimationFrame(draw);
+    })();
+  </script>
+</body>
+</html>

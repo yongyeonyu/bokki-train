@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>BOKKI Train — 16-Bit Pixel Noir Asset Showcase</title>
+<style>
+  :root {
+    --bg: #0b0f1a; --panel: #121826; --border: #2f3d59;
+    --text: #e2e8f0; --muted: #94a3b8; --gold: #facc15; --cyan: #38bdf8;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 24px;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Mono", "Pretendard", monospace;
+  }
+  header {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 12px; padding-bottom: 16px; border-bottom: 2px solid var(--border); margin-bottom: 20px;
+  }
+  h1 { margin: 0; font-size: 20px; letter-spacing: 0.5px; color: var(--gold); }
+  .sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .zoom-controls button {
+    background: var(--panel); color: var(--text); border: 1px solid var(--border);
+    padding: 6px 12px; cursor: pointer; font-family: inherit; font-weight: 700;
+  }
+  .zoom-controls button.active { background: var(--cyan); color: #0b0f1a; border-color: var(--cyan); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
+  .card {
+    background: var(--panel); border: 2px solid var(--border); padding: 14px;
+  }
+  .card.wide { grid-column: 1 / -1; }
+  .card h2 { margin: 0 0 4px; font-size: 14px; color: var(--cyan); }
+  .meta { font-size: 11px; color: var(--muted); margin-bottom: 12px; }
+  .stage {
+    background: repeating-conic-gradient(#1a2234 0% 25%, #121826 0% 50%) 50% / 16px 16px;
+    border: 1px solid #232e45; padding: 14px; overflow: auto;
+    display: flex; align-items: center; justify-content: center;
+  }
+  img.px {
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    display: block;
+  }
+</style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>BOKKI TRAIN — 16-BIT PIXEL NOIR ASSET ATLAS</h1>
+      <div class="sub">Packages/BOKKIKit/Sources/BOKKIPixelRenderer/Resources/Assets · Integer Pixel Zoom · Nearest-Neighbor</div>
+    </div>
+    <div class="zoom-controls">
+      <button onclick="setZoom(1)" id="z1">1×</button>
+      <button onclick="setZoom(2)" id="z2" class="active">2×</button>
+      <button onclick="setZoom(3)" id="z3">3×</button>
+      <button onclick="setZoom(4)" id="z4">4×</button>
+    </div>
+  </header>
+
+  <div class="grid">
+    <div class="card">
+      <h2>1. 4종 실시간 팔레트 LUT (32×4)</h2>
+      <div class="meta">Row 0 Midnight Rain · Row 1 Crimson Reveal · Row 2 Final 5 Turns · Row 3 Colorblind Safe</div>
+      <div class="stage"><img class="px" data-w="32" data-h="4" data-scale-mult="4" src="../Packages/BOKKIKit/Sources/BOKKIPixelRenderer/Resources/Assets/lut_palettes.png" /></div>
+    </div>
+
+    <div class="card">
+      <h2>2. 정거장 3분할 배지 (24×24 · 7종 × 5상태)</h2>
+      <div class="meta">택시 / 택시+버스 / 택시+지하철 / 3분할 / 신천 회랑 / 메가환승 / 시작허브 × 5 전술상태</div>
+      <div class="stage"><img class="px" data-w="168" data-h="120" src="../Packages/BOKKIKit/Sources/BOKKIPixelRenderer/Resources/Assets/station_badges_sheet.png" /></div>
+    </div>
+
+    <div class="card">
+      <h2>3. 형사 D1~D5 · 보비 B1~B2 · 괴도 X 말 (24×32 · 2f)</h2>
+      <div class="meta">Idle 2프레임 + 괴도 X 노출 서치라이트 프레임 (1px 다크 아웃라인)</div>
+      <div class="stage"><img class="px" data-w="192" data-h="64" src="../Packages/BOKKIKit/Sources/BOKKIPixelRenderer/Resources/Assets/pawns_sheet.png" /></div>
+    </div>
+
+    <div class="card">
+      <h2>4. 트래블 로그 티켓 & 추리 스케치패드 (16×16 · 16종)</h2>
+      <div class="meta">T/B/M/?/2X 티켓 · 노출 골드 슬롯 · ?/✕/수변/작전화살표/스쳐지나감/!!/!/??</div>
+      <div class="stage"><img class="px" data-w="128" data-h="32" src="../Packages/BOKKIKit/Sources/BOKKIPixelRenderer/Resources/Assets/tickets_and_markers_sheet.png" /></div>
+    </div>
+
+    <div class="card">
+      <h2>5. 공식 도장 인장 (64×32 · 6종)</h2>
+      <div class="meta">ARRESTED(순수 적) · AIDED(장비 청) · ESCAPED · BRILLIANT · BLUNDER · SECRET</div>
+      <div class="stage"><img class="px" data-w="192" data-h="64" src="../Packages/BOKKIKit/Sources/BOKKIPixelRenderer/Resources/Assets/stamps_sheet.png" /></div>
+    </div>
+
+    <div class="card">
+      <h2>6. 수사국장 김 반장 & 보스 초상화 (48×48 · 6종)</h2>
+      <div class="meta">국장 기본/묘수/경악 · 괴도 X · 형사 지휘관 · 신천대로의 유령</div>
+      <div class="stage"><img class="px" data-w="288" data-h="48" src="../Packages/BOKKIKit/Sources/BOKKIPixelRenderer/Resources/Assets/portraits_sheet.png" /></div>
+    </div>
+
+    <div class="card">
+      <h2>7. 대구 랜드마크 도트 (32×32 · 6종)</h2>
+      <div class="meta">83타워 · 반월당 돔 · 수성못 정자 · 동대구 KTX · 신천교 아치 · 3호선 모노레일</div>
+      <div class="stage"><img class="px" data-w="192" data-h="32" src="../Packages/BOKKIKit/Sources/BOKKIPixelRenderer/Resources/Assets/landmarks_daegu_sheet.png" /></div>
+    </div>
+
+    <div class="card wide">
+      <h2>8. 대구 100노드 16-Bit Pixel Noir 지도 타일 (512×512 Bayer 4×4 디더링)</h2>
+      <div class="meta">금호강 · 신천대로 7거점 수변회랑(시안) · 대구 1/2/3호선 & 대경선 · 100개 실명 역 · 340개 엣지</div>
+      <div class="stage"><img class="px" data-w="512" data-h="512" data-max-zoom="2" src="../Packages/BOKKIKit/Sources/BOKKIPixelRenderer/Resources/Assets/daegu_map_preview.png" /></div>
+    </div>
+  </div>
+
+<script>
+function setZoom(z) {
+  document.querySelectorAll('.zoom-controls button').forEach(b => b.classList.remove('active'));
+  document.getElementById('z' + z).classList.add('active');
+  document.querySelectorAll('img.px').forEach(img => {
+    const baseW = Number(img.dataset.w);
+    const baseH = Number(img.dataset.h);
+    const mult = Number(img.dataset.scaleMult || 1);
+    const maxZ = Number(img.dataset.maxZoom || 4);
+    const effZ = Math.min(z, maxZ) * mult;
+    img.style.width = (baseW * effZ) + 'px';
+    img.style.height = (baseH * effZ) + 'px';
+  });
+}
+setZoom(2);
+</script>
+</body>
+</html>

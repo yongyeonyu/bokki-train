@@ -1,0 +1,1691 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%231d4ed8'/><text x='16' y='22' font-size='18' text-anchor='middle' fill='white'>K</text></svg>" />
+  <title>BOKKI Train — AI vs AI Local Simulation Arena (Gemini ↔ ChatGPT)</title>
+  <style>
+    :root {
+      --bg: #0b101b;
+      --panel: #111827;
+      --panel-2: #182234;
+      --border: #26334a;
+      --text: #e6edf7;
+      --muted: #93a4bd;
+      --accent: #38bdf8;
+      --phantom: #c084fc;
+      --danger: #f43f5e;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", sans-serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      font-size: 13px;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 14px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 14px;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-family: var(--mono);
+      font-size: 11px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .pill.ok { border-color: rgba(34,197,94,0.45); color: #86efac; }
+    .pill.warn { border-color: rgba(245,158,11,0.45); color: #fcd34d; }
+    .pill.phantom { border-color: rgba(192,132,252,0.5); color: #e9d5ff; }
+    .pill.accent { border-color: rgba(56,189,248,0.5); color: #bae6fd; }
+    .pill.danger { border-color: rgba(244,63,94,0.5); color: #fda4af; }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    button, select, input, textarea {
+      font-family: inherit;
+      font-size: 12px;
+      color: var(--text);
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 9px;
+    }
+    button {
+      cursor: pointer;
+      font-weight: 600;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    button:hover { background: #223048; border-color: #3d5275; }
+    button.primary { background: #1d4ed8; border-color: #3b82f6; }
+    button.primary:hover { background: #2563eb; }
+    button.purple { background: #6b21a8; border-color: #a855f7; }
+    button.purple:hover { background: #7e22ce; }
+    button.danger { background: #9f1239; border-color: #f43f5e; }
+
+    main {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 1fr 410px;
+    }
+    .map-wrap {
+      position: relative;
+      background: #070b14;
+      overflow: hidden;
+      border-right: 1px solid var(--border);
+    }
+    canvas#mapCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+    }
+    canvas#mapCanvas:active { cursor: grabbing; }
+
+    .map-overlay-top {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      gap: 8px;
+    }
+    .map-hud {
+      pointer-events: auto;
+      background: rgba(17, 24, 39, 0.88);
+      backdrop-filter: blur(6px);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      max-width: 520px;
+    }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .leg-item { display: inline-flex; align-items: center; gap: 4px; }
+    .sw { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
+
+    .map-overlay-bottom {
+      position: absolute;
+      bottom: 10px;
+      left: 10px;
+      display: flex;
+      gap: 6px;
+    }
+
+    .sidebar {
+      background: var(--panel);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 10px;
+      gap: 10px;
+    }
+    .card {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .card-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .seat-row {
+      display: grid;
+      grid-template-columns: 1fr auto auto;
+      gap: 6px;
+      align-items: center;
+      padding: 6px 8px;
+      border-radius: 6px;
+      background: rgba(11, 16, 27, 0.55);
+      border: 1px solid transparent;
+    }
+    .seat-row.active {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.10);
+    }
+    .seat-row.active.phantom {
+      border-color: var(--phantom);
+      background: rgba(192, 132, 252, 0.12);
+    }
+    .seat-name { font-weight: 700; font-size: 12px; }
+    .seat-role { font-size: 11px; color: var(--muted); }
+
+    .units-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .unit-box {
+      background: rgba(11, 16, 27, 0.6);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px;
+      font-size: 11px;
+    }
+    .unit-box.movable { border-color: rgba(56,189,248,0.6); }
+    .unit-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 700;
+      margin-bottom: 3px;
+    }
+    .dot {
+      width: 9px; height: 9px; border-radius: 2px; display: inline-block; margin-right: 4px;
+    }
+    .tickets { font-family: var(--mono); color: var(--muted); font-size: 11px; }
+
+    .log-grid {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      gap: 4px;
+    }
+    .slot-cell {
+      background: rgba(11, 16, 27, 0.7);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 3px 2px;
+      text-align: center;
+      font-family: var(--mono);
+      font-size: 10px;
+      line-height: 1.25;
+      min-height: 33px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .slot-cell.reveal { border-color: rgba(244,63,94,0.65); }
+    .slot-cell.filled { background: rgba(30, 41, 59, 0.9); }
+    .slot-cell.clickable { cursor: pointer; }
+    .slot-cell.clickable:hover { border-color: var(--accent); background: rgba(56,189,248,0.18); }
+
+    .t-taxi { color: #fbbf24; }
+    .t-bus { color: #2dd4bf; }
+    .t-subway { color: #f87171; }
+    .t-black { color: #d8b4fe; font-weight: 700; }
+
+    .moves-list {
+      max-height: 165px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .move-btn {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      text-align: left;
+      padding: 5px 8px;
+      font-family: var(--mono);
+      font-size: 11px;
+    }
+
+    .feed {
+      max-height: 195px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 11px;
+    }
+    .feed-item {
+      padding: 5px 7px;
+      border-radius: 5px;
+      background: rgba(11, 16, 27, 0.6);
+      border-left: 3px solid var(--accent);
+    }
+    .feed-item.phantom { border-left-color: var(--phantom); }
+    .feed-thought {
+      margin-top: 3px;
+      color: #a5b4fc;
+      font-family: var(--mono);
+      font-size: 10px;
+      white-space: pre-wrap;
+    }
+    .feed-taunt {
+      margin-top: 2px;
+      color: #fde68a;
+      font-style: italic;
+    }
+
+    textarea.relay-box {
+      width: 100%;
+      min-height: 62px;
+      font-family: var(--mono);
+      font-size: 11px;
+      resize: vertical;
+    }
+    .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .small { font-size: 11px; color: var(--muted); }
+    .mono { font-family: var(--mono); }
+    .toast {
+      position: fixed;
+      bottom: 14px;
+      right: 14px;
+      background: #1e293b;
+      border: 1px solid var(--accent);
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      z-index: 99;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+    }
+    .toast.show { opacity: 1; }
+    .mode-switch {
+      display: inline-flex;
+      background: #0b101b;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 2px;
+      gap: 3px;
+    }
+    .mode-switch button {
+      border: none;
+      background: transparent;
+      padding: 4px 10px;
+      font-size: 12px;
+    }
+    .mode-switch button.active {
+      background: #1d4ed8;
+      color: #ffffff;
+    }
+    .lab-panel { display: none; flex-direction: column; gap: 10px; }
+    .lab-panel.active { display: flex; }
+    .duel-panel { display: flex; flex-direction: column; gap: 10px; }
+    .duel-panel.hidden { display: none; }
+    table.ab-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: var(--mono);
+      font-size: 10px;
+    }
+    table.ab-table th, table.ab-table td {
+      border: 1px solid var(--border);
+      padding: 4px 5px;
+      text-align: right;
+    }
+    table.ab-table th:first-child, table.ab-table td:first-child { text-align: left; }
+    .delta-pos { color: #86efac; font-weight: 700; }
+    .delta-neg { color: #fda4af; font-weight: 700; }
+    .scrubber { width: 100%; accent-color: #38bdf8; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span>🚇 광역수사대 · BOKKI Lab</span>
+      <div class="mode-switch">
+        <button id="btnModeDuel" class="active">⚔️ AI 실시간 대전</button>
+        <button id="btnModeLab">🧪 Swift 알고리즘 랩</button>
+      </div>
+      <span class="pill" id="lblLegBadge">Leg 1</span>
+      <span class="pill" id="lblSlotBadge">Slot 0 / 24</span>
+      <span class="pill ok" id="lblConservBadge">Tickets OK</span>
+    </div>
+    <div class="controls">
+      <select id="selPreset" title="Rule Preset">
+        <option value="4d">4D (4 Detectives)</option>
+        <option value="5d">5D (5 Detectives)</option>
+        <option value="2p">2P (3D + 2 Patrols)</option>
+      </select>
+      <select id="selOrder" title="Turn Order">
+        <option value="free">Free Coop</option>
+        <option value="fixed">Fixed 1983</option>
+      </select>
+      <button class="primary" id="btnNewMatch">New 2-Leg Match</button>
+      <button class="purple" id="btnSwapLeg2">Swap Roles (Leg 2)</button>
+      <button id="btnStepAI">Step AI Once</button>
+      <button id="btnReveal">Spectator Reveal: OFF</button>
+      <button id="btnLang">EN / 한국어</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="map-wrap">
+      <canvas id="mapCanvas"></canvas>
+
+      <div class="map-overlay-top">
+        <div class="map-hud">
+          <div class="row">
+            <strong id="hudPhase">Waiting for server...</strong>
+            <span class="pill accent" id="hudBelief">|B| = 14</span>
+            <span class="pill" id="hudEntropy">H = 3.81 bits</span>
+          </div>
+          <div class="legend" id="hudLegend">
+            <span class="leg-item"><span class="sw" style="background:#f59e0b"></span><span data-i18n="taxi">택시 Taxi</span></span>
+            <span class="leg-item"><span class="sw" style="background:#14b8a6"></span><span data-i18n="bus">버스 Bus</span></span>
+            <span class="leg-item"><span class="sw" style="background:#ef4444;height:4px"></span>L1</span>
+            <span class="leg-item"><span class="sw" style="background:#22c55e;height:4px"></span>L2</span>
+            <span class="leg-item"><span class="sw" style="background:#eab308;height:4px"></span>L3</span>
+            <span class="leg-item"><span class="sw" style="background:#3b82f6;height:4px"></span>DK</span>
+            <span class="leg-item"><span class="sw" style="background:#22d3ee"></span><span data-i18n="corridor">신천 회랑 Corridor</span></span>
+            <span class="leg-item"><span class="sw" style="background:#38bdf8;height:8px;width:8px;border-radius:50%"></span><span data-i18n="belief">예상 은신처 |B|</span></span>
+          </div>
+          <div class="small mono" id="hudHover">Hover any Daegu station (#1–#100) to inspect routes.</div>
+        </div>
+      </div>
+
+      <div class="map-overlay-bottom">
+        <button id="btnFitMap">Fit Map</button>
+        <button id="btnZoomIn">+</button>
+        <button id="btnZoomOut">-</button>
+        <button id="btnToggleTaxi">Taxi Lines: ON</button>
+        <button id="btnToggleGis" class="primary">실측 대구 GIS: ON</button>
+      </div>
+    </div>
+
+    <aside class="sidebar">
+      <div class="duel-panel" id="duelPanel">
+      <!-- Role-Swap Seats & Scoreboard -->
+      <section class="card">
+        <div class="card-title">
+          <span data-i18n="seatsTitle">AI 대전 좌석 (역할 교대)</span>
+          <span class="mono" id="lblMatchId">-</span>
+        </div>
+        <div class="seat-row" id="seatDetRow">
+          <div>
+            <div class="seat-name" id="detName">Gemini (Antigravity)</div>
+            <div class="seat-role" data-i18n="roleDet">수사대 (Detectives)</div>
+          </div>
+          <select id="detMode">
+            <option value="external-agent">External AI</option>
+            <option value="human">Human</option>
+            <option value="local-ai">Local AI</option>
+          </select>
+          <select id="detLv" title="Local AI Difficulty">
+            <option value="1">Lv.1</option>
+            <option value="2">Lv.2</option>
+            <option value="3">Lv.3</option>
+            <option value="4">Lv.4</option>
+            <option value="5" selected>Lv.5</option>
+            <option value="6">Lv.6</option>
+          </select>
+        </div>
+
+        <div class="seat-row" id="seatPhRow">
+          <div>
+            <div class="seat-name" id="phName">ChatGPT (Codex)</div>
+            <div class="seat-role" data-i18n="rolePh">괴도 K (Phantom K)</div>
+          </div>
+          <select id="phMode">
+            <option value="external-agent">External AI</option>
+            <option value="human">Human</option>
+            <option value="local-ai">Local AI</option>
+          </select>
+          <select id="phLv" title="Local AI Difficulty">
+            <option value="1">Lv.1</option>
+            <option value="2">Lv.2</option>
+            <option value="3">Lv.3</option>
+            <option value="4">Lv.4</option>
+            <option value="5" selected>Lv.5</option>
+            <option value="6">Lv.6</option>
+          </select>
+        </div>
+
+        <div id="legScoreBox" class="small mono"></div>
+      </section>
+
+      <!-- Squad & Phantom Wallet -->
+      <section class="card">
+        <div class="card-title">
+          <span data-i18n="unitsTitle">유닛 위치 & 티켓 지갑</span>
+          <span class="mono" id="phantomWalletInline">-</span>
+        </div>
+        <div class="units-grid" id="unitsGrid"></div>
+      </section>
+
+      <!-- 24-Slot Transit Log -->
+      <section class="card">
+        <div class="card-title">
+          <span data-i18n="logTitle">운행 기록표 (3·8·13·18·24 목격)</span>
+          <span class="small" data-i18n="clickSight">목격 클릭 → 지도 포커스</span>
+        </div>
+        <div class="log-grid" id="transitGrid"></div>
+        <div class="small mono" id="topSuspectsLine">Top suspects: -</div>
+      </section>
+
+      <!-- Interactive Human / Quick Move Picker -->
+      <section class="card" id="movePickerCard">
+        <div class="card-title">
+          <span data-i18n="movesTitle">현재 차례 합법 수</span>
+          <span class="mono" id="lblMoveCount">0</span>
+        </div>
+        <div class="row" id="moveFilterRow">
+          <button data-mf="all" class="primary">All</button>
+          <button data-mf="standard">Standard</button>
+          <button data-mf="shadow">Shadow</button>
+          <button data-mf="2x">Express 2X</button>
+        </div>
+        <div class="moves-list" id="movesList"></div>
+      </section>
+
+      <!-- External AI Bridge & 1-Tap Clipboard Relay -->
+      <section class="card">
+        <div class="card-title">
+          <span data-i18n="relayTitle">외부 AI 브리지 (HTTP / 파일 / 클립보드)</span>
+        </div>
+        <div class="small mono" id="bridgeInfo">HTTP: http://127.0.0.1:18888 · File: duel-arena/</div>
+        <div class="row">
+          <button id="btnCopyPrompt" class="primary">Copy Active Turn Prompt</button>
+          <button id="btnSubmitRelay">Submit Pasted JSON</button>
+        </div>
+        <textarea id="relayInput" class="relay-box" placeholder='Paste JSON move from ChatGPT/Gemini, e.g. {"moveIndex": 2, "secretThought": "..."}'></textarea>
+      </section>
+
+      <!-- Live Match Feed + AI Monologue -->
+      <section class="card">
+        <div class="card-title">
+          <span data-i18n="feedTitle">실시간 턴 로그 & AI 추리 노트</span>
+          <span class="mono" id="lblTurnSeq">Seq #1</span>
+        </div>
+        <div class="feed" id="moveFeed"></div>
+      </section>
+      </div> <!-- /duelPanel -->
+
+      <!-- ==================== SWIFT 6 ALGORITHM UPGRADE LAB ==================== -->
+      <div class="lab-panel" id="labPanel">
+        <section class="card">
+          <div class="card-title">
+            <span>🧪 Swift 6 실엔진 리플레이 (BOKKIAI)</span>
+            <span class="mono" id="labReplayResult">대기 중</span>
+          </div>
+          <div class="row">
+            <label class="small">수사대
+              <select id="labDetLv">
+                <option value="1">Lv.1</option><option value="2">Lv.2</option><option value="3">Lv.3</option>
+                <option value="4">Lv.4</option><option value="5" selected>Lv.5</option><option value="6">Lv.6 APEX</option>
+              </select>
+            </label>
+            <label class="small">괴도 K
+              <select id="labMrxLv">
+                <option value="1">Lv.1</option><option value="2">Lv.2</option><option value="3">Lv.3</option>
+                <option value="4">Lv.4</option><option value="5" selected>Lv.5</option><option value="6">Lv.6 APEX</option>
+              </select>
+            </label>
+            <label class="small">시드
+              <input id="labSeed" type="number" value="1983" style="width:78px" />
+            </label>
+          </div>
+          <div class="row">
+            <select id="labPreset">
+              <option value="4d">4D</option><option value="5d">5D</option><option value="2p">2P Patrol</option>
+            </select>
+            <select id="labOrder">
+              <option value="fixed">Fixed</option><option value="flex">Free Coop</option>
+            </select>
+            <button id="btnRunSwiftWatch" class="primary">▶ Swift 리플레이 불러오기</button>
+          </div>
+          <div class="row" style="justify-content:space-between">
+            <div class="row">
+              <button id="btnLabPrev">⏮</button>
+              <button id="btnLabPlay" class="purple">▶ 재생</button>
+              <button id="btnLabNext">⏭</button>
+              <select id="labSpeed">
+                <option value="700">1×</option><option value="350" selected>2×</option><option value="140">5×</option>
+              </select>
+            </div>
+            <span class="mono small" id="labFrameBadge">Frame 0 / 0</span>
+          </div>
+          <input type="range" id="labScrubber" class="scrubber" min="0" max="0" value="0" />
+          <div class="small mono" id="labFrameSummary" style="color:#e2e8f0">시드를 선택해 Swift 리플레이를 실행하면 실제 대구 GIS 지도 위에서 프레임 단위로 알고리즘을 검증할 수 있습니다.</div>
+          <div class="units-grid" id="labUnitsGrid"></div>
+        </section>
+
+        <section class="card">
+          <div class="card-title">
+            <span>📊 수정 전·후 A/B 벤치마크 (Swift Release)</span>
+            <span class="mono" id="labBenchStatus">준비됨</span>
+          </div>
+          <div class="row">
+            <input id="labExpLabel" type="text" value="exp-tuning" placeholder="스냅샷 라벨" style="flex:1" />
+            <button id="btnSwiftRebuild">🔨 테스트+재빌드</button>
+          </div>
+          <div class="row">
+            <button id="btnRunApexBench" class="primary">APEX 벤치 (40판)</button>
+            <button id="btnRunMatrixBench" class="purple">6×6 매트릭스 (20판)</button>
+            <button id="btnRefreshLab">새로고침</button>
+          </div>
+          <div class="row">
+            <span class="small">기준:</span>
+            <select id="labBaseSnap" style="flex:1"></select>
+            <span class="small">비교:</span>
+            <select id="labCompSnap" style="flex:1"></select>
+          </div>
+          <div id="labDiffBox" style="overflow-x:auto"></div>
+        </section>
+
+        <section class="card">
+          <div class="card-title">
+            <span>📝 Gemini ↔ ChatGPT 공용 알고리즘 실험 로그</span>
+            <span class="mono">duel-arena/algo-lab/</span>
+          </div>
+          <div class="row">
+            <input id="labNoteIssue" type="text" value="PT-06" style="width:68px" />
+            <input id="labNoteHyp" type="text" placeholder="가설 / 변경 요약..." style="flex:1" />
+            <button id="btnAddLabNote" class="primary">기록</button>
+          </div>
+          <div class="feed" id="labExpFeed" style="max-height:140px"></div>
+        </section>
+      </div> <!-- /labPanel -->
+    </aside>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const I18N = {
+      ko: {
+        arenaTag: "AI 대전 시뮬레이션",
+        seatsTitle: "AI 대전 좌석 (역할 교대)",
+        roleDet: "수사대 (Detectives)",
+        rolePh: "괴도 K (Phantom K)",
+        unitsTitle: "유닛 위치 & 티켓 지갑",
+        logTitle: "운행 기록표 (3·8·13·18·24 목격)",
+        clickSight: "목격 클릭 → 포커스",
+        movesTitle: "현재 차례 합법 수 (클릭 실행)",
+        relayTitle: "외부 AI 브리지 (HTTP / 파일 / 클립보드)",
+        feedTitle: "실시간 턴 로그 & AI 추리 노트",
+        taxi: "택시",
+        bus: "버스",
+        corridor: "신천 회랑",
+        belief: "예상 은신처 |B|",
+        newMatch: "새 2-Leg 대전",
+        swapLeg2: "역할 교대 (Leg 2)",
+        stepAi: "AI 1수 진행",
+        copyPrompt: "현재 턴 프롬프트 복사",
+        submitRelay: "JSON 수 제출",
+        revealOn: "관전 공개: ON",
+        revealOff: "관전 공개: OFF",
+        waitPhantom: "괴도 K 이동 대기 중...",
+        waitPhantom2x: "괴도 K 급행 2연속 2스텝 진행 중...",
+        waitDet: "수사대 이동 대기 중...",
+        finished: "경기 종료",
+        hoverHint: "대구 역(#1~#100)에 마우스를 올리면 노선과 교통수단을 볼 수 있습니다.",
+        hiddenMovesHint: "무치팅 모드에서는 괴도 K의 합법 수가 숨겨집니다. 관전 공개를 켜거나 외부 AI / AI 1수 진행을 사용하세요.",
+      },
+      en: {
+        arenaTag: "AI Duel Simulation",
+        seatsTitle: "AI Duel Seats (Role Swap)",
+        roleDet: "Detectives Squad",
+        rolePh: "Phantom K",
+        unitsTitle: "Unit Positions & Ticket Wallets",
+        logTitle: "Transit Log (3·8·13·18·24 Sightings)",
+        clickSight: "Click sighting → focus",
+        movesTitle: "Legal Moves (Click to Play)",
+        relayTitle: "External AI Bridge (HTTP / File / Clipboard)",
+        feedTitle: "Live Turn Feed & AI Reasoning",
+        taxi: "Taxi",
+        bus: "Bus",
+        corridor: "Sincheon Corridor",
+        belief: "Belief |B|",
+        newMatch: "New 2-Leg Match",
+        swapLeg2: "Swap Roles (Leg 2)",
+        stepAi: "Step AI Once",
+        copyPrompt: "Copy Active Turn Prompt",
+        submitRelay: "Submit Move JSON",
+        revealOn: "Spectator Reveal: ON",
+        revealOff: "Spectator Reveal: OFF",
+        waitPhantom: "Waiting for Phantom K...",
+        waitPhantom2x: "Phantom K Express 2X Step 2...",
+        waitDet: "Waiting for Detectives...",
+        finished: "Match Finished",
+        hoverHint: "Hover any Daegu station (#1–#100) to inspect routes.",
+        hiddenMovesHint: "Phantom K's legal moves are hidden in Zero-Cheat mode. Toggle Spectator Reveal or use External AI / Step AI.",
+      },
+    };
+
+    let lang = "ko";
+    let moveFilter = "all";
+    let uiMode = "duel"; // "duel" | "lab"
+    let useRealGis = true;
+    let swiftReplay = null;
+    let labFrameIdx = 0;
+    let labPlayTimer = null;
+    let labData = { snapshots: [], experiments: [] };
+    let graph = null;
+    let nodesById = new Map();
+    let state = null;
+    let revealSecret = false;
+    let showTaxiLines = true;
+    let hoveredNodeId = null;
+    let pingNodeId = null;
+    let pingUntil = 0;
+
+    // Viewport pan/zoom
+    const canvas = document.getElementById("mapCanvas");
+    const ctx = canvas.getContext("2d");
+    let cam = { x: 0, y: 0, scale: 0.75 };
+    let dragging = false;
+    let dragStart = { x: 0, y: 0, cx: 0, cy: 0 };
+    let lastRenderedSeq = -1;
+    let lastRevealState = null;
+
+    function t(key) {
+      return I18N[lang][key] || key;
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => el.classList.remove("show"), 2400);
+    }
+
+    function applyI18n() {
+      const tag = document.getElementById("lblArenaTag");
+      if (tag) tag.textContent = t("arenaTag");
+      document.getElementById("btnNewMatch").textContent = t("newMatch");
+      document.getElementById("btnSwapLeg2").textContent = t("swapLeg2");
+      document.getElementById("btnStepAI").textContent = t("stepAi");
+      document.getElementById("btnCopyPrompt").textContent = t("copyPrompt");
+      document.getElementById("btnSubmitRelay").textContent = t("submitRelay");
+      document.getElementById("btnReveal").textContent = revealSecret ? t("revealOn") : t("revealOff");
+      document.querySelectorAll("[data-i18n]").forEach((el) => {
+        el.textContent = t(el.getAttribute("data-i18n"));
+      });
+      if (!hoveredNodeId) {
+        document.getElementById("hudHover").textContent = t("hoverHint");
+      }
+    }
+
+    function nodeXY(n) {
+      if (useRealGis && n.gisX != null && n.gisY != null) return { x: n.gisX, y: n.gisY };
+      return { x: n.x, y: n.y };
+    }
+
+    function fitMap() {
+      if (!graph) return;
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const pad = 44;
+      const cw = useRealGis && graph.hasRealGis ? graph.gisCanvasWidth : graph.canvasWidth;
+      const ch = useRealGis && graph.hasRealGis ? graph.gisCanvasHeight : graph.canvasHeight;
+      const sx = (rect.width - pad * 2) / cw;
+      const sy = (rect.height - pad * 2) / ch;
+      cam.scale = Math.max(0.32, Math.min(sx, sy));
+      cam.x = (rect.width - cw * cam.scale) / 2;
+      cam.y = (rect.height - ch * cam.scale) / 2;
+      drawMap();
+    }
+
+    function focusNode(nodeId) {
+      const n = nodesById.get(nodeId);
+      if (!n) return;
+      const pos = nodeXY(n);
+      const rect = canvas.parentElement.getBoundingClientRect();
+      cam.scale = Math.max(cam.scale, 1.05);
+      cam.x = rect.width / 2 - pos.x * cam.scale;
+      cam.y = rect.height / 2 - pos.y * cam.scale;
+      pingNodeId = nodeId;
+      pingUntil = performance.now() + 2600;
+      drawMap();
+    }
+
+    function screenToWorld(sx, sy) {
+      return {
+        x: (sx - cam.x) / cam.scale,
+        y: (sy - cam.y) / cam.scale,
+      };
+    }
+
+    function resizeCanvas() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawMap();
+    }
+
+    function lineColor(edge) {
+      if (edge.transport === "taxi") return "rgba(245, 158, 11, 0.22)";
+      if (edge.transport === "bus") return "rgba(20, 184, 166, 0.36)";
+      if (edge.transport === "corridor") return "rgba(34, 211, 238, 0.85)";
+      if (edge.line === "L1") return "#ef4444";
+      if (edge.line === "L2") return "#22c55e";
+      if (edge.line === "L3") return "#eab308";
+      if (edge.line === "DK") return "#3b82f6";
+      return "#f87171";
+    }
+
+    function drawMap() {
+      if (!graph) return;
+      const rect = canvas.parentElement.getBoundingClientRect();
+      ctx.clearRect(0, 0, rect.width, rect.height);
+
+      // Subtle tactical grid
+      ctx.save();
+      ctx.strokeStyle = "rgba(38, 51, 74, 0.25)";
+      ctx.lineWidth = 1;
+      const step = 64 * cam.scale;
+      if (step > 16) {
+        for (let x = cam.x % step; x < rect.width; x += step) {
+          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, rect.height); ctx.stroke();
+        }
+        for (let y = cam.y % step; y < rect.height; y += step) {
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(rect.width, y); ctx.stroke();
+        }
+      }
+      ctx.restore();
+
+      ctx.save();
+      ctx.translate(cam.x, cam.y);
+      ctx.scale(cam.scale, cam.scale);
+
+      // 0. Real Daegu GIS Underlay (municipal boundaries + Geumho/Sincheon rivers + official tracks)
+      if (useRealGis && graph.hasRealGis) {
+        if (graph.municipalities) {
+          ctx.strokeStyle = "rgba(48, 69, 107, 0.45)";
+          ctx.lineWidth = 1.4;
+          for (const m of graph.municipalities) {
+            for (const ring of m.rings) {
+              ctx.beginPath();
+              ring.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1])));
+              ctx.closePath();
+              ctx.stroke();
+            }
+          }
+        }
+        if (graph.rivers) {
+          for (const [pts, w, col] of [
+            [graph.rivers.geumho, 14, "rgba(20, 62, 115, 0.65)"],
+            [graph.rivers.sincheon, 10, "rgba(38, 106, 176, 0.72)"],
+          ]) {
+            if (!pts) continue;
+            ctx.beginPath();
+            pts.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1])));
+            ctx.strokeStyle = col;
+            ctx.lineWidth = w;
+            ctx.lineCap = "round";
+            ctx.stroke();
+          }
+        }
+      }
+
+      // Active view data source: Live Duel state OR Swift Lab Replay Frame!
+      const labFrame = uiMode === "lab" && swiftReplay ? swiftReplay.frames[labFrameIdx] : null;
+
+      // 1. Draw edges by priority (taxi -> bus -> subway -> corridor)
+      const order = ["taxi", "bus", "subway", "corridor"];
+      for (const tr of order) {
+        if (tr === "taxi" && !showTaxiLines) continue;
+        for (const e of graph.edges) {
+          if (e.transport !== tr) continue;
+          const a = nodesById.get(e.from);
+          const b = nodesById.get(e.to);
+          if (!a || !b) continue;
+          const pa = nodeXY(a);
+          const pb = nodeXY(b);
+          ctx.beginPath();
+          ctx.strokeStyle = lineColor(e);
+          ctx.lineWidth = tr === "subway" ? 3.8 : tr === "corridor" ? 3.0 : tr === "bus" ? 1.8 : 1.1;
+          ctx.setLineDash(tr === "corridor" ? [7, 5] : tr === "bus" ? [4, 4] : []);
+          ctx.moveTo(pa.x, pa.y);
+          ctx.lineTo(pb.x, pb.y);
+          ctx.stroke();
+        }
+      }
+      ctx.setLineDash([]);
+
+      // 2. If Spectator Reveal or Finished (or Lab Mode!), draw Phantom K trajectory!
+      const traj = labFrame
+        ? labFrame.trajectory || []
+        : state && state.secretRevealed && state.secret
+        ? state.secret.trajectory || []
+        : [];
+      const trajStartId = labFrame
+        ? swiftReplay.frames[0]?.phantomNode
+        : state?.secret?.startNode;
+      if ((labFrame || (state && state.secretRevealed && state.secret)) && traj.length > 0) {
+        ctx.save();
+        ctx.strokeStyle = "rgba(192, 132, 252, 0.88)";
+        ctx.lineWidth = 3.4;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        const stNode = nodesById.get(trajStartId);
+        if (stNode) {
+          const sp = nodeXY(stNode);
+          ctx.moveTo(sp.x, sp.y);
+        }
+        for (const step of traj) {
+          const dn = nodesById.get(step.toNode);
+          if (dn) {
+            const dp = nodeXY(dn);
+            ctx.lineTo(dp.x, dp.y);
+          }
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 3. Exact BeliefSet rings & Bayesian top suspects
+      const beliefArr = labFrame ? labFrame.candidates || [] : state?.deduction?.candidates || [];
+      const topArr = labFrame ? labFrame.topSuspects || [] : state?.deduction?.topSuspects || [];
+      const beliefSet = new Set(beliefArr);
+      const probMap = new Map();
+      for (const s of topArr) {
+        probMap.set(s.nodeId, s.prob);
+      }
+
+      // 4. Draw all 100 stations
+      const lastRev = labFrame ? labFrame.lastRevealedNode : state?.publicState?.lastRevealedNode;
+      for (const n of graph.nodes) {
+        const pos = nodeXY(n);
+        const isBelief = beliefSet.has(n.id);
+        const isHover = hoveredNodeId === n.id;
+        const isSubway = (n.metroLines || []).length > 0;
+
+        if (isBelief) {
+          ctx.beginPath();
+          ctx.arc(pos.x, pos.y, 13, 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(56, 189, 248, 0.14)";
+          ctx.fill();
+          ctx.strokeStyle = "rgba(56, 189, 248, 0.85)";
+          ctx.lineWidth = 1.6;
+          ctx.setLineDash([3, 3]);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        if (lastRev === n.id) {
+          ctx.beginPath();
+          ctx.arc(pos.x, pos.y, 17, 0, Math.PI * 2);
+          ctx.strokeStyle = "#f43f5e";
+          ctx.lineWidth = 2.4;
+          ctx.stroke();
+        }
+
+        ctx.beginPath();
+        ctx.arc(pos.x, pos.y, isSubway ? 7.5 : 5.5, 0, Math.PI * 2);
+        ctx.fillStyle = isHover ? "#38bdf8" : isSubway ? "#e2e8f0" : "#64748b";
+        ctx.fill();
+        ctx.strokeStyle = "#0b101b";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // Station ID number
+        ctx.fillStyle = isHover || isBelief ? "#f8fafc" : "#cbd5e1";
+        ctx.font = "bold 9px ui-monospace, monospace";
+        ctx.textAlign = "center";
+        ctx.fillText(String(n.id), pos.x, pos.y - 9);
+
+        // Station name for subway hubs, hovered, or high-prob suspects
+        if (isHover || (cam.scale >= 0.9 && isSubway) || probMap.has(n.id)) {
+          const label = lang === "ko" ? n.nameKo : n.nameEn;
+          const p = probMap.get(n.id);
+          ctx.fillStyle = p ? "#7dd3fc" : "#94a3b8";
+          ctx.font = "10px -apple-system, sans-serif";
+          ctx.fillText(p ? `${label} (${p}%)` : label, pos.x, pos.y + 18);
+        }
+      }
+
+      // 5. Draw Detectives / Patrol units
+      const activeUnits = labFrame ? labFrame.policeUnits : state?.publicState?.policeUnits;
+      if (activeUnits) {
+        for (const u of activeUnits) {
+          const n = nodesById.get(u.node);
+          if (!n) continue;
+          const pos = nodeXY(n);
+          ctx.save();
+          ctx.fillStyle = u.color;
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.roundRect(pos.x - 11, pos.y - 11, 22, 22, 5);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = "#ffffff";
+          ctx.font = "bold 10px ui-monospace, monospace";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(u.id, pos.x, pos.y + 0.5);
+          ctx.restore();
+        }
+      }
+
+      // 6. Draw Phantom K diamond (In Lab Replay OR when Spectator Reveal ON or Finished!)
+      const kNodeId = labFrame
+        ? labFrame.phantomNode
+        : state?.secretRevealed && state?.secret
+        ? state.secret.currentNode
+        : null;
+      if (kNodeId != null) {
+        const kn = nodesById.get(kNodeId);
+        if (kn) {
+          const kpos = nodeXY(kn);
+          ctx.save();
+          ctx.translate(kpos.x, kpos.y);
+          ctx.rotate(Math.PI / 4);
+          ctx.fillStyle = "#9333ea";
+          ctx.strokeStyle = "#f5d0fe";
+          ctx.lineWidth = 2.4;
+          ctx.fillRect(-10, -10, 20, 20);
+          ctx.strokeRect(-10, -10, 20, 20);
+          ctx.rotate(-Math.PI / 4);
+          ctx.fillStyle = "#ffffff";
+          ctx.font = "bold 11px ui-monospace, monospace";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("K", 0, 0.5);
+          ctx.restore();
+        }
+      }
+
+      // 7. Focus Ping ring
+      if (pingNodeId && performance.now() < pingUntil) {
+        const pn = nodesById.get(pingNodeId);
+        if (pn) {
+          const ppos = nodeXY(pn);
+          const prog = (pingUntil - performance.now()) / 2600;
+          const r = 14 + (1 - (prog % 0.35) / 0.35) * 26;
+          ctx.beginPath();
+          ctx.arc(ppos.x, ppos.y, r, 0, Math.PI * 2);
+          ctx.strokeStyle = "rgba(244, 63, 94, 0.9)";
+          ctx.lineWidth = 3;
+          ctx.stroke();
+          requestAnimationFrame(drawMap);
+        }
+      }
+
+      ctx.restore();
+    }
+
+    function renderSidebar() {
+      if (!state) return;
+      const pub = state.publicState;
+      document.getElementById("lblLegBadge").textContent = `Leg ${state.leg} · ${pub.preset.toUpperCase()} · ${pub.turnOrder}`;
+      document.getElementById("lblSlotBadge").textContent = `Slot ${pub.slot} / ${pub.maxSlots}`;
+      document.getElementById("lblMatchId").textContent = state.matchId;
+      document.getElementById("lblTurnSeq").textContent = `Seq #${pub.turnSeq}`;
+
+      const cb = document.getElementById("lblConservBadge");
+      cb.textContent = state.conservation.ok ? "Tickets OK" : "TICKET LEAK!";
+      cb.className = state.conservation.ok ? "pill ok" : "pill danger";
+
+      document.getElementById("hudBelief").textContent = `|B| = ${state.deduction.beliefCount}`;
+      document.getElementById("hudEntropy").textContent = `H = ${state.deduction.entropyBits} bits`;
+
+      let phaseText = t("finished");
+      if (pub.phase === "phantomTurn") phaseText = t("waitPhantom");
+      else if (pub.phase === "phantomDoubleSecond") phaseText = t("waitPhantom2x");
+      else if (pub.phase === "policeFixedTurn" || pub.phase === "policeFreeTurn") phaseText = t("waitDet");
+      else if (pub.phase === "finished") phaseText = `${t("finished")}: ${pub.winner}`;
+      document.getElementById("hudPhase").textContent = phaseText;
+
+      // Seat panels
+      document.getElementById("detName").textContent = state.seats.detectives.name;
+      document.getElementById("phName").textContent = state.seats.phantom.name;
+      document.getElementById("detMode").value = state.seats.detectives.mode;
+      document.getElementById("phMode").value = state.seats.phantom.mode;
+      document.getElementById("detLv").value = String(state.seats.detectives.aiLevel);
+      document.getElementById("phLv").value = String(state.seats.phantom.aiLevel);
+
+      document.getElementById("seatDetRow").className =
+        "seat-row" + (state.activeSeat === "detectives" ? " active" : "");
+      document.getElementById("seatPhRow").className =
+        "seat-row" + (state.activeSeat === "phantom" ? " active phantom" : "");
+
+      // Leg Scoreboard
+      const scoreEl = document.getElementById("legScoreBox");
+      if (state.legResults.length === 0) {
+        scoreEl.textContent = `Seed Commit: ${pub.seedCommitment.slice(0, 16)}…`;
+      } else {
+        scoreEl.innerHTML = state.legResults
+          .map(
+            (r) =>
+              `Leg ${r.leg}: <b>${r.winningPlayer}</b> (${r.winnerReason}, Slot ${r.endSlot}, NearMiss ${r.nearMissCount})`
+          )
+          .join("<br>");
+      }
+
+      // Phantom K wallet
+      const pw = pub.phantomWallet;
+      document.getElementById("phantomWalletInline").textContent =
+        `K: 🚕${pw.taxi} 🚌${pw.bus} 🚇${pw.subway} 🖤${pw.black} ⚡${pw.doubleMove}`;
+
+      // Police units
+      const uGrid = document.getElementById("unitsGrid");
+      const unmovedSet = new Set(pub.unmovedPoliceIndices || []);
+      uGrid.innerHTML = pub.policeUnits
+        .map((u) => {
+          const n = nodesById.get(u.node);
+          const nm = n ? (lang === "ko" ? n.nameKo : n.nameEn) : `#${u.node}`;
+          const isMov =
+            (pub.phase === "policeFixedTurn" && pub.activePoliceIndex === u.index) ||
+            (pub.phase === "policeFreeTurn" && unmovedSet.has(u.index));
+          const subWarn =
+            u.role === "detective" && u.wallet.subway <= 1
+              ? ` <span style="color:#f43f5e;font-weight:700">⚠️S${u.wallet.subway}</span>`
+              : "";
+          const ticketStr =
+            u.role === "patrol"
+              ? "∞ Patrol (No Transfer)"
+              : `🚕${u.wallet.taxi} 🚌${u.wallet.bus} 🚇${u.wallet.subway}${subWarn}`;
+          return `<div class="unit-box ${isMov ? "movable" : ""}" onclick="focusNode(${u.node})" style="cursor:pointer">
+            <div class="unit-head">
+              <span><span class="dot" style="background:${u.color}"></span>${u.id}</span>
+              <span class="mono">#${u.node} ${nm}</span>
+            </div>
+            <div class="tickets">${ticketStr}</div>
+          </div>`;
+        })
+        .join("");
+
+      // 24-Slot Transit Log
+      const tGrid = document.getElementById("transitGrid");
+      const revealSet = new Set(pub.revealSlots || [3, 8, 13, 18, 24]);
+      const entriesBySlot = new Map(pub.transitLog.map((e) => [e.slot, e]));
+      let cells = "";
+      for (let s = 1; s <= pub.maxSlots; s++) {
+        const e = entriesBySlot.get(s);
+        const isRev = revealSet.has(s);
+        const cls = ["slot-cell", isRev ? "reveal" : "", e ? "filled" : "", e?.revealedNode ? "clickable" : ""].join(" ");
+        const onclick = e?.revealedNode ? `onclick="focusNode(${e.revealedNode})"` : "";
+        let body = `<span style="color:#64748b">${s}</span>`;
+        if (e) {
+          const shortT = e.publicTicket === "taxi" ? "T" : e.publicTicket === "bus" ? "B" : e.publicTicket === "subway" ? "S" : "★";
+          const tCls = `t-${e.publicTicket}`;
+          const extra = e.revealedNode ? `#${e.revealedNode}` : e.isDoubleMoveStep ? `2X${e.isDoubleMoveStep}` : "";
+          body = `<span class="${tCls}">${s}:${shortT}</span>${extra ? `<span style="font-size:9px;color:#fda4af">${extra}</span>` : ""}`;
+        }
+        cells += `<div class="${cls}" ${onclick}>${body}</div>`;
+      }
+      tGrid.innerHTML = cells;
+
+      // Top suspects
+      const topS = state.deduction.topSuspects || [];
+      document.getElementById("topSuspectsLine").textContent =
+        "Top suspects: " +
+        (topS.length
+          ? topS.slice(0, 5).map((x) => `#${x.nodeId} ${x.nameKo}(${x.prob}%)`).join(" · ")
+          : "None");
+
+      // Legal moves quick picker (with Phantom K Standard/Shadow/2X filter — Discovery #6!)
+      const moves = state.activeMoves || [];
+      const filterRow = document.getElementById("moveFilterRow");
+      const isPhMoves = moves.length > 0 && moves[0].seat === "phantom";
+      filterRow.style.display = isPhMoves ? "flex" : "none";
+      const filtered = moves
+        .map((m, idx) => ({ m, idx }))
+        .filter(({ m }) => {
+          if (!isPhMoves || moveFilter === "all") return true;
+          if (moveFilter === "standard") return !m.useBlackTicket && !m.activateDoubleMove;
+          if (moveFilter === "shadow") return m.useBlackTicket;
+          if (moveFilter === "2x") return m.activateDoubleMove;
+          return true;
+        });
+      document.getElementById("lblMoveCount").textContent = isPhMoves
+        ? `${filtered.length} / ${moves.length}`
+        : `${moves.length} moves`;
+      const mList = document.getElementById("movesList");
+      if (pub.phase === "finished") {
+        mList.innerHTML = `<div class="small">${t("finished")} (${pub.winner}).</div>`;
+      } else if (moves.length === 0) {
+        mList.innerHTML = `<div class="small">${t("hiddenMovesHint")}</div>`;
+      } else {
+        mList.innerHTML = filtered
+          .map(({ m, idx }) => {
+            const dn = nodesById.get(m.toNode);
+            const nm = dn ? (lang === "ko" ? dn.nameKo : dn.nameEn) : `#${m.toNode}`;
+            const inB = m.seat === "detectives" && (state.deduction.candidates || []).includes(m.toNode);
+            const label =
+              m.seat === "detectives"
+                ? `[${idx}] ${m.unitId}: #${m.fromNode} → #${m.toNode} ${nm} (${m.transport})${inB ? " 🎯|B|" : ""}`
+                : `[${idx}] K: #${m.fromNode} → #${m.toNode} ${nm} (${m.actualTransport}${m.useBlackTicket ? "/Shadow" : ""}${m.activateDoubleMove ? "/2X" : ""})`;
+            return `<button class="move-btn" onclick="playMoveIndex(${idx})"><span>${label}</span><span>▶</span></button>`;
+          })
+          .join("");
+      }
+
+      // Live move feed (newest first)
+      const feedEl = document.getElementById("moveFeed");
+      const logs = [...(pub.moveLog || [])].reverse();
+      feedEl.innerHTML = logs
+        .map((item) => {
+          const isPh = item.seat === "phantom";
+          return `<div class="feed-item ${isPh ? "phantom" : ""}">
+            <div><b>#${item.turnSeq}</b> [${item.actor}] ${item.publicSummary}</div>
+            ${item.secretDetail ? `<div class="small mono" style="color:#e9d5ff">↳ ${item.secretDetail}</div>` : ""}
+            ${item.publicTaunt ? `<div class="feed-taunt">💬 "${item.publicTaunt}"</div>` : ""}
+            ${item.secretThought ? `<div class="feed-thought">🧠 ${item.secretThought}</div>` : ""}
+          </div>`;
+        })
+        .join("");
+
+      document.getElementById("bridgeInfo").textContent =
+        `HTTP: ${state.serverUrl}/api/turn?seat=${state.activeSeat || "detectives"} · File: duel-arena/turn_for_${state.activeSeat || "detectives"}.json`;
+    }
+
+    async function api(path, method = "GET", body = null) {
+      const opts = { method, headers: {} };
+      if (body !== null) {
+        opts.headers["Content-Type"] = "application/json";
+        opts.body = JSON.stringify(body);
+      }
+      const res = await fetch(path, opts);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      return data;
+    }
+
+    async function pollState(force = false) {
+      try {
+        const next = await api(`/api/spectator?reveal=${revealSecret ? 1 : 0}`);
+        const changed =
+          force ||
+          !state ||
+          next.matchId !== state.matchId ||
+          next.leg !== state.leg ||
+          next.publicState.turnSeq !== lastRenderedSeq ||
+          next.secretRevealed !== lastRevealState ||
+          JSON.stringify(next.seats) !== JSON.stringify(state.seats);
+        state = next;
+        if (changed) {
+          lastRenderedSeq = next.publicState.turnSeq;
+          lastRevealState = next.secretRevealed;
+          renderSidebar();
+          drawMap();
+        }
+      } catch (err) {
+        document.getElementById("hudPhase").textContent = `Server offline: ${err.message}`;
+      }
+    }
+
+    window.playMoveIndex = async function (idx) {
+      if (!state?.activeSeat) return;
+      try {
+        await api("/api/move", "POST", {
+          seat: state.activeSeat,
+          turnSeq: state.publicState.turnSeq,
+          moveIndex: idx,
+          secretThought: "Manual click in HTML Duel Arena",
+        });
+        await pollState(true);
+      } catch (err) {
+        showToast("Error: " + err.message);
+      }
+    };
+    window.focusNode = focusNode;
+
+    // Controls wiring
+    document.getElementById("btnNewMatch").onclick = async () => {
+      try {
+        await api("/api/new-match", "POST", {
+          preset: document.getElementById("selPreset").value,
+          turnOrder: document.getElementById("selOrder").value,
+          detectivesName: state?.seats?.detectives?.name || "Gemini (Antigravity)",
+          phantomName: state?.seats?.phantom?.name || "ChatGPT (Codex)",
+          detectivesMode: document.getElementById("detMode").value,
+          phantomMode: document.getElementById("phMode").value,
+          detectivesAiLevel: Number(document.getElementById("detLv").value),
+          phantomAiLevel: Number(document.getElementById("phLv").value),
+        });
+        showToast("Started fresh Leg 1 match!");
+        await pollState(true);
+      } catch (e) { showToast(e.message); }
+    };
+
+    document.getElementById("btnSwapLeg2").onclick = async () => {
+      try {
+        await api("/api/start-leg2", "POST", {});
+        showToast("Swapped roles for Leg 2 (fresh independent K seed)!");
+        await pollState(true);
+      } catch (e) { showToast(e.message); }
+    };
+
+    document.getElementById("btnStepAI").onclick = async () => {
+      try {
+        await api("/api/step-ai", "POST", {});
+        await pollState(true);
+      } catch (e) { showToast(e.message); }
+    };
+
+    document.getElementById("btnReveal").onclick = async () => {
+      revealSecret = !revealSecret;
+      applyI18n();
+      await pollState(true);
+    };
+
+    document.getElementById("btnLang").onclick = () => {
+      lang = lang === "ko" ? "en" : "ko";
+      applyI18n();
+      renderSidebar();
+      drawMap();
+    };
+    document.querySelectorAll("#moveFilterRow button").forEach((btn) => {
+      btn.onclick = () => {
+        moveFilter = btn.getAttribute("data-mf");
+        document.querySelectorAll("#moveFilterRow button").forEach((b) => b.classList.remove("primary"));
+        btn.classList.add("primary");
+        renderSidebar();
+      };
+    });
+
+    document.getElementById("btnFitMap").onclick = fitMap;
+    document.getElementById("btnZoomIn").onclick = () => { cam.scale = Math.min(2.4, cam.scale * 1.18); drawMap(); };
+    document.getElementById("btnZoomOut").onclick = () => { cam.scale = Math.max(0.35, cam.scale / 1.18); drawMap(); };
+    document.getElementById("btnToggleTaxi").onclick = () => {
+      showTaxiLines = !showTaxiLines;
+      document.getElementById("btnToggleTaxi").textContent = `Taxi Lines: ${showTaxiLines ? "ON" : "OFF"}`;
+      drawMap();
+    };
+    document.getElementById("btnToggleGis").onclick = () => {
+      useRealGis = !useRealGis;
+      const b = document.getElementById("btnToggleGis");
+      b.textContent = `실측 대구 GIS: ${useRealGis ? "ON" : "OFF"}`;
+      b.classList.toggle("primary", useRealGis);
+      fitMap();
+    };
+
+    // ==================== SWIFT ALGORITHM LAB LOGIC ====================
+    function setUiMode(mode) {
+      uiMode = mode;
+      document.getElementById("btnModeDuel").classList.toggle("active", mode === "duel");
+      document.getElementById("btnModeLab").classList.toggle("active", mode === "lab");
+      document.getElementById("duelPanel").classList.toggle("hidden", mode === "lab");
+      document.getElementById("labPanel").classList.toggle("active", mode === "lab");
+      if (mode === "lab") {
+        refreshLabData();
+        if (swiftReplay) renderLabFrame();
+      } else {
+        stopLabPlay();
+        renderSidebar();
+      }
+      drawMap();
+    }
+    document.getElementById("btnModeDuel").onclick = () => setUiMode("duel");
+    document.getElementById("btnModeLab").onclick = () => setUiMode("lab");
+
+    function stopLabPlay() {
+      if (labPlayTimer) clearInterval(labPlayTimer);
+      labPlayTimer = null;
+      document.getElementById("btnLabPlay").textContent = "▶ 재생";
+    }
+
+    function renderLabFrame() {
+      if (!swiftReplay) return;
+      const f = swiftReplay.frames[labFrameIdx];
+      if (!f) return;
+      document.getElementById("labScrubber").max = Math.max(0, swiftReplay.frames.length - 1);
+      document.getElementById("labScrubber").value = labFrameIdx;
+      document.getElementById("labFrameBadge").textContent = `Frame ${labFrameIdx} / ${swiftReplay.frames.length - 1}`;
+      document.getElementById("labFrameSummary").textContent =
+        `[Slot ${f.slot}] ${f.summary} | |B|=${f.beliefCount}, H=${f.entropyBits}b | K지갑 🚕${f.phantomWallet.taxi} 🚌${f.phantomWallet.bus} 🚇${f.phantomWallet.subway} 🖤${f.phantomWallet.black} ⚡${f.phantomWallet.doubleMove}`;
+      document.getElementById("hudPhase").textContent = `[Swift 리플레이] ${f.summary}`;
+      document.getElementById("hudBelief").textContent = `|B| = ${f.beliefCount}`;
+      document.getElementById("hudEntropy").textContent = `H = ${f.entropyBits} bits`;
+      document.getElementById("lblSlotBadge").textContent = `Slot ${f.slot} / 24`;
+
+      document.getElementById("labUnitsGrid").innerHTML = f.policeUnits
+        .map((u) => {
+          const nm = nodesById.get(u.node)?.nameKo || `#${u.node}`;
+          const sw = u.role === "detective" && u.wallet.subway <= 1 ? ` <b style="color:#f43f5e">⚠️S${u.wallet.subway}</b>` : "";
+          const ts = u.role === "patrol" ? "∞ Patrol" : `🚕${u.wallet.taxi} 🚌${u.wallet.bus} 🚇${u.wallet.subway}${sw}`;
+          return `<div class="unit-box"><div class="unit-head"><span><span class="dot" style="background:${u.color}"></span>${u.id}</span><span>#${u.node} ${nm}</span></div><div class="tickets">${ts}</div></div>`;
+        })
+        .join("");
+      drawMap();
+    }
+
+    document.getElementById("btnRunSwiftWatch").onclick = async () => {
+      stopLabPlay();
+      document.getElementById("labReplayResult").textContent = "실행 중...";
+      try {
+        swiftReplay = await api("/api/swift-watch", "POST", {
+          detLv: Number(document.getElementById("labDetLv").value),
+          mrxLv: Number(document.getElementById("labMrxLv").value),
+          preset: document.getElementById("labPreset").value,
+          order: document.getElementById("labOrder").value,
+          seed: Number(document.getElementById("labSeed").value || 1983),
+        });
+        labFrameIdx = 0;
+        const winKo = {
+          detectivesCaptured: "수사대 검거 승",
+          detectivesSurroundedMrX: "수사대 포위 승",
+          mrXSurvived24Slots: "괴도 K 24턴 생존",
+          mrXAllPoliceStuck: "수사대 전원 고립",
+        };
+        document.getElementById("labReplayResult").textContent =
+          `${winKo[swiftReplay.summary.winner] || swiftReplay.summary.winner} (Slot ${swiftReplay.summary.endSlot}, 근접 ${swiftReplay.summary.nearMisses})`;
+        renderLabFrame();
+        showToast(`Swift 리플레이 로드 완료 (${swiftReplay.totalFrames}프레임)!`);
+      } catch (e) {
+        document.getElementById("labReplayResult").textContent = "오류";
+        showToast(e.message);
+      }
+    };
+
+    document.getElementById("labScrubber").oninput = (e) => {
+      stopLabPlay();
+      labFrameIdx = Number(e.target.value);
+      renderLabFrame();
+    };
+    document.getElementById("btnLabPrev").onclick = () => {
+      stopLabPlay();
+      if (!swiftReplay) return;
+      labFrameIdx = Math.max(0, labFrameIdx - 1);
+      renderLabFrame();
+    };
+    document.getElementById("btnLabNext").onclick = () => {
+      stopLabPlay();
+      if (!swiftReplay) return;
+      labFrameIdx = Math.min(swiftReplay.frames.length - 1, labFrameIdx + 1);
+      renderLabFrame();
+    };
+    document.getElementById("btnLabPlay").onclick = () => {
+      if (!swiftReplay) return showToast("먼저 Swift 리플레이를 불러오세요!");
+      if (labPlayTimer) return stopLabPlay();
+      document.getElementById("btnLabPlay").textContent = "⏸ 일시정지";
+      const ms = Number(document.getElementById("labSpeed").value || 350);
+      labPlayTimer = setInterval(() => {
+        if (labFrameIdx >= swiftReplay.frames.length - 1) return stopLabPlay();
+        labFrameIdx += 1;
+        renderLabFrame();
+      }, ms);
+    };
+
+    function renderLabDiff() {
+      const snaps = labData.snapshots || [];
+      const baseId = document.getElementById("labBaseSnap").value;
+      const compId = document.getElementById("labCompSnap").value;
+      const base = snaps.find((s) => s.id === baseId);
+      const comp = snaps.find((s) => s.id === compId) || base;
+      const box = document.getElementById("labDiffBox");
+      if (!base) {
+        box.innerHTML = `<div class="small">저장된 스냅샷이 없습니다.</div>`;
+        return;
+      }
+
+      const fmtDelta = (d) => {
+        const sign = d > 0 ? "+" : "";
+        const cls = Math.abs(d) < 0.05 ? "" : d > 0 ? "delta-pos" : "delta-neg";
+        return `<span class="${cls}">${sign}${d.toFixed(1)}%p</span>`;
+      };
+
+      if (comp.apexRows && comp.apexRows.length) {
+        const baseMap = new Map((base.apexRows || []).map((r) => [r.matchup, r]));
+        box.innerHTML = `<table class="ab-table">
+          <thead><tr><th>매치업 (${comp.preset}/${comp.order})</th><th>기준</th><th>현재</th><th>Δ</th></tr></thead>
+          <tbody>${comp.apexRows
+            .map((r) => {
+              const b = baseMap.get(r.matchup);
+              const d = b ? r.detWR - b.detWR : 0;
+              return `<tr><td>${r.matchup.replace(/ \(Baseline\)/, "").replace(/MrX/g, "괴도 K").replace(/Det/g, "수사대")}</td><td>${b ? b.detWR.toFixed(1) + "%" : "-"}</td><td><b>${r.detWR.toFixed(1)}%</b></td><td>${b ? fmtDelta(d) : "-"}</td></tr>`;
+            })
+            .join("")}</tbody></table>`;
+      } else if (comp.diagonal && comp.diagonal.length) {
+        const baseMap = new Map((base.diagonal || []).map((r) => [r.lv, r]));
+        box.innerHTML = `<table class="ab-table">
+          <thead><tr><th>동급 Lv</th><th>기준 WR</th><th>현재 WR</th><th>Δ</th><th>고립(전/부)</th></tr></thead>
+          <tbody>${comp.diagonal
+            .map((r) => {
+              const b = baseMap.get(r.lv);
+              const d = b ? r.detWR - b.detWR : 0;
+              return `<tr><td>Lv.${r.lv}</td><td>${b ? b.detWR.toFixed(1) + "%" : "-"}</td><td><b>${r.detWR.toFixed(1)}%</b></td><td>${b ? fmtDelta(d) : "-"}</td><td>${r.stuckAllPct}%/${r.stuckAnyPct}%</td></tr>`;
+            })
+            .join("")}</tbody></table>`;
+      } else {
+        box.innerHTML = `<div class="small">선택한 스냅샷에 비교할 표 데이터가 없습니다.</div>`;
+      }
+    }
+
+    async function refreshLabData() {
+      try {
+        labData = await api("/api/algo-lab");
+        const snaps = labData.snapshots || [];
+        const optHtml = snaps.map((s) => `<option value="${s.id}">${s.label} (${s.preset}/${s.order}, ${s.games}g)</option>`).join("");
+        const bSel = document.getElementById("labBaseSnap");
+        const cSel = document.getElementById("labCompSnap");
+        const prevB = bSel.value, prevC = cSel.value;
+        bSel.innerHTML = optHtml;
+        cSel.innerHTML = optHtml;
+        if (prevC && snaps.some((s) => s.id === prevC)) cSel.value = prevC;
+        else if (snaps.length >= 1) cSel.value = snaps[0].id;
+        if (prevB && snaps.some((s) => s.id === prevB)) bSel.value = prevB;
+        else {
+          const curComp = snaps.find((s) => s.id === cSel.value);
+          const matchingBase = snaps.find((s) => s.isBaseline && s.mode === curComp?.mode && s.preset === curComp?.preset);
+          if (matchingBase) bSel.value = matchingBase.id;
+        }
+        renderLabDiff();
+
+        document.getElementById("labExpFeed").innerHTML = (labData.experiments || [])
+          .map(
+            (e) => `<div class="feed-item">
+              <div><b>[${e.issueId}]</b> ${e.author} ${e.seed ? `(Seed ${e.seed})` : ""}</div>
+              <div class="small" style="color:#e2e8f0">${e.hypothesis}</div>
+              ${e.result ? `<div class="feed-thought">↳ ${e.result}</div>` : ""}
+            </div>`
+          )
+          .join("");
+      } catch (e) {
+        showToast("Lab load failed: " + e.message);
+      }
+    }
+    document.getElementById("labBaseSnap").onchange = renderLabDiff;
+    document.getElementById("labCompSnap").onchange = renderLabDiff;
+    document.getElementById("btnRefreshLab").onclick = refreshLabData;
+
+    document.getElementById("btnSwiftRebuild").onclick = async () => {
+      document.getElementById("labBenchStatus").textContent = "빌드·테스트 중...";
+      showToast("swift test + Release 빌드 시작 (30~60초 소요)...");
+      try {
+        const res = await api("/api/swift-rebuild", "POST", {});
+        document.getElementById("labBenchStatus").textContent = `완료 (${((res.testMs + res.buildMs) / 1000).toFixed(1)}s)`;
+        showToast("Swift 테스트 & Release 재빌드 완료!");
+      } catch (e) {
+        document.getElementById("labBenchStatus").textContent = "실패";
+        showToast("Rebuild error: " + e.message);
+      }
+    };
+
+    async function runBench(mode, games) {
+      document.getElementById("labBenchStatus").textContent = `${mode} 실행 중...`;
+      try {
+        await api("/api/swift-bench", "POST", {
+          mode,
+          preset: document.getElementById("labPreset").value,
+          order: document.getElementById("labOrder").value,
+          games,
+          label: document.getElementById("labExpLabel").value || mode,
+        });
+        document.getElementById("labBenchStatus").textContent = "스냅샷 저장 완료";
+        await refreshLabData();
+        showToast(`${mode} (${games}판) 스냅샷 저장 & A/B 비교 갱신 완료!`);
+      } catch (e) {
+        document.getElementById("labBenchStatus").textContent = "오류";
+        showToast(e.message);
+      }
+    }
+    document.getElementById("btnRunApexBench").onclick = () => runBench("apex-bench", 40);
+    document.getElementById("btnRunMatrixBench").onclick = () => runBench("matrix", 20);
+
+    document.getElementById("btnAddLabNote").onclick = async () => {
+      const hyp = document.getElementById("labNoteHyp").value.trim();
+      if (!hyp) return showToast("실험 내용을 입력해 주세요.");
+      await api("/api/algo-lab/note", "POST", {
+        author: "User / Gemini / ChatGPT",
+        issueId: document.getElementById("labNoteIssue").value.trim() || "ALGO",
+        hypothesis: hyp,
+        seed: Number(document.getElementById("labSeed").value || 1983),
+      });
+      document.getElementById("labNoteHyp").value = "";
+      await refreshLabData();
+      showToast("공용 실험 로그에 기록되었습니다!");
+    };
+
+    async function syncSeat(seat, modeId, lvId) {
+      try {
+        await api("/api/update-seat", "POST", {
+          seat,
+          mode: document.getElementById(modeId).value,
+          aiLevel: Number(document.getElementById(lvId).value),
+        });
+        await pollState(true);
+      } catch (e) { showToast(e.message); }
+    }
+    document.getElementById("detMode").onchange = () => syncSeat("detectives", "detMode", "detLv");
+    document.getElementById("detLv").onchange = () => syncSeat("detectives", "detMode", "detLv");
+    document.getElementById("phMode").onchange = () => syncSeat("phantom", "phMode", "phLv");
+    document.getElementById("phLv").onchange = () => syncSeat("phantom", "phMode", "phLv");
+
+    // 1-Tap Clipboard Prompt Relay (for ChatGPT Web / Gemini Web users!)
+    document.getElementById("btnCopyPrompt").onclick = async () => {
+      if (!state?.activeSeat) return showToast("Match already finished");
+      try {
+        const payload = await api(`/api/turn?seat=${state.activeSeat}`);
+        const prompt = [
+          `You are playing BOKKI Train (Daegu Metro Pursuit) as **${state.activeSeat.toUpperCase()}** (Leg ${state.leg}, Slot ${payload.publicState.slot}/${payload.publicState.maxSlots}).`,
+          `Reply with ONLY a valid JSON object matching:`,
+          `{"seat":"${state.activeSeat}","turnSeq":${payload.envelope.turnSeq},"legalMovesHash":"${payload.envelope.legalMovesHash}","moveIndex":<int>,"secretThought":"<short tactical reason>","publicTaunt":"<optional>"}`,
+          ``,
+          `Turn Payload JSON:`,
+          JSON.stringify(payload, null, 2),
+        ].join("\n");
+        await navigator.clipboard.writeText(prompt);
+        showToast(`Copied ${state.activeSeat.toUpperCase()} Turn #${payload.envelope.turnSeq} prompt!`);
+      } catch (e) {
+        showToast("Copy failed: " + e.message);
+      }
+    };
+
+    document.getElementById("btnSubmitRelay").onclick = async () => {
+      const raw = document.getElementById("relayInput").value.trim();
+      if (!raw) return showToast("Paste a JSON move first");
+      try {
+        // Extract first JSON object in case AI wrapped it in markdown fences
+        const m = raw.match(/\{[\s\S]*\}/);
+        const parsed = JSON.parse(m ? m[0] : raw);
+        await api("/api/move", "POST", parsed);
+        document.getElementById("relayInput").value = "";
+        showToast("Move committed!");
+        await pollState(true);
+      } catch (e) {
+        showToast("Invalid move: " + e.message);
+      }
+    };
+
+    // Map Pan/Zoom/Hover
+    canvas.addEventListener("mousedown", (e) => {
+      dragging = true;
+      dragStart = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y };
+    });
+    window.addEventListener("mouseup", () => { dragging = false; });
+    canvas.addEventListener("mousemove", (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const sx = e.clientX - rect.left;
+      const sy = e.clientY - rect.top;
+      if (dragging) {
+        cam.x = dragStart.cx + (e.clientX - dragStart.x);
+        cam.y = dragStart.cy + (e.clientY - dragStart.y);
+        drawMap();
+        return;
+      }
+      if (!graph) return;
+      const w = screenToWorld(sx, sy);
+      let nearest = null;
+      let bestD = 16 / cam.scale;
+      for (const n of graph.nodes) {
+        const pos = nodeXY(n);
+        const d = Math.hypot(pos.x - w.x, pos.y - w.y);
+        if (d < bestD) { bestD = d; nearest = n; }
+      }
+      const nextId = nearest ? nearest.id : null;
+      if (nextId !== hoveredNodeId) {
+        hoveredNodeId = nextId;
+        const hoverEl = document.getElementById("hudHover");
+        if (nearest) {
+          hoverEl.textContent = `#${nearest.id} ${nearest.nameKo} (${nearest.nameEn}) · Zone: ${nearest.zone} · Transports: ${nearest.availableTransports.join(", ")}`;
+        } else {
+          hoverEl.textContent = t("hoverHint");
+        }
+        drawMap();
+      }
+    });
+    canvas.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      const rect = canvas.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+      const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
+      const nextScale = Math.max(0.35, Math.min(2.6, cam.scale * factor));
+      cam.x = mx - (mx - cam.x) * (nextScale / cam.scale);
+      cam.y = my - (my - cam.y) * (nextScale / cam.scale);
+      cam.scale = nextScale;
+      drawMap();
+    }, { passive: false });
+
+    window.addEventListener("resize", resizeCanvas);
+
+    // Boot
+    (async function init() {
+      applyI18n();
+      graph = await api("/api/graph");
+      for (const n of graph.nodes) nodesById.set(n.id, n);
+      resizeCanvas();
+      fitMap();
+      await pollState(true);
+      setInterval(() => pollState(false), 650);
+    })();
+  </script>
+</body>
+</html>

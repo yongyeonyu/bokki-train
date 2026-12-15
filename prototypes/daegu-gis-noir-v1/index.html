@@ -1,0 +1,2037 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%230b1020'/><text x='16' y='22' font-size='18' text-anchor='middle' fill='%23f5c542'>광</text></svg>" />
+  <title>광역수사대 — 대구 막차 사건 | 실측 대구 GIS 16비트 픽셀 느와르 멀티 디바이스 시안</title>
+  <style>
+    @font-face {
+      font-family: "GalmuriPixel";
+      src: url("../../Assets/Fonts/Galmuri11-Bold.ttf") format("truetype");
+      font-weight: 700;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "GalmuriPixel";
+      src: url("../../Assets/Fonts/Galmuri9.ttf") format("truetype");
+      font-weight: 400;
+      font-display: swap;
+    }
+    :root {
+      --bg: #070b16;
+      --panel: #10182b;
+      --panel2: #17233d;
+      --border: #2c4066;
+      --text: #f3f6fc;
+      --muted: #93a7c7;
+      --gold: #f5c542;
+      --cream: #faf3df;
+      --cyan: #2ee6d6;
+      --red: #ec4858;
+      --green: #22c55e;
+      --purple: #c084fc;
+      --blue: #4f8ef7;
+      --pixel: "GalmuriPixel", "Apple SD Gothic Neo", ui-monospace, monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--pixel);
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      font-size: 13px;
+      user-select: none;
+    }
+    header {
+      background: #0b1121;
+      border-bottom: 2px solid var(--gold);
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+    .brand-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .logo-main {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: var(--cream);
+      font-style: italic;
+    }
+    .logo-main em {
+      color: var(--gold);
+      font-style: italic;
+    }
+    .logo-sub {
+      font-size: 12px;
+      color: var(--cream);
+      padding: 2px 8px;
+      border: 1px solid rgba(245, 197, 66, 0.55);
+      border-radius: 4px;
+      background: rgba(245, 197, 66, 0.1);
+    }
+    .nav-tabs {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    button, select {
+      font-family: var(--pixel);
+      font-size: 12px;
+      color: var(--text);
+      background: var(--panel2);
+      border: 2px solid var(--border);
+      border-radius: 5px;
+      padding: 5px 10px;
+      cursor: pointer;
+    }
+    button:hover { border-color: var(--cyan); background: #203152; }
+    button.active { background: var(--gold); color: #0b1020; border-color: var(--cream); font-weight: 700; }
+    button.purple { background: #4c1d95; border-color: var(--purple); }
+    button.danger { background: #881337; border-color: var(--red); }
+    button.ticket-btn {
+      background: linear-gradient(180deg, #fde047 0%, #f5b700 100%);
+      color: #0b1020;
+      border: 2px solid #0b1020;
+      box-shadow: inset 0 0 0 2px #fff2a6;
+      font-weight: 700;
+    }
+
+    #stage {
+      flex: 1;
+      min-height: 0;
+      position: relative;
+      overflow: hidden;
+    }
+    .view-panel {
+      display: none;
+      width: 100%;
+      height: 100%;
+    }
+    .view-panel.active { display: flex; }
+
+    /* ========== VIEW 1: FULL GIS MAP ========== */
+    #view-map {
+      display: none;
+      grid-template-columns: 1fr 340px;
+      width: 100%;
+      height: 100%;
+    }
+    #view-map.active { display: grid; }
+    .canvas-shell {
+      position: relative;
+      background: #060a14;
+      overflow: hidden;
+      border-right: 2px solid var(--border);
+    }
+    canvas.gis-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+      cursor: grab;
+    }
+    canvas.gis-canvas:active { cursor: grabbing; }
+    .map-float-top {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      gap: 8px;
+    }
+    .hud-box {
+      pointer-events: auto;
+      background: rgba(11, 17, 33, 0.9);
+      border: 2px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      max-width: 620px;
+    }
+    .map-float-bottom {
+      position: absolute;
+      bottom: 10px;
+      left: 10px;
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .side-col {
+      background: var(--panel);
+      padding: 10px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .card {
+      background: var(--panel2);
+      border: 2px solid var(--border);
+      border-radius: 6px;
+      padding: 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .card-h {
+      font-size: 11px;
+      color: var(--gold);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 4px;
+    }
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      padding: 2px 0;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 11px;
+      background: #0b1121;
+      border: 1px solid var(--border);
+      color: var(--cream);
+    }
+    .badge.gold { border-color: var(--gold); color: var(--gold); }
+    .badge.cyan { border-color: var(--cyan); color: var(--cyan); }
+    .badge.purple { border-color: var(--purple); color: var(--purple); }
+    .badge.red { border-color: var(--red); color: #fda4af; }
+    .small { font-size: 11px; color: var(--muted); line-height: 1.45; }
+
+    /* ========== VIEW 2: IPHONE 390x844 ========== */
+    #view-iphone {
+      align-items: center;
+      justify-content: center;
+      gap: 24px;
+      padding: 14px;
+      background: radial-gradient(circle at 30% 25%, #16223c 0%, #070b16 70%);
+      overflow: auto;
+    }
+    .iphone-frame {
+      width: 390px;
+      height: 780px;
+      max-height: calc(100vh - 82px);
+      background: #090e1d;
+      border: 8px solid #1e293b;
+      border-radius: 36px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7), 0 0 0 2px #475569;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+      flex-shrink: 0;
+    }
+    .iphone-top {
+      background: #0b1121;
+      border-bottom: 2px solid var(--border);
+      padding: 10px 12px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .iphone-top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .portrait-box {
+      width: 36px;
+      height: 36px;
+      border: 2px solid var(--cyan);
+      border-radius: 5px;
+      background: #172544;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--cream);
+    }
+    .sighting-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 5px;
+      border: 2px solid var(--purple);
+      background: rgba(88, 28, 135, 0.45);
+      color: #f3e8ff;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .iphone-map-wrap {
+      flex: 1;
+      min-height: 0;
+      position: relative;
+      background: #070c18;
+    }
+    .loupe-overlay {
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      bottom: 8px;
+      background: rgba(11, 17, 33, 0.96);
+      border: 2px solid var(--cyan);
+      border-radius: 8px;
+      padding: 8px;
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+      z-index: 20;
+    }
+    .loupe-overlay.show { display: flex; }
+    .iphone-dock {
+      background: #0b1121;
+      border-top: 2px solid var(--border);
+      padding: 8px 10px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .stub-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 5px;
+    }
+    .stub-card {
+      background: var(--cream);
+      color: #0b1020;
+      border: 2px dashed #64748b;
+      border-radius: 4px;
+      padding: 4px 3px;
+      text-align: center;
+      font-size: 10px;
+      cursor: pointer;
+    }
+    .stub-card.sel { border: 2px solid var(--cyan); background: #fef08a; }
+    .ticket-dock-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr 1.25fr;
+      gap: 6px;
+    }
+    .t-chip {
+      background: #10192d;
+      border: 2px solid var(--gold);
+      border-radius: 6px;
+      padding: 6px 4px;
+      text-align: center;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .t-chip.bus { border-color: var(--cyan); }
+    .t-chip.sub { border-color: var(--red); }
+    .t-chip.active { background: #1e3358; box-shadow: 0 0 0 2px var(--cream); }
+
+    /* ========== VIEW 3: IPAD ROUNDTABLE + APPLE WATCH ========== */
+    #view-ipad {
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+      padding: 14px 18px;
+      background:
+        radial-gradient(circle at 20% 20%, rgba(120, 72, 34, 0.35), transparent 55%),
+        radial-gradient(circle at 80% 80%, rgba(45, 28, 16, 0.55), #130c08 80%);
+      overflow: auto;
+    }
+    .ipad-shell {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      align-items: center;
+    }
+    .ipad-toolbar {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .ipad-frame {
+      width: 860px;
+      height: 575px;
+      background: #0a1020;
+      border: 10px solid #1e2430;
+      border-radius: 24px;
+      box-shadow: 0 28px 65px rgba(0, 0, 0, 0.78), 0 0 0 2px #475569;
+      display: grid;
+      grid-template-columns: 68% 32%;
+      overflow: hidden;
+      position: relative;
+      transition: transform 0.35s ease, width 0.25s ease;
+    }
+    .ipad-frame.rotated { transform: rotate(180deg); }
+    .ipad-frame.narrow {
+      width: 470px;
+      grid-template-columns: 1fr;
+      grid-template-rows: 58% 42%;
+    }
+    .ipad-map-pane {
+      position: relative;
+      background: #070c18;
+      border-right: 2px solid var(--border);
+    }
+    .ipad-frame.narrow .ipad-map-pane {
+      border-right: none;
+      border-bottom: 2px solid var(--border);
+    }
+    .ipad-side-pane {
+      background: #0d1527;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      overflow-y: auto;
+    }
+    .curtain-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(7, 11, 22, 0.96);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 18px;
+      z-index: 30;
+      text-align: center;
+    }
+    .curtain-overlay.open { display: flex; }
+
+    /* Apple Watch Private Wrist Visor */
+    .watch-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      width: 265px;
+      flex-shrink: 0;
+    }
+    .watch-case {
+      width: 230px;
+      height: 280px;
+      background: #181c24;
+      border: 7px solid #363e4f;
+      border-radius: 44px;
+      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.8), inset 0 0 0 2px #090c14;
+      position: relative;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+    }
+    .watch-crown {
+      position: absolute;
+      right: -13px;
+      top: 56px;
+      width: 9px;
+      height: 44px;
+      border-radius: 4px;
+      background: linear-gradient(180deg, #94a3b8, #475569);
+      border: 1px solid #0f172a;
+    }
+    .watch-screen {
+      flex: 1;
+      background: #060913;
+      border-radius: 30px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+      border: 1px solid #1e293b;
+      position: relative;
+    }
+    .watch-screen.pulse {
+      animation: watchPulse 0.45s ease 2;
+    }
+    @keyframes watchPulse {
+      0%, 100% { box-shadow: inset 0 0 0 0 rgba(244, 63, 94, 0); }
+      50% { box-shadow: inset 0 0 0 6px rgba(244, 63, 94, 0.9); }
+    }
+    .watch-k-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .watch-k-avatar {
+      width: 48px;
+      height: 48px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #2e1065, #581c87);
+      border: 2px solid var(--purple);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      color: var(--gold);
+      font-weight: 700;
+    }
+    .watch-move-box {
+      background: #11192f;
+      border: 2px solid var(--purple);
+      border-radius: 8px;
+      padding: 6px;
+      font-size: 11px;
+    }
+    .watch-controls {
+      width: 100%;
+      background: rgba(16, 24, 43, 0.92);
+      border: 2px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    /* ========== VIEW 4: TITLE SCREEN ========== */
+    #view-title {
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 35%, #162447 0%, #070b16 72%);
+      padding: 16px;
+    }
+    .title-card {
+      width: 460px;
+      max-width: 96vw;
+      height: 670px;
+      max-height: calc(100vh - 88px);
+      border: 3px solid var(--gold);
+      border-radius: 14px;
+      overflow: hidden;
+      position: relative;
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.85);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background: #0a1022;
+    }
+    canvas#titleCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+    }
+    .title-overlay {
+      position: relative;
+      z-index: 2;
+      padding: 26px 20px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+    .hero-logo {
+      font-size: 46px;
+      font-weight: 700;
+      font-style: italic;
+      letter-spacing: 0.05em;
+      color: var(--cream);
+      text-shadow: 4px 4px 0 #0b0f1a, 0 0 20px rgba(245, 197, 66, 0.4);
+    }
+    .hero-logo em {
+      color: var(--gold);
+      font-style: italic;
+    }
+    .hero-sub {
+      font-size: 16px;
+      color: var(--cream);
+      letter-spacing: 0.14em;
+      border-top: 2px solid var(--gold);
+      border-bottom: 2px solid var(--gold);
+      padding: 4px 18px;
+      background: rgba(11, 16, 32, 0.72);
+    }
+    .title-footer {
+      position: relative;
+      z-index: 2;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+    .start-ticket {
+      padding: 14px 44px;
+      font-size: 20px;
+      border-radius: 8px;
+      letter-spacing: 0.1em;
+    }
+    .toast {
+      position: fixed;
+      bottom: 14px;
+      right: 14px;
+      background: #10182b;
+      border: 2px solid var(--gold);
+      color: var(--cream);
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      z-index: 99;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand-title">
+      <span class="logo-main" id="hdrLogo">광역<em>수사대</em></span>
+      <span class="logo-sub" id="hdrSub">대구 막차 사건</span>
+      <span class="badge cyan" id="hdrGisBadge">실측 대구 GIS · 100역</span>
+    </div>
+    <div class="nav-tabs">
+      <button class="active" data-tab="map" id="tabMap">1. 실측 대구 GIS 지도</button>
+      <button data-tab="iphone" id="tabIphone">2. iPhone 보드</button>
+      <button data-tab="ipad" id="tabIpad">3. iPad 원탁 + Watch</button>
+      <button data-tab="title" id="tabTitle">4. 타이틀 시안</button>
+      <button id="btnLang">EN / 한국어</button>
+    </div>
+  </header>
+
+  <div id="stage">
+    <!-- ==================== VIEW 1: FULL GIS MAP & ZOOM ==================== -->
+    <section id="view-map" class="view-panel active">
+      <div class="canvas-shell">
+        <canvas id="fullMapCanvas" class="gis-canvas"></canvas>
+        <div class="map-float-top">
+          <div class="hud-box">
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              <strong style="color:var(--gold)" id="lodBadge">LOD 1 · 전체 대구 윤곽</strong>
+              <span class="badge cyan" id="zoomScaleBadge">1.00×</span>
+              <span class="badge purple">원좌표 보정: 2/100역 (최대 6.23px)</span>
+            </div>
+            <div class="small" id="mapHoverInfo">대구 100역(#01~#100)을 마우스로 가리키거나 클릭하면 WGS84 실측 좌표와 연결 노선을 확인할 수 있습니다.</div>
+          </div>
+        </div>
+        <div class="map-float-bottom">
+          <button id="btnFocusAll">전체 대구</button>
+          <button id="btnFocusBanwoldang" class="active">반월당·명덕 확대</button>
+          <button id="btnFocusDongdaegu">동대구·신천 확대</button>
+          <button id="btnFocusDuryu">83타워·서대구 확대</button>
+          <button id="btnZoomIn">확대 +</button>
+          <button id="btnZoomOut">축소 -</button>
+        </div>
+      </div>
+      <aside class="side-col">
+        <div class="card">
+          <div class="card-h"><span>독립 레이어 분리 제어</span><span>GIS vs 게임</span></div>
+          <label class="toggle-row"><span>실측 철도 선로 (91역+대경선)</span><input type="checkbox" id="chkRealRail" checked /></label>
+          <label class="toggle-row"><span>게임 이동선 (340엣지)</span><input type="checkbox" id="chkGameEdges" checked /></label>
+          <label class="toggle-row"><span>원좌표 ↔ 표시좌표 오차선</span><input type="checkbox" id="chkRawOverlay" checked /></label>
+          <label class="toggle-row"><span>44pt 터치 충돌 링</span><input type="checkbox" id="chkTouchRings" /></label>
+          <label class="toggle-row"><span>16비트 빗줄기·모노레일 연출</span><input type="checkbox" id="chkAtmos" checked /></label>
+        </div>
+
+        <div class="card">
+          <div class="card-h"><span>3단계 확대 연출 (LOD)</span><span id="lodTierText">전체</span></div>
+          <div class="small">
+            • <b>전체 지도 (&lt;1.4×)</b>: 구·군 경계, 금호강·신천, 1·2·3·대경선, 100역 분포<br/>
+            • <b>중간 확대 (1.4×~2.4×)</b>: 83타워·계산성당·수성못·동성로·동대구역·교량·역명<br/>
+            • <b>최대 확대 (≥2.4×)</b>: 3호선 모노레일 주행, 젖은 도로 반사, 창문 야경, 빗방울
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-h"><span>선택 역 WGS84 실측 감사</span><span id="inspId">#01</span></div>
+          <div class="small" id="inspDetail">반월당 (Banwoldang) · 중구</div>
+        </div>
+
+        <div class="card">
+          <div class="card-h"><span>현행 그래프 보존 검증</span><span class="badge gold">100% 보존</span></div>
+          <div class="small" id="auditSummaryBox"></div>
+        </div>
+      </aside>
+    </section>
+
+    <!-- ==================== VIEW 2: IPHONE PORTRAIT BOARD ==================== -->
+    <section id="view-iphone" class="view-panel">
+      <div class="iphone-frame">
+        <div class="iphone-top">
+          <div class="iphone-top-row">
+            <div style="display:flex;align-items:center;gap:8px">
+              <div class="portrait-box" id="ipDetAvatar">D1</div>
+              <div>
+                <div style="font-size:15px;font-weight:700;color:var(--cream)" id="ipCityName">대구 · 대구 막차 사건</div>
+                <div class="small" id="ipDetSub">D1 수사관 · #01 반월당</div>
+              </div>
+            </div>
+            <div class="badge gold" id="ipTurnBadge">08 / 24</div>
+          </div>
+          <div class="iphone-top-row">
+            <div class="sighting-pill" id="ipSightingBtn">🕵️ 마지막 목격 #17 서부정류장</div>
+            <button id="ipToggleZoom" style="padding:3px 7px;font-size:11px">반월당 확대</button>
+          </div>
+        </div>
+
+        <div class="iphone-map-wrap">
+          <canvas id="iphoneCanvas" class="gis-canvas"></canvas>
+          <div class="loupe-overlay" id="ipLoupe">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <strong style="color:var(--cyan);font-size:12px">🔍 44pt 밀집 역 2× 선택기</strong>
+              <button id="ipCloseLoupe" style="padding:2px 6px;font-size:11px">닫기</button>
+            </div>
+            <div id="ipLoupeList" style="display:flex;flex-direction:column;gap:4px"></div>
+          </div>
+        </div>
+
+        <div class="iphone-dock">
+          <div class="stub-strip" id="ipSquadStrip"></div>
+          <div class="ticket-dock-row">
+            <div class="t-chip active" data-tr="taxi" id="ipChipTaxi">🚕 <span id="ipCntTaxi">8</span></div>
+            <div class="t-chip bus" data-tr="bus" id="ipChipBus">🚌 <span id="ipCntBus">6</span></div>
+            <div class="t-chip sub" data-tr="subway" id="ipChipSub">🚇 <span id="ipCntSub">3</span></div>
+            <button class="ticket-btn" id="ipMoveBtn">이동</button>
+          </div>
+        </div>
+      </div>
+
+      <div style="max-width:340px;display:flex;flex-direction:column;gap:10px">
+        <div class="card">
+          <div class="card-h"><span>iPhone 한 손 UX 검증 포인트</span><span>390×844</span></div>
+          <div class="small">
+            • <b>청록 테두리</b>: 현재 선택된 형사 말 (하단 승차권 4장으로 D1~D4 전환)<br/>
+            • <b>황금 발광 역</b>: 선택 교통수단 기준 실제 `daegu-v2.json` 합법 목적지<br/>
+            • <b>44pt 밀집 역 루페</b>: 반월당(`#01`)·중앙로(`#04`)·동성로(`#06`) 부근을 탭하면 자동으로 2× 선택 목록이 열립니다<br/>
+            • <b>티켓 보존 &amp; 경고</b>: 이동 시 실제 티켓이 차감되고, 지하철 ≤1장 시 경고 배지가 표시됩니다
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-h"><span>현재 선택 목적지</span><span class="badge gold" id="ipTargetBadge">없음</span></div>
+          <div class="small" id="ipMoveHint">지도 위의 황금색 합법 목적지 역을 탭한 뒤 [이동] 승차권을 누르세요.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: IPAD ROUNDTABLE + APPLE WATCH ==================== -->
+    <section id="view-ipad" class="view-panel">
+      <div class="ipad-shell">
+        <div class="ipad-toolbar">
+          <button id="btnIpadSplit" class="active">가로 68% / 32% (1194pt)</button>
+          <button id="btnIpadNarrow">단일 열 전환 (≤678pt)</button>
+          <button id="btnIpadRotate">180° 원탁 회전</button>
+          <button id="btnHoldPeek" class="purple">워치 없이 0.4초 길게 눌러 엿보기 (Hold)</button>
+        </div>
+
+        <div class="ipad-frame" id="ipadFrame">
+          <div class="ipad-map-pane">
+            <canvas id="ipadCanvas" class="gis-canvas"></canvas>
+            <div style="position:absolute;top:8px;left:8px;display:flex;gap:6px;pointer-events:none">
+              <span class="badge gold">광역수사대 · 공용 원탁 지도</span>
+              <span class="badge red">괴도 K 비밀 좌표 완전 비노출</span>
+            </div>
+            <div class="curtain-overlay" id="ipadCurtain"></div>
+          </div>
+
+          <aside class="ipad-side-pane">
+            <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid var(--gold);padding-bottom:5px">
+              <strong style="color:var(--gold)">대구 · 운행 기록표</strong>
+              <span class="badge" id="ipadSlotBadge">Slot 08 / 24</span>
+            </div>
+            <div class="small" style="color:#c4b5fd" id="ipadPublicBanner">마지막 공개 목격: Slot 8 · #17 서부정류장 (공용 투영만 수신)</div>
+            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px" id="ipadLogMini"></div>
+            <div style="border-top:1px solid var(--border);padding-top:6px;display:flex;flex-direction:column;gap:4px" id="ipadSquadList"></div>
+            <div class="small" style="margin-top:auto;border-top:1px solid var(--border);padding-top:6px" id="ipadConnBadge">
+              링크: Watch ←WCSession→ 페어링 iPhone(비밀 판정) ←인증 Bonjour TLS→ iPad(공개 전용)
+            </div>
+          </aside>
+        </div>
+      </div>
+
+      <!-- Paired Apple Watch Private Wrist Visor -->
+      <div class="watch-col">
+        <div class="badge purple">Apple Watch · 괴도 K 개인 손목 화면</div>
+        <div class="watch-case">
+          <div class="watch-crown" title="Digital Crown"></div>
+          <div class="watch-screen" id="watchScreen">
+            <!-- Dynamically rendered cleanly; wrist-down REMOVES sensitive DOM completely! -->
+          </div>
+        </div>
+
+        <div class="watch-controls">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <span class="small" style="color:var(--cream)">Digital Crown &amp; 상태 테스트</span>
+            <span class="badge cyan" id="watchStateBadge">Crown 선택</span>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px">
+            <button id="btnCrownPrev">Crown ▲</button>
+            <button id="btnCrownNext">Crown ▼</button>
+            <button id="btnWatchShadow">암행 패스: OFF</button>
+            <button id="btnWatch2x">급행 2X: OFF</button>
+          </div>
+          <button id="btnWatchConfirm" class="ticket-btn">Watch 이동 확정 전송</button>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px">
+            <button id="btnWatchWrist">손목 내림 (가림)</button>
+            <button id="btnWatchConn">연결 끊기 테스트</button>
+          </div>
+          <button id="btnWatchProximity" class="danger">1홉 근접 2연타 진동 테스트</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 4: TITLE SCREEN CONCEPT ==================== -->
+    <section id="view-title" class="view-panel">
+      <div class="title-card">
+        <canvas id="titleCanvas" width="460" height="670"></canvas>
+        <div class="title-overlay">
+          <div class="hero-logo" id="titleHeroMain">광역<em>수사대</em></div>
+          <div class="hero-sub" id="titleHeroSub">대구 막차 사건</div>
+        </div>
+        <div class="title-footer">
+          <button class="ticket-btn start-ticket" id="btnTitleStart">게임 시작</button>
+          <div class="small" style="color:var(--cream);background:rgba(7,11,22,0.75);padding:4px 10px;border-radius:4px">
+            16-Bit Pixel Noir · 실제 대구 GIS 100역 · 로컬 AI Lv.1~6 무료
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="data/daegu-gis-bundle.js"></script>
+  <script>
+    const D = window.DAEGU_GIS_DATA;
+    const nodesById = new Map(D.nodes.map((n) => [n.id, n]));
+    const adj = new Map();
+    for (const n of D.nodes) adj.set(n.id, []);
+    for (const e of D.edges) {
+      adj.get(e.from).push({ to: e.to, transport: e.transport, line: e.line });
+      adj.get(e.to).push({ to: e.from, transport: e.transport, line: e.line });
+    }
+
+    let lang = "ko";
+    let activeTab = "map";
+    let animTime = 0;
+
+    // Shared Interactive Demo Game State (100% real daegu-v2.json nodes & edges!)
+    const game = {
+      slot: 8,
+      lastRevealedNode: 17, // #17 서부정류장 (Matches 02-iphone-board.png!)
+      selectedDetIdx: 0,
+      selectedTransport: "taxi",
+      pendingTargetNode: null,
+      detectives: [
+        { id: "D1", nameKo: "강태호", color: "#2ee6d6", node: 1, taxi: 8, bus: 6, subway: 3 },
+        { id: "D2", nameKo: "한서윤", color: "#f472b6", node: 2, taxi: 9, bus: 7, subway: 2 },
+        { id: "D3", nameKo: "박도윤", color: "#fb923c", node: 3, taxi: 7, bus: 5, subway: 1 },
+        { id: "D4", nameKo: "최민재", color: "#4ade80", node: 27, taxi: 8, bus: 6, subway: 4 },
+      ],
+      // Phantom K secret position (#23 대곡 matches 03-ipad-watch.png's Watch example, NEVER drawn on public iPad!)
+      phantom: {
+        node: 23,
+        taxi: 4,
+        bus: 3,
+        subway: 3,
+        black: 4,
+        doubleMove: 2,
+      },
+      transitLog: [
+        { slot: 1, ticket: "taxi", rev: null },
+        { slot: 2, ticket: "bus", rev: null },
+        { slot: 3, ticket: "taxi", rev: 12 },
+        { slot: 4, ticket: "black", rev: null },
+        { slot: 5, ticket: "subway", rev: null },
+        { slot: 6, ticket: "taxi", rev: null },
+        { slot: 7, ticket: "bus", rev: null },
+        { slot: 8, ticket: "taxi", rev: 17 },
+      ],
+    };
+
+    // Apple Watch Private Visor State Machine
+    const watch = {
+      crownIndex: 0,
+      useShadow: false,
+      useDouble: false,
+      status: "selecting", // selecting | sending | approved | disconnected
+      wristDown: false,
+      proximityAlert: false,
+    };
+
+    // Layer controls for View 1
+    const layers = {
+      realRail: true,
+      gameEdges: true,
+      rawOverlay: true,
+      touchRings: false,
+      atmos: true,
+    };
+
+    // Cameras for each map canvas
+    const cams = {
+      full: { x: 0, y: 0, scale: 0.72 },
+      iphone: { x: 0, y: 0, scale: 1.65 },
+      ipad: { x: 0, y: 0, scale: 0.56 },
+    };
+
+    let hoveredFullNode = null;
+    let inspectedNodeId = 1;
+
+    function toast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.remove("show"), 2400);
+    }
+
+    function nodeLabel(n) {
+      return lang === "ko" ? n.nameKo : n.nameEn;
+    }
+
+    function getLegalDetMoves(det, transport) {
+      if (det[transport] <= 0) return [];
+      const occupied = new Set(game.detectives.filter((d) => d.id !== det.id).map((d) => d.node));
+      return adj
+        .get(det.node)
+        .filter((e) => e.transport === transport && !occupied.has(e.to))
+        .map((e) => e.to)
+        .sort((a, b) => a - b);
+    }
+
+    function getLegalPhantomMoves() {
+      const occupied = new Set(game.detectives.map((d) => d.node));
+      const list = [];
+      for (const e of adj.get(game.phantom.node)) {
+        if (occupied.has(e.to)) continue;
+        if (e.transport === "corridor") {
+          if (watch.useShadow && game.phantom.black > 0) {
+            list.push({ to: e.to, transport: "corridor", publicTicket: "black" });
+          }
+        } else {
+          if (watch.useShadow && game.phantom.black > 0) {
+            list.push({ to: e.to, transport: e.transport, publicTicket: "black" });
+          } else if (!watch.useShadow && game.phantom[e.transport] > 0) {
+            list.push({ to: e.to, transport: e.transport, publicTicket: e.transport });
+          }
+        }
+      }
+      // Deduplicate by (to, transport)
+      const seen = new Set();
+      return list.filter((x) => {
+        const k = `${x.to}|${x.transport}`;
+        if (seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      });
+    }
+
+    // =========================================================================
+    // Unified Real-Daegu GIS 16-Bit Pixel Noir Canvas Renderer
+    // =========================================================================
+    function drawDaeguGisMap(canvas, cam, opts = {}) {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      if (rect.width < 10 || rect.height < 10) return;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      if (canvas.width !== Math.floor(rect.width * dpr) || canvas.height !== Math.floor(rect.height * dpr)) {
+        canvas.width = Math.floor(rect.width * dpr);
+        canvas.height = Math.floor(rect.height * dpr);
+      }
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      // Midnight noir base
+      ctx.fillStyle = "#080d1a";
+      ctx.fillRect(0, 0, rect.width, rect.height);
+
+      // Determine LOD (Overview < 1.35 | Mid 1.35..2.35 | Max >= 2.35)
+      const lod = cam.scale >= 2.35 ? 3 : cam.scale >= 1.35 ? 2 : 1;
+
+      ctx.save();
+      ctx.translate(cam.x, cam.y);
+      ctx.scale(cam.scale, cam.scale);
+
+      // 1. Real Daegu + Gyeongsan municipal polygons (korea-municipalities.geojson)
+      ctx.strokeStyle = "#263a5c";
+      ctx.lineWidth = 1.6 / Math.sqrt(cam.scale);
+      for (const m of D.municipalities) {
+        for (const ring of m.rings) {
+          ctx.beginPath();
+          ring.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1])));
+          ctx.closePath();
+          ctx.fillStyle = m.code === "22010" ? "rgba(30, 45, 78, 0.35)" : "rgba(18, 28, 50, 0.25)";
+          ctx.fill();
+          ctx.stroke();
+        }
+      }
+
+      // 2. LOD 2+ Pixel City Blocks & Warm Apartment Windows
+      if (lod >= 2) {
+        for (const n of D.nodes) {
+          const sx = n.dispX * cam.scale + cam.x;
+          const sy = n.dispY * cam.scale + cam.y;
+          if (sx < -80 || sx > rect.width + 80 || sy < -80 || sy > rect.height + 80) continue;
+          const seed = n.id * 97;
+          const count = lod === 3 ? 10 : 5;
+          for (let k = 0; k < count; k++) {
+            const ang = ((seed + k * 53) % 360) * (Math.PI / 180);
+            const dist = 16 + ((seed + k * 29) % 24);
+            const bx = n.dispX + Math.cos(ang) * dist;
+            const by = n.dispY + Math.sin(ang) * dist;
+            const bw = 9 + ((seed + k) % 7);
+            const bh = 8 + ((seed + k * 3) % 6);
+            ctx.fillStyle = "#18243f";
+            ctx.fillRect(bx, by, bw, bh);
+            ctx.strokeStyle = "#090d18";
+            ctx.lineWidth = 0.8;
+            ctx.strokeRect(bx, by, bw, bh);
+            if (lod === 3 || (k & 1) === 0) {
+              ctx.fillStyle = (k % 3 === 0) ? "#f7c96e" : "#7da2d4";
+              ctx.fillRect(bx + 2, by + 2, 2, 2);
+              if (bw > 11) ctx.fillRect(bx + 6, by + 2, 2, 2);
+            }
+          }
+        }
+      }
+
+      // 3. Real Arterial Roads (wet asphalt reflection at LOD 3!)
+      for (const art of D.arterials) {
+        ctx.beginPath();
+        art.pts.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1])));
+        ctx.strokeStyle = lod === 3 ? "#2b3f66" : "#1f2e49";
+        ctx.lineWidth = lod === 3 ? 4.2 : 2.6;
+        ctx.stroke();
+        if (lod === 3) {
+          ctx.strokeStyle = "rgba(245, 197, 66, 0.25)";
+          ctx.lineWidth = 1.1;
+          ctx.setLineDash([4, 6]);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+      }
+
+      // 4. Geumho River & Sincheon River + Bridges + Sakura accents
+      const drawRiver = (pts, wOuter, wMid, wCore, glowCol) => {
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        for (const [w, col] of [[wOuter, "#0a2242"], [wMid, "#143e73"], [wCore, glowCol]]) {
+          ctx.beginPath();
+          pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1])));
+          ctx.strokeStyle = col;
+          ctx.lineWidth = w;
+          ctx.stroke();
+        }
+      };
+      drawRiver(D.rivers.geumho, 18, 12, 4.5, "#266ab0");
+      drawRiver(D.rivers.sincheon, 14, 9, 3, "#52b8ff");
+
+      // Sincheon Bridges
+      for (const br of D.bridges) {
+        ctx.fillStyle = "#faf3df";
+        ctx.strokeStyle = "#0b0f1a";
+        ctx.lineWidth = 1.2;
+        ctx.fillRect(br.x - 6, br.y - 2.5, 12, 5);
+        ctx.strokeRect(br.x - 6, br.y - 2.5, 12, 5);
+      }
+
+      // 5. Real Official Rail Tracks Layer (91 stations + Daegyeong Line)
+      const showRealRail = opts.forceRealRail ?? layers.realRail;
+      if (showRealRail) {
+        const lCols = { L1: "#ec4858", L2: "#22c55e", L3: "#facc15", DK: "#4f8ef7" };
+        for (const [code, col] of Object.entries(lCols)) {
+          const pts = D.realRailTracks[code];
+          if (!pts || pts.length < 2) continue;
+          ctx.beginPath();
+          pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+          ctx.strokeStyle = "#080d1a";
+          ctx.lineWidth = 6.2;
+          ctx.stroke();
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 3.2;
+          ctx.stroke();
+        }
+      }
+
+      // 6. Preserved 340 Game Graph Edges Layer (Taxi gold dashed, Bus cyan double, Corridor blue waves)
+      const showEdges = opts.forceGameEdges ?? layers.gameEdges;
+      if (showEdges) {
+        for (const tr of ["taxi", "bus", "corridor"]) {
+          for (const e of D.edges) {
+            if (e.transport !== tr) continue;
+            const a = nodesById.get(e.from);
+            const b = nodesById.get(e.to);
+            if (!a || !b) continue;
+            if (tr === "taxi") {
+              ctx.beginPath();
+              ctx.strokeStyle = "rgba(245, 197, 66, 0.45)";
+              ctx.lineWidth = 1.4;
+              ctx.setLineDash([5, 5]);
+              ctx.moveTo(a.dispX, a.dispY);
+              ctx.lineTo(b.dispX, b.dispY);
+              ctx.stroke();
+              ctx.setLineDash([]);
+            } else if (tr === "bus") {
+              const dx = b.dispX - a.dispX;
+              const dy = b.dispY - a.dispY;
+              const dist = Math.hypot(dx, dy) || 1;
+              const nx = (-dy / dist) * 1.6;
+              const ny = (dx / dist) * 1.6;
+              ctx.strokeStyle = "rgba(46, 230, 214, 0.58)";
+              ctx.lineWidth = 1.2;
+              for (const sgn of [-1, 1]) {
+                ctx.beginPath();
+                ctx.moveTo(a.dispX + nx * sgn, a.dispY + ny * sgn);
+                ctx.lineTo(b.dispX + nx * sgn, b.dispY + ny * sgn);
+                ctx.stroke();
+              }
+            } else if (tr === "corridor") {
+              // Blue wavy Sincheon exclusive corridor
+              const dx = b.dispX - a.dispX;
+              const dy = b.dispY - a.dispY;
+              const dist = Math.hypot(dx, dy) || 1;
+              const nx = -dy / dist;
+              const ny = dx / dist;
+              ctx.beginPath();
+              const steps = Math.max(8, Math.floor(dist / 5));
+              for (let i = 0; i <= steps; i++) {
+                const t = i / steps;
+                const amp = Math.sin(t * dist * 0.25 + animTime * 2.8) * 3.0;
+                const x = a.dispX + dx * t + nx * amp;
+                const y = a.dispY + dy * t + ny * amp;
+                if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+              }
+              ctx.strokeStyle = "#38bdf8";
+              ctx.lineWidth = 2.6;
+              ctx.stroke();
+            }
+          }
+        }
+      }
+
+      // 7. LOD 3 Animated Line 3 Yellow Monorail Train gliding along real L3 track!
+      if ((opts.showAtmos ?? layers.atmos) && lod >= 2) {
+        const l3 = D.realRailTracks.L3;
+        if (l3 && l3.length > 5) {
+          const prog = ((animTime * 0.045) % 1) * (l3.length - 1);
+          const idx = Math.floor(prog);
+          const frac = prog - idx;
+          const p0 = l3[idx];
+          const p1 = l3[Math.min(l3.length - 1, idx + 1)];
+          const tx = p0.x + (p1.x - p0.x) * frac;
+          const ty = p0.y + (p1.y - p0.y) * frac;
+          const ang = Math.atan2(p1.y - p0.y, p1.x - p0.x);
+          ctx.save();
+          ctx.translate(tx, ty);
+          ctx.rotate(ang);
+          ctx.fillStyle = "#faf3df";
+          ctx.strokeStyle = "#0b0f1a";
+          ctx.lineWidth = 1.4;
+          ctx.fillRect(-10, -3.5, 20, 7);
+          ctx.strokeRect(-10, -3.5, 20, 7);
+          ctx.fillStyle = "#facc15";
+          ctx.fillRect(-9, 0.5, 18, 2.5);
+          ctx.restore();
+        }
+      }
+
+      // 8. Real Landmarks (LOD 2+ full labels; lakes & key markers always)
+      for (const lm of D.landmarks) {
+        if (!lm.inViewport) continue;
+        if (lm.kind === "lake") {
+          ctx.fillStyle = "#143e73";
+          ctx.strokeStyle = "#52b8ff";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.ellipse(lm.x, lm.y, 15, 9, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        } else if (lm.kind === "tower") {
+          ctx.fillStyle = "#faf3df";
+          ctx.fillRect(lm.x - 2, lm.y - 16, 4, 18);
+          ctx.fillStyle = "#facc15";
+          ctx.fillRect(lm.x - 5, lm.y - 12, 10, 4);
+        } else if (lm.kind === "cathedral") {
+          ctx.fillStyle = "#faf3df";
+          ctx.fillRect(lm.x - 7, lm.y - 5, 14, 10);
+          ctx.fillStyle = "#facc15";
+          ctx.fillRect(lm.x - 6, lm.y - 13, 3, 8);
+          ctx.fillRect(lm.x + 3, lm.y - 13, 3, 8);
+        }
+        if (lod >= 2) {
+          ctx.fillStyle = "#facc15";
+          ctx.font = "bold 9px GalmuriPixel, monospace";
+          ctx.textAlign = "left";
+          ctx.fillText(lang === "ko" ? lm.nameKo : lm.nameEn, lm.x + 9, lm.y + 3);
+        }
+      }
+
+      // 9. Raw WGS84 vs Display Comparison Overlay & 44pt Touch Rings
+      if (opts.showRawOverlay) {
+        for (const n of D.nodes) {
+          if (n.deltaPx > 0.5) {
+            ctx.beginPath();
+            ctx.strokeStyle = "#c084fc";
+            ctx.lineWidth = 2;
+            ctx.moveTo(n.rawX, n.rawY);
+            ctx.lineTo(n.dispX, n.dispY);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(n.rawX, n.rawY, 3.5, 0, Math.PI * 2);
+            ctx.fillStyle = "#c084fc";
+            ctx.fill();
+          }
+        }
+      }
+      if (opts.showTouchRings) {
+        const rWorld = 22 / cam.scale;
+        ctx.strokeStyle = "rgba(46, 230, 214, 0.45)";
+        ctx.lineWidth = 1 / cam.scale;
+        for (const n of D.nodes) {
+          ctx.beginPath();
+          ctx.arc(n.dispX, n.dispY, rWorld, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+
+      // 10. Highlight legal destinations (iPhone mode) & Last Public Sighting (#17)
+      const legalSet = new Set(opts.legalTargets || []);
+      const lastRev = opts.lastSightingNode;
+      if (lastRev) {
+        const rn = nodesById.get(lastRev);
+        if (rn) {
+          ctx.beginPath();
+          ctx.arc(rn.dispX, rn.dispY, 17 + Math.sin(animTime * 4) * 2, 0, Math.PI * 2);
+          ctx.strokeStyle = "#c084fc";
+          ctx.lineWidth = 2.6;
+          ctx.stroke();
+        }
+      }
+
+      // 11. Cream-Ivory Rounded-Square Station Badges (#01..#100)
+      const bw = lod >= 2 ? 11.5 : 9.5;
+      const bh = lod >= 2 ? 8.5 : 7.5;
+      for (const n of D.nodes) {
+        const isLegal = legalSet.has(n.id);
+        const isPending = opts.pendingTargetNode === n.id;
+        const isHover = opts.hoverNodeId === n.id;
+        if (isLegal) {
+          ctx.fillStyle = isPending ? "rgba(245, 197, 66, 0.55)" : "rgba(245, 197, 66, 0.25)";
+          ctx.beginPath();
+          ctx.roundRect(n.dispX - bw - 4, n.dispY - bh - 4, (bw + 4) * 2, (bh + 4) * 2, 5);
+          ctx.fill();
+        }
+        ctx.fillStyle = isPending ? "#fde047" : "#faf3df";
+        ctx.strokeStyle = isLegal ? "#f5c542" : isHover ? "#2ee6d6" : "#0b0f1a";
+        ctx.lineWidth = isLegal || isHover ? 2.4 : 1.6;
+        ctx.beginPath();
+        ctx.roundRect(n.dispX - bw, n.dispY - bh, bw * 2, bh * 2, 3);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "#0b0f1a";
+        ctx.font = `bold ${lod >= 2 ? 9 : 8}px GalmuriPixel, monospace`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(n.id < 100 ? String(n.id).padStart(2, "0") : "100", n.dispX, n.dispY + 0.5);
+
+        if (lod >= 2 || isHover || isLegal || [1, 2, 3, 5, 17, 27, 74, 80].includes(n.id)) {
+          ctx.fillStyle = isLegal ? "#fde047" : "#e2e8f0";
+          ctx.font = "8.5px GalmuriPixel, monospace";
+          ctx.fillText(nodeLabel(n), n.dispX, n.dispY + bh + 7);
+        }
+      }
+
+      // 12. Detective Pawns (ONLY Public Detectives — NEVER Phantom K on public maps!)
+      if (opts.showDetectives) {
+        game.detectives.forEach((det, idx) => {
+          const n = nodesById.get(det.node);
+          if (!n) return;
+          const isSel = opts.selectedDetIdx === idx;
+          if (isSel) {
+            // Cyan targeting brackets (matching 02-iphone-board.png!)
+            const r = 16;
+            ctx.strokeStyle = "#2ee6d6";
+            ctx.lineWidth = 2.6;
+            for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+              ctx.beginPath();
+              ctx.moveTo(n.dispX + sx * r, n.dispY + sy * (r - 6));
+              ctx.lineTo(n.dispX + sx * r, n.dispY + sy * r);
+              ctx.lineTo(n.dispX + sx * (r - 6), n.dispY + sy * r);
+              ctx.stroke();
+            }
+          }
+          ctx.fillStyle = det.color;
+          ctx.strokeStyle = "#0b0f1a";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(n.dispX, n.dispY - 13, 8.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = "#0b0f1a";
+          ctx.font = "bold 8px GalmuriPixel, monospace";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(det.id, n.dispX, n.dispY - 12.5);
+        });
+      }
+
+      ctx.restore();
+
+      // 13. Subtle Screen-Space Rain Streaks (LOD 3 / Atmos ON)
+      if ((opts.showAtmos ?? layers.atmos) && lod >= 2) {
+        ctx.strokeStyle = "rgba(147, 197, 253, 0.16)";
+        ctx.lineWidth = 1;
+        for (let i = 0; i < 42; i++) {
+          const rx = ((i * 97 + animTime * 110) % (rect.width + 60)) - 30;
+          const ry = ((i * 131 + animTime * 320) % (rect.height + 60)) - 30;
+          ctx.beginPath();
+          ctx.moveTo(rx, ry);
+          ctx.lineTo(rx - 5, ry + 14);
+          ctx.stroke();
+        }
+      }
+
+      if (opts.onLodUpdate) opts.onLodUpdate(lod);
+    }
+
+    // =========================================================================
+    // Camera Helpers & Pointer Wiring
+    // =========================================================================
+    function focusCanvasOn(canvas, cam, worldX, worldY, scale) {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      cam.scale = scale;
+      cam.x = rect.width / 2 - worldX * scale;
+      cam.y = rect.height / 2 - worldY * scale;
+    }
+
+    function fitCanvasAll(canvas, cam) {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const s = Math.min((rect.width - 28) / D.projection.canvasWidth, (rect.height - 28) / D.projection.canvasHeight);
+      cam.scale = Math.max(0.25, s);
+      cam.x = (rect.width - D.projection.canvasWidth * cam.scale) / 2;
+      cam.y = (rect.height - D.projection.canvasHeight * cam.scale) / 2;
+    }
+
+    function attachPanZoom(canvas, cam, onClickWorld, onHoverNode) {
+      let down = false;
+      let moved = false;
+      let start = { x: 0, y: 0, cx: 0, cy: 0 };
+      canvas.addEventListener("pointerdown", (e) => {
+        down = true;
+        moved = false;
+        start = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y };
+      });
+      window.addEventListener("pointerup", () => { down = false; });
+      canvas.addEventListener("pointermove", (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const sx = e.clientX - rect.left;
+        const sy = e.clientY - rect.top;
+        if (down) {
+          const dx = e.clientX - start.x;
+          const dy = e.clientY - start.y;
+          if (Math.hypot(dx, dy) > 4) moved = true;
+          cam.x = start.cx + dx;
+          cam.y = start.cy + dy;
+          return;
+        }
+        if (onHoverNode) {
+          const wx = (sx - cam.x) / cam.scale;
+          const wy = (sy - cam.y) / cam.scale;
+          let best = null, bestD = 18 / cam.scale;
+          for (const n of D.nodes) {
+            const d = Math.hypot(n.dispX - wx, n.dispY - wy);
+            if (d < bestD) { bestD = d; best = n; }
+          }
+          onHoverNode(best);
+        }
+      });
+      canvas.addEventListener("click", (e) => {
+        if (moved || !onClickWorld) return;
+        const rect = canvas.getBoundingClientRect();
+        const sx = e.clientX - rect.left;
+        const sy = e.clientY - rect.top;
+        onClickWorld((sx - cam.x) / cam.scale, (sy - cam.y) / cam.scale, sx, sy);
+      });
+      canvas.addEventListener("wheel", (e) => {
+        e.preventDefault();
+        const rect = canvas.getBoundingClientRect();
+        const mx = e.clientX - rect.left;
+        const my = e.clientY - rect.top;
+        const factor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+        const ns = Math.max(0.32, Math.min(4.2, cam.scale * factor));
+        cam.x = mx - (mx - cam.x) * (ns / cam.scale);
+        cam.y = my - (my - cam.y) * (ns / cam.scale);
+        cam.scale = ns;
+      }, { passive: false });
+    }
+
+    // =========================================================================
+    // View 1 (Full GIS Map) Inspector & Controls
+    // =========================================================================
+    const fullCanvas = document.getElementById("fullMapCanvas");
+    function updateNodeInspector(n) {
+      inspectedNodeId = n.id;
+      document.getElementById("inspId").textContent = `#${String(n.id).padStart(2, "0")}`;
+      const neighbors = adj.get(n.id).map((e) => `#${e.to} ${nodesById.get(e.to).nameKo}(${e.transport})`).join(", ");
+      document.getElementById("inspDetail").innerHTML =
+        `<b>${n.nameKo} (${n.nameEn})</b> · ${n.zone}<br/>` +
+        `WGS84: <code>${n.lat.toFixed(5)}, ${n.lon.toFixed(5)}</code><br/>` +
+        `분류: ${n.nodeType} · 매칭: ${n.matchStatus}<br/>` +
+        `원좌표→표시 보정: <b>${n.deltaPx}px</b><br/>` +
+        (n.note ? `메모: ${n.note}<br/>` : "") +
+        `연결: ${neighbors}`;
+    }
+
+    attachPanZoom(
+      fullCanvas,
+      cams.full,
+      (wx, wy) => {
+        let best = null, bestD = 20 / cams.full.scale;
+        for (const n of D.nodes) {
+          const d = Math.hypot(n.dispX - wx, n.dispY - wy);
+          if (d < bestD) { bestD = d; best = n; }
+        }
+        if (best) updateNodeInspector(best);
+      },
+      (n) => {
+        hoveredFullNode = n ? n.id : null;
+        if (n) {
+          document.getElementById("mapHoverInfo").textContent =
+            `#${String(n.id).padStart(2, "0")} ${nodeLabel(n)} | WGS84 (${n.lat.toFixed(4)}, ${n.lon.toFixed(4)}) | Δ${n.deltaPx}px | ${n.availableTransports.join(", ")}`;
+        }
+      }
+    );
+
+    document.getElementById("btnFocusAll").onclick = () => fitCanvasAll(fullCanvas, cams.full);
+    document.getElementById("btnFocusBanwoldang").onclick = () => {
+      const n = nodesById.get(1);
+      focusCanvasOn(fullCanvas, cams.full, n.dispX, n.dispY, 2.55);
+    };
+    document.getElementById("btnFocusDongdaegu").onclick = () => {
+      const n = nodesById.get(27);
+      focusCanvasOn(fullCanvas, cams.full, n.dispX, n.dispY, 2.2);
+    };
+    document.getElementById("btnFocusDuryu").onclick = () => {
+      const n = nodesById.get(40);
+      focusCanvasOn(fullCanvas, cams.full, n.dispX, n.dispY, 2.1);
+    };
+    document.getElementById("btnZoomIn").onclick = () => { cams.full.scale = Math.min(4.2, cams.full.scale * 1.25); };
+    document.getElementById("btnZoomOut").onclick = () => { cams.full.scale = Math.max(0.32, cams.full.scale / 1.25); };
+    document.getElementById("chkRealRail").onchange = (e) => (layers.realRail = e.target.checked);
+    document.getElementById("chkGameEdges").onchange = (e) => (layers.gameEdges = e.target.checked);
+    document.getElementById("chkRawOverlay").onchange = (e) => (layers.rawOverlay = e.target.checked);
+    document.getElementById("chkTouchRings").onchange = (e) => (layers.touchRings = e.target.checked);
+    document.getElementById("chkAtmos").onchange = (e) => (layers.atmos = e.target.checked);
+
+    // =========================================================================
+    // View 2 (iPhone 390x844 Interactive Board + 44pt Dense-Station Loupe!)
+    // =========================================================================
+    const iphoneCanvas = document.getElementById("iphoneCanvas");
+    function renderIphoneUI() {
+      const det = game.detectives[game.selectedDetIdx];
+      const dn = nodesById.get(det.node);
+      document.getElementById("ipDetAvatar").textContent = det.id;
+      document.getElementById("ipDetAvatar").style.borderColor = det.color;
+      document.getElementById("ipDetSub").textContent = `${det.id} ${det.nameKo} · #${String(det.node).padStart(2, "0")} ${nodeLabel(dn)}`;
+      document.getElementById("ipTurnBadge").textContent = `${String(game.slot).padStart(2, "0")} / 24`;
+      const revNode = nodesById.get(game.lastRevealedNode);
+      document.getElementById("ipSightingBtn").textContent =
+        lang === "ko"
+          ? `🕵️ 마지막 목격 #${revNode.id} ${revNode.nameKo}`
+          : `🕵️ Last Sighting #${revNode.id} ${revNode.nameEn}`;
+
+      document.getElementById("ipCntTaxi").textContent = det.taxi;
+      document.getElementById("ipCntBus").textContent = det.bus;
+      document.getElementById("ipCntSub").innerHTML = det.subway <= 1 ? `${det.subway} ⚠️` : `${det.subway}`;
+
+      document.querySelectorAll(".t-chip").forEach((c) => {
+        c.classList.toggle("active", c.dataset.tr === game.selectedTransport);
+      });
+
+      const strip = document.getElementById("ipSquadStrip");
+      strip.innerHTML = game.detectives
+        .map((d, i) => {
+          const sn = nodesById.get(d.node);
+          return `<div class="stub-card ${i === game.selectedDetIdx ? "sel" : ""}" onclick="selectIphoneDet(${i})">
+            <b>${d.id}</b> #${String(d.node).padStart(2, "0")}<br/>${sn.nameKo.slice(0, 4)}
+          </div>`;
+        })
+        .join("");
+
+      const tb = document.getElementById("ipTargetBadge");
+      const mh = document.getElementById("ipMoveHint");
+      if (game.pendingTargetNode) {
+        const tn = nodesById.get(game.pendingTargetNode);
+        tb.textContent = `#${tn.id} ${nodeLabel(tn)} (${game.selectedTransport})`;
+        const busNote =
+          game.selectedTransport === "bus" && getLegalDetMoves(det, "taxi").includes(tn.id)
+            ? " ⚠️ 택시도 가능! 버스 사용 시 괴도 K에게 버스 +1 귀속"
+            : "";
+        mh.textContent = `${det.id}: #${det.node} → #${tn.id} ${nodeLabel(tn)} 이동 준비 완료.${busNote}`;
+      } else {
+        tb.textContent = lang === "ko" ? "목적지 선택" : "Select Target";
+        mh.textContent =
+          lang === "ko"
+            ? "황금색 발광 역을 탭한 뒤 하단 [이동] 버튼을 누르세요. 44pt 내 역이 겹치면 2× 확대 선택기가 열립니다."
+            : "Tap a gold legal station, then press MOVE. Overlapping stations within 44pt open a 2x Loupe list.";
+      }
+    }
+
+    window.selectIphoneDet = (idx) => {
+      game.selectedDetIdx = idx;
+      game.pendingTargetNode = null;
+      const n = nodesById.get(game.detectives[idx].node);
+      focusCanvasOn(iphoneCanvas, cams.iphone, n.dispX, n.dispY, 1.85);
+      renderIphoneUI();
+    };
+
+    window.pickLoupeStation = (nodeId) => {
+      document.getElementById("ipLoupe").classList.remove("show");
+      const det = game.detectives[game.selectedDetIdx];
+      const legals = getLegalDetMoves(det, game.selectedTransport);
+      if (legals.includes(nodeId)) {
+        game.pendingTargetNode = nodeId;
+      } else {
+        // Auto-switch transport if reachable by another transport
+        for (const tr of ["taxi", "bus", "subway"]) {
+          if (getLegalDetMoves(det, tr).includes(nodeId)) {
+            game.selectedTransport = tr;
+            game.pendingTargetNode = nodeId;
+            break;
+          }
+        }
+      }
+      renderIphoneUI();
+    };
+
+    attachPanZoom(iphoneCanvas, cams.iphone, (wx, wy, sx, sy) => {
+      const det = game.detectives[game.selectedDetIdx];
+      const allLegals = new Set([
+        ...getLegalDetMoves(det, "taxi"),
+        ...getLegalDetMoves(det, "bus"),
+        ...getLegalDetMoves(det, "subway"),
+      ]);
+      // Find all stations within 44pt screen radius (22px radius -> 44pt diameter)
+      const near = [];
+      for (const n of D.nodes) {
+        const nsx = n.dispX * cams.iphone.scale + cams.iphone.x;
+        const nsy = n.dispY * cams.iphone.scale + cams.iphone.y;
+        const sd = Math.hypot(nsx - sx, nsy - sy);
+        if (sd <= 34) near.push({ n, sd, isLegal: allLegals.has(n.id) });
+      }
+      near.sort((a, b) => Number(b.isLegal) - Number(a.isLegal) || a.sd - b.sd);
+      if (near.length >= 2) {
+        // Automatic 2x Dense-Station Loupe!
+        const listEl = document.getElementById("ipLoupeList");
+        listEl.innerHTML = near
+          .slice(0, 4)
+          .map(
+            (x) => `<button onclick="pickLoupeStation(${x.n.id})" style="text-align:left;${x.isLegal ? "border-color:var(--gold);color:var(--gold)" : ""}">
+              #${String(x.n.id).padStart(2, "0")} ${nodeLabel(x.n)} ${x.isLegal ? "★ 합법 목적지" : "(정보)"}
+            </button>`
+          )
+          .join("");
+        document.getElementById("ipLoupe").classList.add("show");
+      } else if (near.length === 1) {
+        pickLoupeStation(near[0].n.id);
+      }
+    });
+
+    document.getElementById("ipCloseLoupe").onclick = () => document.getElementById("ipLoupe").classList.remove("show");
+    document.getElementById("ipSightingBtn").onclick = () => {
+      const rn = nodesById.get(game.lastRevealedNode);
+      focusCanvasOn(iphoneCanvas, cams.iphone, rn.dispX, rn.dispY, 2.0);
+      toast(`마지막 목격 #${rn.id} ${rn.nameKo} 포커싱`);
+    };
+    document.getElementById("ipToggleZoom").onclick = () => {
+      const n = nodesById.get(1);
+      focusCanvasOn(iphoneCanvas, cams.iphone, n.dispX, n.dispY, cams.iphone.scale > 2.2 ? 1.45 : 2.65);
+    };
+    document.querySelectorAll(".t-chip").forEach((chip) => {
+      chip.onclick = () => {
+        game.selectedTransport = chip.dataset.tr;
+        game.pendingTargetNode = null;
+        renderIphoneUI();
+      };
+    });
+    document.getElementById("ipMoveBtn").onclick = () => {
+      const det = game.detectives[game.selectedDetIdx];
+      if (!game.pendingTargetNode) return toast("황금색 합법 목적지를 먼저 선택하세요!");
+      det[game.selectedTransport] -= 1;
+      game.phantom[game.selectedTransport] += 1; // Ticket Conservation Transfer!
+      det.node = game.pendingTargetNode;
+      game.pendingTargetNode = null;
+      // Check 1-hop proximity to Phantom K -> K-only Watch alert!
+      const isAdjToK = adj.get(det.node).some((e) => e.to === game.phantom.node);
+      if (isAdjToK) {
+        watch.proximityAlert = true;
+        triggerWatchPulse();
+      }
+      toast(`${det.id} → #${det.node} ${nodesById.get(det.node).nameKo} 이동 완료 (티켓 괴도 K 귀속)`);
+      renderIphoneUI();
+      renderIpadAndWatch();
+    };
+
+    // =========================================================================
+    // View 3 (iPad 68/32 Roundtable + 0.4s Hold-to-Peek + Paired Apple Watch!)
+    // =========================================================================
+    const ipadCanvas = document.getElementById("ipadCanvas");
+    attachPanZoom(ipadCanvas, cams.ipad);
+
+    function triggerWatchPulse() {
+      const ws = document.getElementById("watchScreen");
+      ws.classList.remove("pulse");
+      void ws.offsetWidth;
+      ws.classList.add("pulse");
+    }
+
+    function renderIpadAndWatch() {
+      document.getElementById("ipadSlotBadge").textContent = `Slot ${String(game.slot).padStart(2, "0")} / 24`;
+      const revN = nodesById.get(game.lastRevealedNode);
+      document.getElementById("ipadPublicBanner").textContent =
+        `마지막 공개 목격: #${revN.id} ${revN.nameKo} · 공용 지도에는 K 위치 비노출`;
+
+      const logEl = document.getElementById("ipadLogMini");
+      logEl.innerHTML = game.transitLog
+        .slice(-8)
+        .map((e) => {
+          const ic = e.ticket === "taxi" ? "🚕" : e.ticket === "bus" ? "🚌" : e.ticket === "subway" ? "🚇" : "🖤";
+          return `<div class="badge" style="text-align:center;${e.rev ? "border-color:var(--red);color:#fda4af" : ""}">
+            ${e.slot}:${ic}${e.rev ? ` #${e.rev}` : ""}
+          </div>`;
+        })
+        .join("");
+
+      const sqEl = document.getElementById("ipadSquadList");
+      sqEl.innerHTML = game.detectives
+        .map(
+          (d) => `<div style="display:flex;justify-content:space-between;font-size:11px;padding:3px 6px;background:#131f38;border-radius:4px">
+            <span style="color:${d.color};font-weight:700">${d.id} ${d.nameKo}</span>
+            <span>#${String(d.node).padStart(2, "0")} ${nodesById.get(d.node).nameKo} · 🚕${d.taxi} 🚌${d.bus} 🚇${d.subway}</span>
+          </div>`
+        )
+        .join("");
+
+      // Strictly ZERO secret Phantom K data stored in public iPad DOM while curtain is closed (`ISSUE-033`)!
+      const kn = nodesById.get(game.phantom.node);
+      const kmoves = getLegalPhantomMoves();
+
+      // Render Apple Watch Screen (Wrist-Down COMPLETELY REMOVES sensitive DOM — ZERO CSS blur!)
+      const ws = document.getElementById("watchScreen");
+      const sb = document.getElementById("watchStateBadge");
+      const cb = document.getElementById("ipadConnBadge");
+
+      if (watch.wristDown) {
+        sb.textContent = "손목 내림 (차단)";
+        ws.innerHTML = `
+          <div style="margin:auto;text-align:center;display:flex;flex-direction:column;gap:8px;align-items:center">
+            <div style="font-size:28px">🔒</div>
+            <div style="font-size:12px;color:var(--muted)">isLuminanceReduced</div>
+            <div style="font-size:11px;color:#64748b">민감 역·이동 뷰<br/>DOM에서 완전 제거됨<br/>Crown 입력 잠금</div>
+          </div>`;
+        return;
+      }
+
+      if (watch.status === "disconnected") {
+        sb.textContent = "연결 끊김 · 복구 대기";
+        cb.innerHTML = `<span style="color:#fda4af">⚠️ WCSession 연결 끊김! 공용 iPad에는 비밀 정보가 절대 표시되지 않습니다.</span>`;
+        ws.innerHTML = `
+          <div style="margin:auto;text-align:center;display:flex;flex-direction:column;gap:8px;align-items:center">
+            <div style="font-size:24px;color:#fda4af">📡</div>
+            <div style="font-size:12px;color:#fda4af">iPhone 세션 끊김</div>
+            <div style="font-size:10px;color:var(--muted)">로컬 상태 잠금 유지.<br/>재연결 시 turnSeq 동기화</div>
+          </div>`;
+        return;
+      }
+
+      cb.textContent = "링크: Watch ←WCSession→ 페어링 iPhone(비밀 판정) ←인증 Bonjour TLS→ iPad(공개 전용)";
+      const safeMoves = kmoves.length ? kmoves : [{ to: game.phantom.node, transport: "taxi", publicTicket: "taxi" }];
+      watch.crownIndex = ((watch.crownIndex % safeMoves.length) + safeMoves.length) % safeMoves.length;
+      const picked = safeMoves[watch.crownIndex];
+      const pn = nodesById.get(picked.to);
+      const trIcon = picked.transport === "taxi" ? "🚕" : picked.transport === "bus" ? "🚌" : picked.transport === "subway" ? "🚇" : "🌊";
+
+      const stLabel =
+        watch.status === "sending"
+          ? "iPhone 전송 대기..."
+          : watch.status === "approved"
+          ? "판정 승인 완료 ✓"
+          : "Crown 선택 중";
+      sb.textContent = stLabel;
+
+      ws.innerHTML = `
+        <div class="watch-k-row">
+          <div class="watch-k-avatar">K</div>
+          <div style="text-align:right">
+            <div style="font-size:11px;color:var(--purple)">PRIVATE · K</div>
+            <div style="font-size:22px;color:var(--gold);font-weight:700">#${String(kn.id).padStart(2, "0")}</div>
+            <div style="font-size:11px;color:var(--cream)">${kn.nameKo}</div>
+          </div>
+        </div>
+        ${watch.proximityAlert ? `<div style="background:#881337;border:1px solid #f43f5e;border-radius:6px;padding:4px 6px;font-size:10px;color:#ffe4e6;text-align:center">💓 형사 1칸 접근! (2연타 진동)</div>` : ""}
+        <div class="watch-move-box">
+          <div style="display:flex;justify-content:space-between;color:var(--muted);font-size:10px">
+            <span>Crown (${watch.crownIndex + 1}/${safeMoves.length})</span>
+            <span>${watch.useShadow ? "🖤암행" : ""}${watch.useDouble ? " ⚡2X" : ""}</span>
+          </div>
+          <div style="font-size:13px;color:var(--cream);margin-top:3px">${trIcon} → <b>#${String(pn.id).padStart(2, "0")} ${pn.nameKo}</b></div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:10px;color:${watch.status === "sending" ? "var(--gold)" : "var(--cyan)"}">
+          <span>${stLabel}</span>
+          <span>🖤${game.phantom.black} ⚡${game.phantom.doubleMove}</span>
+        </div>
+      `;
+    }
+
+    // iPad Responsive / Rotation / 0.4s Hold-to-Peek Curtain
+    const ipadFrame = document.getElementById("ipadFrame");
+    document.getElementById("btnIpadSplit").onclick = () => {
+      ipadFrame.classList.remove("narrow");
+      document.getElementById("btnIpadSplit").classList.add("active");
+      document.getElementById("btnIpadNarrow").classList.remove("active");
+      setTimeout(() => fitCanvasAll(ipadCanvas, cams.ipad), 60);
+    };
+    document.getElementById("btnIpadNarrow").onclick = () => {
+      ipadFrame.classList.add("narrow");
+      document.getElementById("btnIpadNarrow").classList.add("active");
+      document.getElementById("btnIpadSplit").classList.remove("active");
+      setTimeout(() => fitCanvasAll(ipadCanvas, cams.ipad), 60);
+    };
+    document.getElementById("btnIpadRotate").onclick = () => ipadFrame.classList.toggle("rotated");
+
+    let holdTimer = null;
+    const curtainEl = document.getElementById("ipadCurtain");
+    const closeCurtain = () => {
+      clearTimeout(holdTimer);
+      curtainEl.classList.remove("open");
+      curtainEl.innerHTML = ""; // Completely purge secret DOM immediately!
+    };
+    const holdBtn = document.getElementById("btnHoldPeek");
+    holdBtn.addEventListener("pointerdown", () => {
+      clearTimeout(holdTimer);
+      holdTimer = setTimeout(() => {
+        const kn = nodesById.get(game.phantom.node);
+        const kmoves = getLegalPhantomMoves();
+        curtainEl.innerHTML =
+          `<div class="badge purple">워치 미연결 단독 원탁 · 0.4s Hold-to-Peek</div>` +
+          `<div style="font-size:20px;color:var(--gold)">괴도 K 비밀 위치: #${kn.id} ${kn.nameKo}</div>` +
+          `<div class="small">합법 이동 후보 ${kmoves.length}개 · 손을 떼거나 창 전환 시 0ms 즉시 제거</div>`;
+        curtainEl.classList.add("open");
+      }, 400);
+    });
+    holdBtn.addEventListener("pointerup", closeCurtain);
+    holdBtn.addEventListener("pointerleave", closeCurtain);
+    holdBtn.addEventListener("pointercancel", closeCurtain);
+    window.addEventListener("blur", closeCurtain);
+    document.addEventListener("visibilitychange", () => { if (document.hidden) closeCurtain(); });
+
+    // Apple Watch Controls
+    document.getElementById("btnCrownPrev").onclick = () => {
+      if (watch.wristDown || watch.status === "disconnected") return;
+      watch.crownIndex -= 1;
+      watch.status = "selecting";
+      renderIpadAndWatch();
+    };
+    document.getElementById("btnCrownNext").onclick = () => {
+      if (watch.wristDown || watch.status === "disconnected") return;
+      watch.crownIndex += 1;
+      watch.status = "selecting";
+      renderIpadAndWatch();
+    };
+    document.getElementById("watchScreen").addEventListener("wheel", (e) => {
+      e.preventDefault();
+      if (watch.wristDown || watch.status === "disconnected") return;
+      watch.crownIndex += e.deltaY > 0 ? 1 : -1;
+      watch.status = "selecting";
+      renderIpadAndWatch();
+    }, { passive: false });
+
+    document.getElementById("btnWatchShadow").onclick = (e) => {
+      watch.useShadow = !watch.useShadow;
+      watch.crownIndex = 0;
+      e.target.textContent = `암행 패스: ${watch.useShadow ? "ON" : "OFF"}`;
+      renderIpadAndWatch();
+    };
+    document.getElementById("btnWatch2x").onclick = (e) => {
+      watch.useDouble = !watch.useDouble;
+      e.target.textContent = `급행 2X: ${watch.useDouble ? "ON" : "OFF"}`;
+      renderIpadAndWatch();
+    };
+    document.getElementById("btnWatchWrist").onclick = (e) => {
+      watch.wristDown = !watch.wristDown;
+      e.target.textContent = watch.wristDown ? "손목 들기 (복귀)" : "손목 내림 (가림)";
+      renderIpadAndWatch();
+    };
+    document.getElementById("btnWatchConn").onclick = (e) => {
+      if (watch.status === "disconnected") {
+        watch.status = "selecting";
+        e.target.textContent = "연결 끊기 테스트";
+        toast("WCSession 재연결 & turnSeq 동기화 완료");
+      } else {
+        watch.status = "disconnected";
+        e.target.textContent = "연결 복구";
+        toast("연결 끊김 시뮬레이션 — 공용 iPad 비밀 비노출 유지!");
+      }
+      renderIpadAndWatch();
+    };
+    document.getElementById("btnWatchProximity").onclick = () => {
+      watch.proximityAlert = true;
+      watch.wristDown = false;
+      renderIpadAndWatch();
+      triggerWatchPulse();
+      toast("괴도 K 손목 전용 1홉 근접 2연타 진동 발동 (공용 iPad 힌트 0)");
+    };
+    document.getElementById("btnWatchConfirm").onclick = () => {
+      if (watch.wristDown || watch.status === "disconnected" || watch.status === "sending") return;
+      const moves = getLegalPhantomMoves();
+      if (!moves.length) return toast("선택 가능한 합법 이동이 없습니다.");
+      const mv = moves[watch.crownIndex % moves.length];
+      watch.status = "sending";
+      renderIpadAndWatch();
+      setTimeout(() => {
+        if (watch.status !== "sending") return;
+        game.slot = Math.min(24, game.slot + 1);
+        game.phantom.node = mv.to;
+        if (watch.useShadow) game.phantom.black = Math.max(0, game.phantom.black - 1);
+        else game.phantom[mv.transport] = Math.max(0, game.phantom[mv.transport] - 1);
+        if (watch.useDouble) game.phantom.doubleMove = Math.max(0, game.phantom.doubleMove - 1);
+        const isRev = D.revealSlots.includes(game.slot);
+        if (isRev) game.lastRevealedNode = mv.to;
+        game.transitLog.push({ slot: game.slot, ticket: mv.publicTicket, rev: isRev ? mv.to : null });
+        watch.status = "approved";
+        watch.proximityAlert = false;
+        watch.crownIndex = 0;
+        renderIpadAndWatch();
+        renderIphoneUI();
+        toast(`iPhone 비밀 판정 승인 → 공용 iPad에 Slot ${game.slot} [${mv.publicTicket.toUpperCase()}] 공개 반영!`);
+      }, 550);
+    };
+
+    // =========================================================================
+    // View 4 (Title Screen Pixel Canvas — Rainy Daegu L3 Monorail + 83 Tower!)
+    // =========================================================================
+    function drawTitleCanvas() {
+      const c = document.getElementById("titleCanvas");
+      const ctx = c.getContext("2d");
+      const W = c.width, H = c.height;
+      // Night sky gradient bands
+      const sky = ["#070b18", "#0d1630", "#132042", "#1a2b52"];
+      sky.forEach((col, i) => {
+        ctx.fillStyle = col;
+        ctx.fillRect(0, i * 110, W, 115);
+      });
+      // Distant Apsan / Duryu hill silhouette + glowing 83 Tower
+      ctx.fillStyle = "#0e172c";
+      ctx.beginPath();
+      ctx.moveTo(0, 390);
+      ctx.lineTo(140, 330);
+      ctx.lineTo(310, 290);
+      ctx.lineTo(460, 345);
+      ctx.lineTo(460, 670);
+      ctx.lineTo(0, 670);
+      ctx.fill();
+
+      // 83 Tower silhouette on hill crest
+      const tx = 318, ty = 225;
+      ctx.fillStyle = "#faf3df";
+      ctx.fillRect(tx - 4, ty, 8, 68);
+      ctx.fillStyle = "#f5c542";
+      ctx.fillRect(tx - 13, ty + 14, 26, 12);
+      ctx.fillStyle = "#ec4858";
+      ctx.fillRect(tx - 1, ty - 22, 2, 22);
+
+      // Curved Line 3 Monorail Viaduct + Animated Yellow-Stripe Train
+      ctx.strokeStyle = "#334155";
+      ctx.lineWidth = 18;
+      ctx.beginPath();
+      ctx.moveTo(-20, 480);
+      ctx.quadraticCurveTo(180, 385, 315, 365);
+      ctx.stroke();
+      ctx.strokeStyle = "#f5c542";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Monorail train gliding
+      const u = (Math.sin(animTime * 0.7) + 1) * 0.35 + 0.15;
+      const mx = (1 - u) * (1 - u) * -20 + 2 * (1 - u) * u * 180 + u * u * 315;
+      const my = (1 - u) * (1 - u) * 480 + 2 * (1 - u) * u * 385 + u * u * 365;
+      ctx.fillStyle = "#faf3df";
+      ctx.fillRect(mx - 28, my - 20, 56, 18);
+      ctx.fillStyle = "#f5c542";
+      ctx.fillRect(mx - 28, my - 8, 56, 6);
+      ctx.fillStyle = "#0b0f1a";
+      ctx.fillRect(mx - 22, my - 17, 10, 7);
+      ctx.fillRect(mx - 8, my - 17, 10, 7);
+      ctx.fillRect(mx + 6, my - 17, 10, 7);
+
+      // Left Korean apartment facade with warm windows
+      ctx.fillStyle = "#162038";
+      ctx.fillRect(0, 260, 86, 330);
+      for (let wy = 280; wy < 560; wy += 32) {
+        for (let wx = 12; wx < 72; wx += 28) {
+          ctx.fillStyle = (wx + wy) % 3 === 0 ? "#f7c96e" : "#243554";
+          ctx.fillRect(wx, wy, 18, 20);
+        }
+      }
+
+      // Foreground rooftop & Phantom K silhouette + purple scarf
+      ctx.fillStyle = "#0a0e1a";
+      ctx.fillRect(0, 565, W, 105);
+      ctx.fillStyle = "#1b1430";
+      ctx.beginPath();
+      ctx.moveTo(220, 580);
+      ctx.lineTo(310, 420);
+      ctx.lineTo(445, 455);
+      ctx.lineTo(460, 580);
+      ctx.fill();
+      // Fluttering purple scarf
+      ctx.strokeStyle = "#9333ea";
+      ctx.lineWidth = 18;
+      ctx.beginPath();
+      ctx.moveTo(410, 455);
+      ctx.quadraticCurveTo(280, 445 + Math.sin(animTime * 3) * 10, 150, 480 + Math.cos(animTime * 3) * 8);
+      ctx.stroke();
+      ctx.fillStyle = "#f5c542";
+      ctx.font = "bold 12px GalmuriPixel, monospace";
+      ctx.fillText("K", 336, 448);
+
+      // Diagonal rain + puddle ripples
+      ctx.strokeStyle = "rgba(186, 230, 253, 0.35)";
+      ctx.lineWidth = 1.2;
+      for (let i = 0; i < 65; i++) {
+        const rx = ((i * 73 + animTime * 90) % (W + 40)) - 20;
+        const ry = ((i * 97 + animTime * 280) % (H + 40)) - 20;
+        ctx.beginPath();
+        ctx.moveTo(rx, ry);
+        ctx.lineTo(rx - 6, ry + 18);
+        ctx.stroke();
+      }
+    }
+
+    // =========================================================================
+    // Tab Switching, Language Toggle & Main Animation Loop
+    // =========================================================================
+    function switchTab(tab) {
+      activeTab = tab;
+      document.querySelectorAll(".view-panel").forEach((p) => p.classList.remove("active"));
+      document.getElementById(`view-${tab}`).classList.add("active");
+      document.querySelectorAll(".nav-tabs button[data-tab]").forEach((b) => {
+        b.classList.toggle("active", b.dataset.tab === tab);
+      });
+      if (tab === "map") {
+        setTimeout(() => {
+          const n = nodesById.get(1);
+          if (cams.full.x === 0 && cams.full.y === 0) focusCanvasOn(fullCanvas, cams.full, n.dispX, n.dispY, 0.72);
+        }, 20);
+      } else if (tab === "iphone") {
+        renderIphoneUI();
+        setTimeout(() => {
+          const n = nodesById.get(game.detectives[game.selectedDetIdx].node);
+          focusCanvasOn(iphoneCanvas, cams.iphone, n.dispX, n.dispY, 1.85);
+        }, 20);
+      } else if (tab === "ipad") {
+        renderIpadAndWatch();
+        setTimeout(() => fitCanvasAll(ipadCanvas, cams.ipad), 20);
+      }
+    }
+
+    document.querySelectorAll(".nav-tabs button[data-tab]").forEach((b) => {
+      b.onclick = () => switchTab(b.dataset.tab);
+    });
+    document.getElementById("btnTitleStart").onclick = () => switchTab("map");
+
+    document.getElementById("btnLang").onclick = () => {
+      lang = lang === "ko" ? "en" : "ko";
+      const en = lang === "en";
+      document.getElementById("hdrLogo").innerHTML = en ? "METRO <em>SQUAD</em>" : "광역<em>수사대</em>";
+      document.getElementById("hdrSub").textContent = en ? "Daegu Last Train" : "대구 막차 사건";
+      document.getElementById("titleHeroMain").innerHTML = en ? "METRO <em>SQUAD</em>" : "광역<em>수사대</em>";
+      document.getElementById("titleHeroSub").textContent = en ? "DAEGU LAST TRAIN" : "대구 막차 사건";
+      document.getElementById("btnTitleStart").textContent = en ? "START GAME" : "게임 시작";
+      document.getElementById("ipMoveBtn").textContent = en ? "MOVE" : "이동";
+      renderIphoneUI();
+      renderIpadAndWatch();
+      updateNodeInspector(nodesById.get(inspectedNodeId));
+    };
+
+    // Populate Audit Summary Card
+    const s = D.auditStats;
+    document.getElementById("auditSummaryBox").innerHTML =
+      `• 노드 <b>${s.totalNodes}</b> · 엣지 <b>${D.edges.length}</b> · 시작풀 <b>${D.startCardPool.length}</b> 보존<br/>` +
+      `• 로컬 철도 일치: <b>${s.matchedExactLocalRail}</b> 정확 + <b>${s.matchedAliasLocalRail}</b> 별칭 (북구청 5.6km 오류 보정 포함)<br/>` +
+      `• 로컬 JSON 미수록 실철도: <b>${s.realRailMissingLocalJson}</b> (#74 서대구역 대경선)<br/>` +
+      `• 도로·교량·랜드마크 거점: <b>${s.realRoadBridgeLandmarkHubs}</b><br/>` +
+      `• 표시 좌표 보정: <b>${s.shiftedNodesCount}/100역</b> (최대 Δ${s.maxDisplayDeltaPx}px · 평균 Δ${s.meanDisplayDeltaPx}px)`;
+
+    function tick(ts) {
+      animTime = ts / 1000;
+      if (activeTab === "map") {
+        drawDaeguGisMap(fullCanvas, cams.full, {
+          showRawOverlay: layers.rawOverlay,
+          showTouchRings: layers.touchRings,
+          hoverNodeId: hoveredFullNode,
+          lastSightingNode: game.lastRevealedNode,
+          showDetectives: true,
+          onLodUpdate: (lod) => {
+            const names = {
+              1: "LOD 1 · 전체 대구 윤곽 & 100역 분포",
+              2: "LOD 2 · 동네 · 랜드마크 · 교량 & 역명",
+              3: "LOD 3 · 모노레일 주행 · 젖은 도로 반사 · 빗줄기",
+            };
+            document.getElementById("lodBadge").textContent = names[lod];
+            document.getElementById("lodTierText").textContent = `LOD ${lod}`;
+            document.getElementById("zoomScaleBadge").textContent = `${cams.full.scale.toFixed(2)}×`;
+          },
+        });
+      } else if (activeTab === "iphone") {
+        const det = game.detectives[game.selectedDetIdx];
+        drawDaeguGisMap(iphoneCanvas, cams.iphone, {
+          forceRealRail: true,
+          forceGameEdges: true,
+          showAtmos: true,
+          showDetectives: true,
+          selectedDetIdx: game.selectedDetIdx,
+          legalTargets: getLegalDetMoves(det, game.selectedTransport),
+          pendingTargetNode: game.pendingTargetNode,
+          lastSightingNode: game.lastRevealedNode,
+        });
+      } else if (activeTab === "ipad") {
+        drawDaeguGisMap(ipadCanvas, cams.ipad, {
+          forceRealRail: true,
+          forceGameEdges: true,
+          showAtmos: true,
+          showDetectives: true,
+          lastSightingNode: game.lastRevealedNode,
+        });
+      } else if (activeTab === "title") {
+        drawTitleCanvas();
+      }
+      requestAnimationFrame(tick);
+    }
+
+    // Boot cleanly
+    updateNodeInspector(nodesById.get(1));
+    fitCanvasAll(fullCanvas, cams.full);
+    renderIphoneUI();
+    renderIpadAndWatch();
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>

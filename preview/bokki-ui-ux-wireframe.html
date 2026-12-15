@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%230b0f1a'/><rect x='2' y='6' width='12' height='2' fill='%23facc15'/><rect x='4' y='3' width='8' height='3' fill='%23c084fc'/></svg>" />
+<title>BOKKI Train — iPhone · iPad · Apple Watch UI/UX 와이어프레임 스튜디오</title>
+<style>
+:root {
+  --bg0: #0b0f1a; --bg1: #121826; --bg2: #1a2234; --bg3: #232e45; --bdr: #2f3d59;
+  --text: #f8fafc; --muted: #94a3b8; --gold: #facc15; --cyan: #38bdf8;
+  --taxi: #f59e0b; --bus: #14b8a6; --sub: #ef4444; --phm: #c084fc; --ok: #10b981;
+  --paper: #eae0c8; --paper2: #dcd0b4; --ink: #1e1b18; --red: #dc2626;
+}
+body.lut-crimson { --bg0: #170910; --bg1: #230d17; --bg2: #311220; --bdr: #5b2135; }
+body.lut-cb { --taxi: #e69f00; --bus: #56b4e9; --sub: #d55e00; --phm: #cc79a7; --ok: #009e73; }
+
+* { box-sizing: border-box; user-select: none; }
+html, body {
+  margin: 0; min-height: 100%; background: #070a12; color: var(--text);
+  font-family: "SF Mono", "Apple SD Gothic Neo", "Pretendard", monospace;
+}
+
+/* Studio Top Bar */
+header.studio-bar {
+  position: sticky; top: 0; z-index: 50;
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  padding: 10px 16px; background: var(--bg1); border-bottom: 3px solid #05070c;
+}
+.studio-title { display: flex; align-items: center; gap: 8px; }
+.studio-title h1 { margin: 0; font-size: 14px; color: var(--gold); letter-spacing: 0.4px; }
+.pill-tag { font-size: 10px; font-weight: 800; padding: 2px 7px; border: 1px solid var(--cyan); color: var(--cyan); background: #0d1f38; }
+.studio-controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+button.sbtn {
+  font-family: inherit; font-size: 11px; font-weight: 800; padding: 5px 10px; cursor: pointer;
+  background: var(--bg3); color: var(--text); border: 2px solid #05070c; box-shadow: 2px 2px 0 #05070c;
+}
+button.sbtn.active { background: var(--gold); color: #0b0f1a; }
+button.sbtn.ok { background: var(--ok); color: #0b0f1a; }
+button.sbtn.phm { background: #7c3aed; color: #fff; }
+button.sbtn.cyan { background: var(--cyan); color: #0b0f1a; }
+button.sbtn:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 #05070c; }
+
+/* Stage */
+main.stage {
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start;
+  gap: 24px; padding: 22px 16px 40px;
+}
+.device-col { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.device-col.hidden { display: none; }
+.device-meta { text-align: center; }
+.device-meta h2 { margin: 0 0 6px; font-size: 13px; color: var(--gold); }
+.sub-tabs { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; max-width: 440px; }
+.sub-tabs button {
+  font-family: inherit; font-size: 10px; font-weight: 800; padding: 4px 8px; cursor: pointer;
+  background: var(--bg2); color: var(--muted); border: 1px solid var(--bdr);
+}
+.sub-tabs button.active { background: var(--bg3); color: var(--gold); border-color: var(--gold); }
+
+/* === DEVICE 1: iPHONE 16 PRO (393x852 scaled cleanly to 372x760) === */
+.iphone-bezel {
+  width: 372px; height: 758px; border-radius: 44px; padding: 11px;
+  background: linear-gradient(145deg, #273043, #0f1420); border: 3px solid #3c4a66;
+  box-shadow: 0 22px 48px rgba(0,0,0,0.7);
+}
+.iphone-screen {
+  width: 100%; height: 100%; border-radius: 34px; overflow: hidden;
+  background: var(--bg0); display: flex; flex-direction: column; position: relative;
+}
+.dynamic-island {
+  margin: 8px auto 4px; width: 108px; height: 26px; border-radius: 16px;
+  background: #020307; border: 1px solid #1e293b; display: flex; align-items: center; justify-content: center;
+  font-size: 8.5px; color: var(--gold); font-weight: 800; gap: 4px; flex-shrink: 0;
+}
+.ip-body { flex: 1; display: flex; flex-direction: column; overflow: hidden; position: relative; }
+.ip-home-bar { height: 16px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; background: var(--bg1); }
+.ip-home-bar span { width: 112px; height: 4px; border-radius: 3px; background: #475569; }
+
+/* Reusable Pixel Noir UI Components inside frames */
+.px-card {
+  background: var(--bg2); border: 2px solid var(--bdr); box-shadow: 3px 3px 0 #05070c; padding: 8px;
+}
+.px-card.gold { border-color: var(--gold); }
+.px-card.ok { border-color: var(--ok); }
+.px-card.phm { border-color: var(--phm); }
+.px-card.paper { background: var(--paper); color: var(--ink); border-color: #a8997b; }
+.door-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.door-card {
+  background: var(--bg2); border: 2px solid var(--bdr); box-shadow: 3px 3px 0 #05070c;
+  padding: 10px 8px; cursor: pointer; display: flex; flex-direction: column; gap: 4px;
+}
+.door-card:hover { border-color: var(--gold); }
+.door-card .ic { font-size: 20px; }
+.door-card .ttl { font-size: 11px; font-weight: 900; color: var(--text); }
+.door-card .sub { font-size: 9px; color: var(--muted); line-height: 1.35; }
+.door-card .tag { align-self: flex-start; font-size: 8.5px; font-weight: 800; padding: 1px 5px; margin-top: 2px; }
+
+.ip-topbar {
+  height: 36px; padding: 0 10px; background: var(--bg1); border-bottom: 2px solid #05070c;
+  display: flex; align-items: center; justify-content: space-between; font-size: 10px; font-weight: 800;
+}
+.toast-lane {
+  margin: 6px 10px 0; padding: 5px 8px; font-size: 9.5px; font-weight: 800;
+  background: rgba(15,22,38,0.95); border: 2px solid var(--gold); color: var(--gold);
+  box-shadow: 3px 3px 0 #05070c; display: flex; justify-content: space-between; align-items: center; gap: 6px;
+}
+.map-canvas-box {
+  flex: 1; position: relative; overflow: hidden; background: var(--bg0);
+  display: flex; align-items: center; justify-content: center;
+}
+.loupe-ring {
+  position: absolute; right: 14px; bottom: 14px; width: 108px; height: 108px; border-radius: 50%;
+  background: rgba(11,15,26,0.96); border: 3px solid var(--gold); box-shadow: 0 0 18px rgba(250,204,21,0.4);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+}
+.loupe-chip {
+  font-size: 9px; font-weight: 900; padding: 2px 6px; border: 1px solid var(--gold);
+  background: var(--bg3); color: var(--text); cursor: pointer;
+}
+.loupe-chip:hover { background: var(--gold); color: #0b0f1a; }
+
+.thumb-dock {
+  background: var(--bg1); border-top: 2px solid #05070c; padding: 6px 8px 4px;
+  display: flex; flex-direction: column; gap: 5px;
+}
+.sheet-handle {
+  display: flex; align-items: center; justify-content: space-between; gap: 4px;
+  background: var(--paper); color: var(--ink); border: 1px solid #a8997b;
+  padding: 3px 7px; font-size: 9px; font-weight: 800; cursor: pointer;
+}
+.squad-row { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+.unit-chip {
+  font-size: 9.5px; font-weight: 900; padding: 3px 6px; border: 2px solid var(--bdr); background: var(--bg2);
+}
+.unit-chip.act { border-color: var(--gold); background: #26314a; }
+.tk-bar { display: flex; align-items: center; justify-content: space-between; font-size: 9.5px; font-weight: 800; }
+.tk { padding: 1px 4px; border: 1px solid; font-size: 9px; }
+.tk.t { border-color: var(--taxi); color: #fde68a; background: rgba(245,158,11,0.2); }
+.tk.b { border-color: var(--bus); color: #5eead4; background: rgba(20,184,166,0.2); }
+.tk.s { border-color: var(--sub); color: #fca5a5; background: rgba(239,68,68,0.2); }
+.tk.k { border-color: var(--phm); color: #f3e8ff; background: rgba(192,132,252,0.24); }
+
+.scroll-pad { flex: 1; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.stamp-badge {
+  display: inline-block; padding: 2px 10px; border: 3px solid var(--red); color: #f87171;
+  font-size: 13px; font-weight: 900; letter-spacing: 1.5px; transform: rotate(-3deg);
+}
+
+/* === DEVICE 2: iPAD PRO 13" LANDSCAPE (760x530 crisp scaled 68/32 frame) === */
+.ipad-bezel {
+  width: 780px; max-width: 96vw; height: 525px; border-radius: 26px; padding: 12px;
+  background: linear-gradient(145deg, #273043, #0f1420); border: 3px solid #3c4a66;
+  box-shadow: 0 22px 48px rgba(0,0,0,0.7);
+}
+.ipad-screen {
+  width: 100%; height: 100%; border-radius: 16px; overflow: hidden;
+  background: var(--bg0); display: flex; flex-direction: column; position: relative;
+}
+.ipad-split { flex: 1; display: grid; grid-template-columns: 68% 32%; min-height: 0; }
+.ipad-split.narrow-col { grid-template-columns: 1fr; grid-template-rows: 1fr 140px; }
+@media (max-width: 678px) { .ipad-split { grid-template-columns: 1fr; grid-template-rows: 1fr 140px; } }
+.ipad-inspector {
+  background: var(--bg1); border-left: 3px solid #05070c; padding: 8px;
+  display: flex; flex-direction: column; gap: 7px; overflow-y: auto;
+}
+.log-mini-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; }
+.lcell {
+  height: 22px; font-size: 8px; font-weight: 800; display: flex; align-items: center; justify-content: center;
+  background: var(--paper2); color: #574c3b; border: 1px solid #a8997b;
+}
+.lcell.rev { background: #f2d3cf; border-color: #b91c1c; color: #991b1b; }
+.lcell.hit { background: #fff9ec; color: #1e1b18; border-width: 2px; }
+
+/* Hold-to-Peek Tabletop Curtain */
+.tabletop-curtain {
+  position: absolute; inset: 0; z-index: 12; background: rgba(7,10,18,0.96);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center;
+  padding: 20px;
+}
+
+/* === DEVICE 3: APPLE WATCH ULTRA/SERIES (228x276 interactive bezel + Crown!) === */
+.watch-wrap { display: flex; align-items: center; gap: 8px; }
+.watch-bezel {
+  width: 226px; height: 274px; border-radius: 48px; padding: 12px;
+  background: linear-gradient(145deg, #334155, #0f172a); border: 3px solid #475569;
+  box-shadow: 0 18px 38px rgba(0,0,0,0.75); position: relative;
+}
+.watch-screen {
+  width: 100%; height: 100%; border-radius: 36px; overflow: hidden;
+  background: #05070c; display: flex; flex-direction: column; padding: 10px 10px 8px;
+  position: relative; transition: filter 0.25s;
+}
+.watch-screen.dimmed { filter: blur(6px) brightness(0.45); }
+.watch-crown-col { display: flex; flex-direction: column; gap: 6px; align-items: center; }
+.crown-btn {
+  width: 26px; height: 34px; border-radius: 6px; cursor: pointer;
+  background: linear-gradient(180deg, #64748b, #334155); border: 2px solid #0f172a;
+  color: #fff; font-size: 11px; font-weight: 900; display: flex; align-items: center; justify-content: center;
+}
+.crown-btn:active { transform: scale(0.94); }
+.crown-lbl { font-size: 8px; color: var(--muted); text-align: center; line-height: 1.2; }
+
+@keyframes pulseRing {
+  0%, 100% { transform: scale(0.92); opacity: 0.75; }
+  50% { transform: scale(1.08); opacity: 1; }
+}
+.hb-circle {
+  width: 78px; height: 78px; border-radius: 50%; margin: 6px auto;
+  border: 4px solid #ef4444; background: rgba(127,29,29,0.45);
+  display: flex; align-items: center; justify-content: center; font-size: 30px;
+  animation: pulseRing 0.9s infinite;
+}
+.w-chip {
+  font-family: inherit; font-size: 10px; font-weight: 900; padding: 5px 6px;
+  background: var(--bg2); color: var(--text); border: 2px solid var(--bdr); cursor: pointer; text-align: center;
+}
+.w-chip.act { border-color: var(--gold); background: var(--gold); color: #0b0f1a; }
+.w-chip.ok { border-color: var(--ok); background: var(--ok); color: #0b0f1a; }
+.w-chip.red { border-color: var(--sub); background: var(--red); color: #fff; }
+.w-chip.phm { border-color: var(--phm); background: #6d28d9; color: #fff; }
+
+.spec-footer {
+  max-width: 1160px; margin: 0 auto 28px; padding: 12px 16px;
+  background: var(--bg1); border: 2px solid var(--bdr); font-size: 11px; color: var(--muted); line-height: 1.55;
+}
+</style>
+</head>
+<body>
+
+<header class="studio-bar">
+  <div class="studio-title">
+    <h1 id="studioMainTitle">🕵️ BOKKI TRAIN — UI/UX 프레임 스튜디오</h1>
+    <span class="pill-tag" id="studioSubTag">iPhone · iPad · Apple Watch · IP 클린 v3.0</span>
+  </div>
+  <div class="studio-controls">
+    <button class="sbtn active" id="viewAll">🖥️ 3기기 동시 보기</button>
+    <button class="sbtn" id="viewIphone">📱 iPhone</button>
+    <button class="sbtn" id="viewIpad">📲 iPad</button>
+    <button class="sbtn" id="viewWatch">⌚ Apple Watch</button>
+    <button class="sbtn cyan" id="btnLutCycle">🎨 Midnight</button>
+    <button class="sbtn ok" id="btnLangToggle">🌐 EN</button>
+  </div>
+</header>
+
+<main class="stage">
+  <!-- 1. iPHONE 16 PRO FRAME -->
+  <section class="device-col" id="colIphone">
+    <div class="device-meta">
+      <h2 id="ipDeviceTitle">📱 iPhone 16 Pro (393×852pt)</h2>
+      <div class="sub-tabs" id="iphoneTabs"></div>
+    </div>
+    <div class="iphone-bezel">
+      <div class="iphone-screen">
+        <div class="dynamic-island" id="dynamicIsland">🚨 T8 📍 #1 반월당 · 내 차례</div>
+        <div class="ip-body" id="iphoneBody"></div>
+        <div class="ip-home-bar"><span></span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. APPLE WATCH ULTRA/SERIES FRAME -->
+  <section class="device-col" id="colWatch">
+    <div class="device-meta">
+      <h2 id="wDeviceTitle">⌚ Apple Watch Companion (205×251px)</h2>
+      <div class="sub-tabs" id="watchTabs"></div>
+    </div>
+    <div class="watch-wrap">
+      <div class="watch-bezel">
+        <div class="watch-screen" id="watchScreen"></div>
+      </div>
+      <div class="watch-crown-col">
+        <button class="crown-btn" id="crownUp" title="Digital Crown Up">▲</button>
+        <div class="crown-lbl" id="crownLbl">CROWN<br/>스크롤</div>
+        <button class="crown-btn" id="crownDown" title="Digital Crown Down">▼</button>
+        <button class="sbtn" id="btnWristDrop" style="font-size:9px; padding:4px 5px; margin-top:6px;">👁️ 손목<br/>내림</button>
+      </div>
+    </div>
+    <div style="font-size:10px; color:var(--muted); max-width:265px; text-align:center;" id="watchArchNote">
+      iPhone 대전: <code>WCSession</code> 직접 통신<br/>iPad 원탁: 로컬 Bonjour TLS / WebSocket(괴도 좌표 iPad 0% 격리!)
+    </div>
+  </section>
+
+  <!-- 3. iPAD PRO 13" LANDSCAPE FRAME -->
+  <section class="device-col" id="colIpad">
+    <div class="device-meta">
+      <h2 id="ipadDeviceTitle">📲 iPad Pro 13" (1194×834pt · Split & 원탁)</h2>
+      <div class="sub-tabs" id="ipadTabs"></div>
+    </div>
+    <div class="ipad-bezel">
+      <div class="ipad-screen" id="ipadScreen"></div>
+    </div>
+  </section>
+</main>
+
+<section class="spec-footer" id="specFooter"></section>
+
+<script>
+// === STRICT 2-LANGUAGE POLICY (KO / EN ONLY) ===
+let lang = 'ko';
+const L = (ko, en) => (lang === 'en' ? en : ko);
+
+let deviceView = 'all'; // 'all' | 'iphone' | 'ipad' | 'watch'
+let lutIdx = 0;
+const LUT_NAMES = ['Midnight', 'Crimson Reveal', 'Okabe-Ito CB'];
+
+let ipTab = 'home';     // home | tutorial | board | multiai | news | store
+let ipHomeStage1Only = false; // ISSUE-041: Stage 1 (v1.0) hides Store & unlaunched paid modes!
+let ipLogExpanded = false;
+let ipLoupeOpen = true;
+let ipCaptainChoice = null;
+let ipStoreStage = 2;   // 1..4 rollout preview
+
+let ipadTab = 'split';  // split | tabletop
+let ipadNarrowMode = false; // ISSUE-034: <=678pt single-column collapse preview
+let ipadWatchPaired = true;
+let ipadCurtainPeeking = false;
+let ipadHoldTimer = null;
+let ipadHoldProgress = false;
+
+let wTab = 'visor';     // visor | heartbeat | async | quiz
+let wCrownIdx = 0;
+let wSelectedTicket = 'taxi';
+let wSendState = 'idle'; // 'idle' | 'pending' | 'ack' (`ISSUE-033`)
+let wCommittedMsg = null;
+let wDimmed = false;
+let wQuizAnswer = null;
+let wTauntSent = null;
+
+// ISSUE-032: Single-pointer true 400ms Hold-to-Peek (release/cancel/multi-touch/blur immediately locks!)
+function startTabletopHold(e) {
+  if (e && e.isPrimary === false) { cancelTabletopHold(); return; }
+  clearTimeout(ipadHoldTimer);
+  ipadHoldProgress = true;
+  renderIpad();
+  ipadHoldTimer = setTimeout(() => {
+    ipadHoldProgress = false;
+    ipadCurtainPeeking = true;
+    renderIpad();
+  }, 400);
+}
+function cancelTabletopHold() {
+  clearTimeout(ipadHoldTimer);
+  if (ipadHoldProgress || ipadCurtainPeeking) {
+    ipadHoldProgress = false;
+    ipadCurtainPeeking = false;
+    renderIpad();
+  }
+}
+window.addEventListener('blur', cancelTabletopHold);
+window.addEventListener('pointerup', () => { if (ipadHoldProgress || ipadCurtainPeeking) cancelTabletopHold(); });
+window.addEventListener('pointercancel', cancelTabletopHold);
+
+// ISSUE-033: Watch explicit Sending -> iPhone ACK separation (never instant fake success!)
+function triggerWatchCommit(mvId) {
+  if (wDimmed || wSendState === 'pending') return;
+  wSendState = 'pending';
+  wCommittedMsg = L('⏳ iPhone 비밀 판정기 ACK 대기...', '⏳ Awaiting iPhone judge ACK...');
+  renderWatch();
+  setTimeout(() => {
+    if (wDimmed) return;
+    wSendState = 'ack';
+    wCommittedMsg = L(`✅ #${mvId} ACK 확인 완료 (Seq #9)`, `✅ #${mvId} ACK Confirmed (Seq #9)`);
+    renderWatch();
+  }, 320);
+}
+
+const VISOR_MOVES = [
+  { id: 3, ko: '동성로', en: 'Dongseongno', modes: ['taxi', 'subway'] },
+  { id: 8, ko: '계산성당', en: 'Gyesan Cath.', modes: ['taxi'] },
+  { id: 10, ko: '수성교', en: 'Suseong Br.', modes: ['taxi', 'bus', 'shadow'] },
+  { id: 24, ko: '칠성교 (회랑)', en: 'Chilseong (Corr)', modes: ['shadow'] }
+];
+
+function daeguMiniSVG(compact = false) {
+  return `
+  <svg viewBox="0 0 320 230" style="width:100%; height:100%; display:block; background:var(--bg0);">
+    <rect x="0" y="0" width="320" height="230" fill="var(--bg0)"/>
+    <circle cx="160" cy="115" r="102" fill="var(--bg1)"/>
+    <!-- Geumho & Sincheon rivers -->
+    <path d="M10,64 Q140,34 310,72" stroke="#153257" stroke-width="11" fill="none"/>
+    <path d="M210,224 L204,116 L220,44" stroke="#153257" stroke-width="10" fill="none"/>
+    <!-- Sincheon Corridor (Shadow Pass) -->
+    <path d="M206,204 L204,116 L216,56" stroke="var(--cyan)" stroke-width="2.6" stroke-dasharray="6,4" fill="none"/>
+    <!-- Taxi dashed web -->
+    <g stroke="var(--taxi)" stroke-width="1.6" stroke-dasharray="3,3" opacity="0.85">
+      <line x1="78" y1="68" x2="155" y2="112"/><line x1="155" y1="112" x2="238" y2="90"/>
+      <line x1="155" y1="112" x2="112" y2="164"/><line x1="155" y1="112" x2="204" y2="166"/>
+      <line x1="78" y1="68" x2="72" y2="148"/><line x1="72" y1="148" x2="112" y2="164"/>
+    </g>
+    <!-- Bus dashed -->
+    <g stroke="var(--bus)" stroke-width="2.2" stroke-dasharray="6,4">
+      <line x1="78" y1="68" x2="160" y2="42"/><line x1="160" y1="42" x2="238" y2="90"/>
+      <line x1="238" y1="90" x2="204" y2="166"/><line x1="112" y1="164" x2="204" y2="166"/>
+    </g>
+    <!-- Subway L1 Red / L2 Green / L3 Yellow -->
+    <polyline points="160,42 155,112 155,186" stroke="#d93848" stroke-width="4" fill="none"/>
+    <polyline points="56,112 155,112 262,112" stroke="#22c55e" stroke-width="4" fill="none"/>
+    <polyline points="92,48 124,112 222,196" stroke="#eab308" stroke-width="3.2" fill="none"/>
+    <!-- Candidate Radar Rings -->
+    <circle cx="160" cy="42" r="15" fill="rgba(56,189,248,0.22)" stroke="var(--cyan)" stroke-width="2" stroke-dasharray="4,3"/>
+    <circle cx="204" cy="166" r="15" fill="rgba(56,189,248,0.22)" stroke="var(--cyan)" stroke-width="2" stroke-dasharray="4,3"/>
+    <!-- Sighting T8 Banwoldang -->
+    <circle cx="155" cy="112" r="18" fill="none" stroke="var(--sub)" stroke-width="2.5"/>
+    <!-- Stations -->
+    ${[
+      [160,42,'1',L('대구역','Daegu Stn')], [78,68,'2',L('서문시장','Seomun')],
+      [155,112,'5',L('반월당','Banwoldang')], [56,112,'6',L('청라언덕','Cheongna')],
+      [262,112,'7',L('경대병원','KNU Hosp')], [112,164,'8',L('계산성당','Gyesan')],
+      [155,186,'9',L('명덕','Myeongdeok')], [204,166,'10',L('수성교','Suseong')]
+    ].map(([x,y,id,nm]) => `
+      <circle cx="${x}" cy="${y}" r="9" fill="#05070c"/>
+      <circle cx="${x}" cy="${y}" r="7" fill="${id==='5'?'#ef4444':(id==='10'?'#14b8a6':'#f59e0b')}"/>
+      <circle cx="${x}" cy="${y}" r="4.5" fill="#121826"/>
+      <text x="${x}" y="${y+2.5}" fill="#f8fafc" font-size="7" font-weight="900" text-anchor="middle">${id}</text>
+      <text x="${x}" y="${y+17}" fill="${id==='5'?'#fef08a':'#cbd5e1'}" font-size="${compact?7.5:8.5}" font-weight="800" text-anchor="middle">${nm}</text>
+    `).join('')}
+    <!-- Pawns D1, D2, D3 -->
+    <rect x="49" y="92" width="14" height="12" fill="#f43f5e" stroke="#05070c" stroke-width="1.5"/>
+    <text x="56" y="101" fill="#fff" font-size="7.5" font-weight="900" text-anchor="middle">D1</text>
+    <rect x="255" y="92" width="14" height="12" fill="#06b6d4" stroke="#05070c" stroke-width="1.5"/>
+    <text x="262" y="101" fill="#fff" font-size="7.5" font-weight="900" text-anchor="middle">D2</text>
+    <rect x="148" y="166" width="14" height="12" fill="#10b981" stroke="#05070c" stroke-width="1.5"/>
+    <text x="155" y="175" fill="#fff" font-size="7.5" font-weight="900" text-anchor="middle">D3</text>
+  </svg>`;
+}
+
+// === RENDER iPHONE ===
+function renderIphone() {
+  const tabs = [
+    ['home', L('1. 4-Door 홈', '1. 4-Door Home')],
+    ['tutorial', L('2. 1분 튜토리얼', '2. 1m Tutorial')],
+    ['board', L('3. 실전 보드+루페', '3. Board+Loupe')],
+    ['multiai', L('4. 멀티 AI 좌석', '4. Multi-AI')],
+    ['news', L('5. 신문1면/속마음', '5. Noir News')],
+    ['store', L('6. 4단계 스토어', '6. 4-Stage Store')]
+  ];
+  const tb = document.getElementById('iphoneTabs');
+  tb.innerHTML = tabs.map(([k, lbl]) =>
+    `<button class="${ipTab===k?'active':''}" onclick="setIpTab('${k}')">${lbl}</button>`
+  ).join('');
+
+  document.getElementById('dynamicIsland').textContent = L('🚨 T8 📍 #5 반월당 · 내 차례', '🚨 T8 📍 #5 Banwoldang');
+  const body = document.getElementById('iphoneBody');
+
+  if (ipTab === 'home') {
+    body.innerHTML = `
+      <div class="ip-topbar">
+        <span style="color:var(--gold);">🕵️ BOKKI TRAIN</span>
+        <div style="display:flex; gap:5px; align-items:center;">
+          <span style="border:1px solid var(--ok); color:var(--ok); padding:1px 4px; font-size:8.5px;">⌚ OK</span>
+          <span style="border:1px solid var(--bdr); padding:1px 4px; font-size:8.5px;">${L('아날로그', 'PURE')}</span>
+          <span style="border:1px solid var(--cyan); color:var(--cyan); padding:1px 4px; font-size:8.5px;">${lang.toUpperCase()}</span>
+        </div>
+      </div>
+      <div class="scroll-pad">
+        <div class="px-card ok" style="display:flex; justify-content:space-between; align-items:center; gap:6px; cursor:pointer;" onclick="setIpTab('tutorial')">
+          <div style="font-size:10px; line-height:1.35;">
+            <strong style="color:var(--ok);">🎓 ${L('처음이신가요? 60초 사건 0호', 'First time? 60s Case 0')}</strong><br/>
+            <span style="color:var(--muted);">${L('12역 반월당 · 3턴 만에 첫 검거!', '12 stations · First arrest in 3 turns!')}</span>
+          </div>
+          <span style="background:var(--ok); color:#0b0f1a; font-weight:900; font-size:9.5px; padding:4px 7px;">GO ▶</span>
+        </div>
+
+        <div class="px-card" style="display:flex; justify-content:space-between; align-items:center; font-size:9.5px;">
+          <span style="color:var(--muted);">${L('홈 출시 단계 시뮬레이션:', 'Home Stage Preview:')}</span>
+          <button class="sbtn ${ipHomeStage1Only?'ok':''}" id="btnHomeStageToggle" style="font-size:8.5px; padding:2px 6px;" onclick="ipHomeStage1Only=!ipHomeStage1Only; renderIphone();">
+            ${ipHomeStage1Only ? L('S1 v1.0 순수 무료 (상점 0)', 'S1 v1.0 Pure Free (No Store)') : L('S2–4 전체 확장 보기', 'S2–4 Full Expansion')}
+          </button>
+        </div>
+
+        <div class="px-card" style="display:flex; justify-content:space-between; align-items:center; font-size:10px; cursor:pointer;" onclick="setIpTab('board')">
+          <span>▶ ${L('이어하기: 대구 100역 (T8/24 · Lv.6 APEX)', 'Resume: Daegu 100 (T8/24 · APEX)')}</span>
+          <span style="color:var(--gold);">90s →</span>
+        </div>
+
+        ${ipHomeStage1Only ? `
+        <div class="door-grid">
+          <div class="door-card" onclick="setIpTab('board')">
+            <div class="ic">🎲</div>
+            <div class="ttl">${L('1. 클래식 순수전', '1. Classic Pure')}</div>
+            <div class="sub">${L('대구 100역 · Lv.1~6 APEX 전 단계 무료', 'Daegu 100 · Free Lv.1–6 APEX')}</div>
+            <span class="tag" style="background:rgba(16,185,129,0.2); color:var(--ok); border:1px solid var(--ok);">${L('전 단계 무료', 'ALL FREE')}</span>
+          </div>
+          <div class="door-card" onclick="deviceView='ipad'; ipadTab='tabletop'; renderAll();">
+            <div class="ic">☕</div>
+            <div class="ttl">${L('2. 원탁 Pass-and-Play', '2. Local Tabletop')}</div>
+            <div class="sub">${L('2~6인 · iPhone+Watch 비밀 바이저 연동', '2–6P · iPhone+Watch Visor')}</div>
+            <span class="tag" style="background:rgba(56,189,248,0.2); color:var(--cyan); border:1px solid var(--cyan);">v1.0 FREE</span>
+          </div>
+        </div>
+        <div class="px-card" style="font-size:9.5px; color:var(--ok); text-align:center;">
+          🛡️ ${L('Stage 1 (v1.0): 광고 0 · 인앱결제 0 · 계정 요구 0', 'Stage 1 (v1.0): Zero Ads · Zero IAP · No Login')}
+        </div>` : `
+        <div class="door-grid">
+          <div class="door-card" onclick="setIpTab('board')">
+            <div class="ic">🎲</div>
+            <div class="ttl">${L('1. 클래식 순수전', '1. Classic Pure')}</div>
+            <div class="sub">${L('아날로그 감성 · Lv.1~6 APEX · 원탁', 'Analog Feel · Lv.1–6 APEX · Tabletop')}</div>
+            <span class="tag" style="background:rgba(16,185,129,0.2); color:var(--ok); border:1px solid var(--ok);">${L('전 단계 무료', 'ALL FREE')}</span>
+          </div>
+          <div class="door-card" onclick="setIpTab('multiai')">
+            <div class="ic">⚡</div>
+            <div class="ttl">${L('2. 극한 & 변칙', '2. Extreme/Twist')}</div>
+            <div class="sub">${L('막차 종료(21T) · 암흑전 · 이중 괴도 · AI 룰 변칙', 'Last Train · Blackout · Twin Phantoms')}</div>
+            <span class="tag" style="background:rgba(245,158,11,0.2); color:var(--gold); border:1px solid var(--gold);">#CODE</span>
+          </div>
+          <div class="door-card" onclick="setIpTab('news')">
+            <div class="ic">🧠</div>
+            <div class="ttl">${L('3. 두뇌 랩', '3. Brain Lab')}</div>
+            <div class="sub">${L('3턴 양자 퍼즐 · 3색 분필 F1 · 12보스 · 블런더 복기', 'Quantum Mate-3 · F1 Chalk · 12 Bosses')}</div>
+            <span class="tag" style="background:rgba(56,189,248,0.2); color:var(--cyan); border:1px solid var(--cyan);">DAILY</span>
+          </div>
+          <div class="door-card" style="border-color:var(--phm);" onclick="setIpTab('multiai')">
+            <div class="ic">🤖</div>
+            <div class="ttl">${L('4. 멀티 AI 아레나', '4. Multi-AI Arena')}</div>
+            <div class="sub">${L('Gemini·Claude·GPT 팀 토론 · 숙적 육성 · 온라인 PvP', 'Multi-LLM Squad · Nemesis · Mirror PvP')}</div>
+            <span class="tag" style="background:rgba(192,132,252,0.24); color:var(--phm); border:1px solid var(--phm);">${L('유료 확장', 'PAID AI')}</span>
+          </div>
+        </div>
+
+        <div class="px-card" style="font-size:9.5px; color:var(--muted); display:flex; justify-content:space-between;">
+          <span>🛡️ FairPlaySeal · Zero-Ads</span>
+          <span style="color:var(--gold); cursor:pointer;" onclick="setIpTab('store')">${L('스토어 · 출시 로드맵 ▶', 'Store & Rollout ▶')}</span>
+        </div>`}
+      </div>`;
+  } else if (ipTab === 'tutorial') {
+    body.innerHTML = `
+      <div class="ip-topbar">
+        <span style="color:var(--ok);">🎓 ${L('사건 0호 · 12역 반월당', 'Case 0 · Banwoldang')}</span>
+        <button class="sbtn" style="font-size:9px; padding:2px 6px;" onclick="setIpTab('board')">${L('건너뛰기 → 100역', 'Skip → 100')}</button>
+      </div>
+      <div class="toast-lane">
+        <span>🕵️ <strong>STEP 2/3</strong> ${L('🚇 지하철 단서! 후보가 #1·#5 딱 2곳! #2 서문시장 클릭!', '🚇 Subway clue! Only #1 & #5 left! Tap #2 Seomun!')}</span>
+      </div>
+      <div class="map-canvas-box">
+        ${daeguMiniSVG(true)}
+        <div style="position:absolute; left:52px; top:70px; background:var(--gold); color:#0b0f1a; font-size:10px; font-weight:900; padding:3px 7px; border:2px solid #05070c; box-shadow:3px 3px 0 #000;">
+          ${L('👆 여기 클릭! (#2)', '👆 CLICK #2!')}
+        </div>
+      </div>
+      <div class="thumb-dock">
+        <div class="sheet-handle">
+          <span>📓 ${L('6슬롯 로그:', '6-Slot Log:')} [1🚕] [2🚇] [3★]</span>
+          <span style="color:#b91c1c;">${L('다음 목격 T3', 'Reveal T3')}</span>
+        </div>
+        <div class="squad-row">
+          <span class="unit-chip act" style="color:#f43f5e;">● D1 #6 ${L('청라언덕','Cheongna')}</span>
+          <span class="unit-chip" style="color:#06b6d4;">● D2 #9 ${L('명덕','Myeongdeok')}</span>
+          <span style="font-size:9px; color:var(--ok); font-weight:800;">${L('1-Tap 이동', '1-Tap Move')}</span>
+        </div>
+      </div>`;
+  } else if (ipTab === 'board') {
+    body.innerHTML = `
+      <div class="ip-topbar">
+        <span>T8/24 · <span style="color:var(--sub);">📍 ${L('목격!','REVEAL!')}</span></span>
+        <div style="display:flex; gap:4px; align-items:center;">
+          <span style="color:var(--ok);">⌚</span>
+          <button class="sbtn" style="font-size:8.5px; padding:2px 5px;" onclick="ipLoupeOpen=!ipLoupeOpen; renderIphone();">${L('🔍 루페', '🔍 Loupe')}</button>
+          <button class="sbtn" style="font-size:8.5px; padding:2px 5px;" onclick="setIpTab('home')">⏸</button>
+        </div>
+      </div>
+      <div class="toast-lane">
+        <span>📍 ${L('8턴 목격 #5 반월당! (신천대로 경계)', 'T8 Sighting #5 Banwoldang! (Corridor Alert)')}</span>
+      </div>
+      <div class="map-canvas-box">
+        ${daeguMiniSVG(true)}
+        ${ipLoupeOpen ? `
+          <div class="loupe-ring">
+            <div style="font-size:8px; color:var(--gold); font-weight:900;">${L('2× 밀집 역 루페', '2× HUB LOUPE')}</div>
+            <div class="loupe-chip" onclick="ipLoupeOpen=false; renderIphone();">#5 ${L('반월당(교육/정규#1)','Banwoldang(#1 full)')} 🚇</div>
+            <div class="loupe-chip" onclick="ipLoupeOpen=false; renderIphone();">#8 ${L('계산성당','Gyesan')} 🚕</div>
+            <div class="loupe-chip" onclick="ipLoupeOpen=false; renderIphone();">#9 ${L('명덕','Myeongdeok')} 🚌</div>
+          </div>` : ''}
+      </div>
+      <div class="thumb-dock">
+        <div class="sheet-handle" onclick="ipLogExpanded=!ipLogExpanded; renderIphone();">
+          <span>⌃ ${L('운행 기록표:', 'Transit Log:')} [6🚕] [7🖤] [8📍#5]</span>
+          <span style="color:#b91c1c;">${ipLogExpanded ? L('접기 ▼','Collapse ▼') : L('24슬롯 ▲','24-Slot ▲')}</span>
+        </div>
+        ${ipLogExpanded ? `
+          <div class="log-mini-grid" style="padding:3px 0;">
+            ${Array.from({length:12}, (_,i) => {
+              const s = i+1, rev = [3,8].includes(s);
+              const txt = s===3?'#12':(s===8?'#5':(s<=8?['🚕','🚌','📍','🖤','🚕','🚕','🖤','📍'][i]:s));
+              return `<div class="lcell ${rev?'rev':''} ${s<=8?'hit':''}">${txt}</div>`;
+            }).join('')}
+          </div>` : ''}
+        <div class="squad-row">
+          <div style="display:flex; gap:3px;">
+            <span class="unit-chip act" style="color:#f43f5e;">D1</span>
+            <span class="unit-chip" style="color:#06b6d4;">D2</span>
+            <span class="unit-chip" style="color:#10b981;">D3</span>
+            <span class="unit-chip" style="color:#94a3b8;">P1∞</span>
+          </div>
+          <button class="sbtn ok" style="font-size:9.5px; padding:3px 8px;">${L('작전확정 GO ▶', 'Stage GO ▶')}</button>
+        </div>
+        <div class="tk-bar">
+          <div><span class="tk t">🚕9</span> <span class="tk b">🚌7</span> <span class="tk s">🚇4</span></div>
+          <span style="color:var(--phm); font-size:9px;">K:+1🚇 · 🖤3 ⚡2</span>
+          <div><span style="border:1px solid var(--gold); padding:1px 4px; color:var(--gold);">✏️</span> <span style="border:1px solid var(--bdr); padding:1px 4px;">📋</span></div>
+        </div>
+      </div>`;
+  } else if (ipTab === 'multiai') {
+    body.innerHTML = `
+      <div class="ip-topbar">
+        <span style="color:var(--phm);">🤖 ${L('멀티 AI 좌석 아레나', 'Multi-AI Seat Arena')}</span>
+        <span style="color:var(--ok); font-size:9px;">BYOK ₩0</span>
+      </div>
+      <div class="scroll-pad">
+        <div class="px-card phm" style="font-size:10px;">
+          <div style="display:flex; justify-content:space-between; font-weight:900; margin-bottom:4px;">
+            <span style="color:var(--phm);">🎩 ${L('괴도 K 좌석', 'Phantom K Seat')}</span>
+            <span style="color:var(--gold);">Gemini 2.5 Pro · Lv.18 ${L('숙적','Nemesis')}</span>
+          </div>
+          <div style="color:var(--muted); font-size:9px;">${L('기억 12교훈 로드 · 디렉터: 🎭 스릴러 · 변칙: #FOG24-THERMAL', '12 lessons loaded · Director: 🎭 Thriller · Twist: #FOG24')}</div>
+        </div>
+
+        <div class="px-card" style="font-size:9.5px;">
+          <div style="font-weight:900; color:var(--gold); margin-bottom:5px;">🚔 ${L('연합 수사대 좌석 배정 (이종 AI 협동!)', 'Co-op Squad Seats (Multi-Provider!)')}</div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:4px;">
+            <div style="background:var(--bg1); border:1px solid var(--gold); padding:4px;"><strong style="color:#f43f5e;">D1</strong> ${L('나 (인간 반장)', 'Me (Captain)')}</div>
+            <div style="background:var(--bg1); border:1px solid var(--cyan); padding:4px;"><strong style="color:#06b6d4;">D2</strong> Gemini Flash</div>
+            <div style="background:var(--bg1); border:1px solid #f97316; padding:4px;"><strong style="color:#10b981;">D3</strong> Claude Sonnet</div>
+            <div style="background:var(--bg1); border:1px solid var(--ok); padding:4px;"><strong style="color:#f97316;">D4</strong> GPT-4o (BYOK)</div>
+          </div>
+        </div>
+
+        <div class="px-card gold" style="font-size:9.5px; line-height:1.45;">
+          <div style="font-weight:900; color:var(--gold); margin-bottom:4px;">📻 ${L('경찰 전용 무전 토론 — 반장 3초 결정!', 'Squad Radio Debate — Captain 3s Call!')}</div>
+          <div><strong style="color:var(--cyan);">D2(Gemini):</strong> ${L('"반월당 1호선을 제가 먼저 틀어막겠습니다!"', '"I will seal Line 1 at Banwoldang first!"')}</div>
+          <div style="margin-top:3px;"><strong style="color:#fb923c;">D3(Claude):</strong> ${L('"반대! 신천대로 칠성교로 빠질 확률이 높습니다!"', '"Disagree! High risk of Sincheon Corridor escape!"')}</div>
+          <div style="display:flex; gap:5px; margin-top:6px;">
+            <button class="sbtn ok" style="flex:1; font-size:9px;" onclick="ipCaptainChoice='claude'; renderIphone();">${L('✅ Claude 안 채택', '✅ Endorse Claude')}</button>
+            <button class="sbtn" style="flex:1; font-size:9px;" onclick="ipCaptainChoice='veto'; renderIphone();">${L('✋ 반장 직접 지휘', '✋ Override')}</button>
+          </div>
+          ${ipCaptainChoice ? `<div style="margin-top:5px; color:var(--ok); font-weight:800;">${ipCaptainChoice==='claude' ? L('→ Claude 작전 채택! (경기 후 Gemini 속마음 기록됨)', '→ Endorsed Claude! (Logged for post-game monologue)') : L('→ 반장 직접 명령 발령!', '→ Captain Override active!')}</div>` : ''}
+        </div>
+
+        <div class="px-card" style="font-size:9px; color:var(--muted);">
+          🎲 <strong>${L('AI 변칙 룰 (밸런스 0):', 'AI Twist (Net 0):')}</strong> ${L('➖ 24턴 안개(-2) · ➕ 수상순찰(+1) · ➕ 열감지(+1)', '➖ T24 Fog(-2) · ➕ River Patrol(+1) · ➕ Thermal(+1)')}
+        </div>
+      </div>`;
+  } else if (ipTab === 'news') {
+    body.innerHTML = `
+      <div class="ip-topbar">
+        <span style="color:var(--gold);">📰 ${L('사건 특보 & AI 속마음 공개', 'Noir Front Page & AI Mind')}</span>
+        <button class="sbtn cyan" style="font-size:8.5px; padding:2px 6px;">${L('📤 SNS 공유', '📤 Share')}</button>
+      </div>
+      <div class="scroll-pad">
+        <div class="px-card paper" style="text-align:center;">
+          <div style="font-size:8.5px; letter-spacing:2px; border-bottom:2px solid var(--ink); padding-bottom:2px; font-weight:900;">
+            ${L('대구 심야 수사 특보 · CASE #0842', 'DAEGU MIDNIGHT GAZETTE · CASE #0842')}
+          </div>
+          <div style="margin:6px 0;"><span class="stamp-badge">ARRESTED</span></div>
+          <div style="font-size:11.5px; font-weight:900; line-height:1.35;">
+            ${L('“인간 반장, 제미나이 2.5 Pro의 신천대로 더블페이크를 19턴에 간파!”', '“Human Captain Cracks Gemini 2.5 Pro’s Sincheon Double-Fake on Turn 19!”')}
+          </div>
+          <div style="font-size:9px; margin-top:4px; color:#574c3b;">${L('전술 정확도 91% · 스쳐지나감 3회 · 숙적 XP +120', 'Accuracy 91% · 3 Near-Misses · Nemesis XP +120')}</div>
+        </div>
+
+        <div class="px-card phm" style="font-size:9.5px; line-height:1.45;">
+          <div style="font-weight:900; color:var(--phm); margin-bottom:4px;">🧠 ${L('해금된 Gemini 2.5 Pro의 비밀 속마음 (14턴)', 'Unlocked Gemini 2.5 Pro Secret Thought (T14)')}</div>
+          <div style="background:var(--bg0); padding:6px; border-left:3px solid var(--phm); color:#e9d5ff;">
+            ${L('“아, 큰일났다. 내가 무전으로 신천대로 블러핑을 던졌는데 인간이 Claude 의견을 듣고 진짜로 칠성교를 끊었다... 이제 2X가 아니면 19턴에 잡힌다!”', '“Uh oh. My Sincheon radio bluff backfired—the human endorsed Claude and blocked Chilseong! Without 2X I am caught by Turn 19!”')}
+          </div>
+        </div>
+
+        <button class="sbtn cyan" style="width:100%;" onclick="setIpTab('board')">🎞️ ${L('1.35초 스쳐지나감 슬로모션 리플레이', '1.35s Near-Miss Slow-Mo Replay')}</button>
+        <button class="sbtn gold" style="width:100%;">⏪ ${L('11턴 블런더(??) 타임슬립 재풀이', 'Retry T11 Blunder (??)')}</button>
+      </div>`;
+  } else {
+    const stages = [
+      { n: 1, b: '1000+', price: L('₩0 무료', '$0 Free'), desc: L('Zero-Ads · IAP 0개 · 대구 100역 + 1분 튜토리얼 + 무료 Lv.1~6 APEX + Watch v1', 'Zero-Ads · No IAP · Daegu 100 + Case 0 + Free Lv.1–6 APEX + Watch v1') },
+      { n: 2, b: '2000–2999', price: L('₩0 + IAP', '$0 + IAP'), desc: L('2a(2000): 전국 도시 · 스킨/OST · 멀티 AI BYOK(₩3,300)/크레딧(+4무료 · Pro 1석 가능) | 2b(2500): Brain Lab 선출시 (전술템 폐지!)', '2a(2000): Cities · Skins/OST · Multi-AI BYOK/Credits (+4 Free Trial) | 2b(2500): Brain Lab') },
+      { n: 3, b: '3000+', price: L('₩4,400 유료앱', '$2.99 Paid App'), desc: L('대구+부산+Brain Lab+12보스 완전체 포함! Stage 1~2 서포터 Brain Lab 무료 자동 증정(역차별 0%)', 'Includes Daegu+Busan+Brain Lab+12 Bosses! S1/S2 Supporters auto-protected!') },
+      { n: 4, b: '4000+', price: L('₩0 + 월 ₩1,100', '$0 + $0.99/mo'), desc: L('온라인 패스: 치팅0% DO PvP · Mirror 랭크 · Watch 비동기 · 전도시+BYOK 무제한+월10크레딧 · S3 구매자 90일 무료 패스!', 'Online Pass: Zero-Cheat PvP · Mirror · Watch Async · All Cities + BYOK + 10 Cr · S3 gets 90d Free!') }
+    ];
+    const st = stages[ipStoreStage - 1];
+    body.innerHTML = `
+      <div class="ip-topbar">
+        <span style="color:var(--gold);">🛍️ ${L('신규 4단계 출시 상점', '4-Stage Rollout Store')}</span>
+        <span style="color:var(--ok); font-size:9px;">Zero-Ads</span>
+      </div>
+      <div class="scroll-pad">
+        <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:4px;">
+          ${stages.map(x => `<button class="sbtn ${ipStoreStage===x.n?'active':''}" style="font-size:9px; padding:4px 2px;" onclick="ipStoreStage=${x.n}; renderIphone();">S${x.n}<br/>${x.b}</button>`).join('')}
+        </div>
+        <div class="px-card gold" style="font-size:10px; line-height:1.5;">
+          <div style="display:flex; justify-content:space-between; font-weight:900; margin-bottom:4px;">
+            <span style="color:var(--gold);">Stage ${st.n} (Build ${st.b})</span>
+            <span style="color:var(--ok);">${st.price}</span>
+          </div>
+          <div>${st.desc}</div>
+        </div>
+        <div class="px-card" style="font-size:9.5px; line-height:1.5;">
+          <strong style="color:var(--cyan);">🛡️ ${L('코호트 영구 보호 규칙 (CFBundleVersion)', 'Cohort Grandfathering (CFBundleVersion)')}</strong><br/>
+          • ${L('소모성 전술 아이템 0% (FairPlaySeal 준수)', 'Zero P2W tactical consumables')}<br/>
+          • ${L('S2 서포터(부산+BYOK) → Brain Lab 자동 무료', 'S2 Supporters → Brain Lab auto-FREE')}<br/>
+          • ${L('S3 유료 구매자 → 오프라인 영구 + 90일 서버 패스', 'S3 Paid buyers → Permanent offline + 90d server pass')}
+        </div>
+      </div>`;
+  }
+}
+
+// === RENDER iPAD ===
+function renderIpad() {
+  const tabs = [
+    ['split', L('68/32 맵 + 수사관 인스펙터', '68/32 Map + Inspector Split')],
+    ['tabletop', L('카페 원탁 Pass-and-Play (Watch 연동)', 'Flat Tabletop + Watch Visor')]
+  ];
+  document.getElementById('ipadTabs').innerHTML = tabs.map(([k, lbl]) =>
+    `<button class="${ipadTab===k?'active':''}" onclick="ipadTab='${k}'; renderIpad();">${lbl}</button>`
+  ).join('');
+
+  const scr = document.getElementById('ipadScreen');
+  if (ipadTab === 'split') {
+    scr.innerHTML = `
+      <div class="ip-topbar" style="height:40px; font-size:11px;">
+        <div>
+          <strong style="color:var(--gold);">🕵️ BOKKI TRAIN · ${L('대구 100역', 'Daegu 100')}</strong>
+          <span style="margin-left:8px; color:var(--sub);">T8/24 · 📍 #5 ${L('반월당 목격', 'Banwoldang Sighting')}</span>
+        </div>
+        <div style="display:flex; gap:6px; align-items:center;">
+          <button class="sbtn ${ipadNarrowMode?'cyan':''}" style="font-size:9px; padding:2px 6px;" onclick="ipadNarrowMode=!ipadNarrowMode; renderIpad();">
+            ${ipadNarrowMode ? L('↔ ≤678pt 단일 열', '↔ ≤678pt Single Col') : L('↔ 68/32 와이드', '↔ 68/32 Wide')}
+          </button>
+          <span style="border:1px solid var(--ok); color:var(--ok); padding:2px 6px; font-size:9.5px;">⌚ ${L('iPhone→Watch 바이저', 'iPhone→Watch Visor')}</span>
+          <span style="border:1px solid var(--phm); color:var(--phm); padding:2px 6px; font-size:9.5px;">🤖 Gemini + Claude + GPT</span>
+        </div>
+      </div>
+      <div class="ipad-split ${ipadNarrowMode?'narrow-col':''}">
+        <div class="map-canvas-box" style="position:relative;">
+          ${daeguMiniSVG(false)}
+          <div style="position:absolute; left:12px; bottom:10px; display:flex; gap:5px;">
+            <button class="sbtn">✏️ ${L('3색 분필판', '3-Color Chalk')}</button>
+            <button class="sbtn ok">📋 ${L('작전 입안 GO ▶', 'Stage Plan GO ▶')}</button>
+            <button class="sbtn cyan">🧪 F1</button>
+          </div>
+        </div>
+        <div class="ipad-inspector">
+          <div class="px-card paper" style="padding:6px;">
+            <div style="font-size:9.5px; font-weight:900; display:flex; justify-content:space-between; margin-bottom:4px;">
+              <span>📓 ${L('24슬롯 운행 기록표', '24-Slot Transit Log')}</span>
+              <span style="color:#b91c1c;">${L('다음 목격 13T', 'Next T13')}</span>
+            </div>
+            <div class="log-mini-grid">
+              ${Array.from({length:24}, (_,i) => {
+                const s = i+1, rev = [3,8,13,18,24].includes(s);
+                const fills = ['🚕','🚌','#12','🖤','🚕','🚇','🖤','#5'];
+                return `<div class="lcell ${rev?'rev':''} ${s<=8?'hit':''}">${s<=8?fills[i]:(rev?s+'★':s)}</div>`;
+              }).join('')}
+            </div>
+          </div>
+          <div class="px-card" style="padding:6px; font-size:9.5px;">
+            <div style="font-weight:900; color:var(--gold); margin-bottom:4px;">🚔 ${L('수사대 & 티켓 보존', 'Squad & Conservation')}</div>
+            <div style="display:flex; justify-content:space-between; margin-bottom:3px;"><span style="color:#f43f5e;">● D1 ${L('나','Me')}</span><span>🚕9 🚌7 🚇4</span></div>
+            <div style="display:flex; justify-content:space-between; margin-bottom:3px;"><span style="color:#06b6d4;">● D2 Gemini</span><span>🚕8 🚌8 🚇3</span></div>
+            <div style="display:flex; justify-content:space-between; margin-bottom:4px;"><span style="color:#10b981;">● D3 Claude</span><span>🚕9 🚌6 🚇4</span></div>
+            <div style="border-top:1px dashed var(--bdr); padding-top:4px; color:var(--phm); font-weight:800;">
+              🎩 ${L('괴도 K:', 'Phantom K:')} 🚕6 🚌5 🚇4 🖤3 ⚡2
+            </div>
+          </div>
+          <div class="px-card phm" style="padding:6px; font-size:9px; line-height:1.4; flex:1;">
+            <div style="font-weight:900; color:var(--phm); margin-bottom:3px;">📻 ${L('실시간 멀티 AI 무전', 'Live Multi-AI Radio')}</div>
+            <div><strong style="color:var(--cyan);">D2(Gemini):</strong> ${L('반월당 1호선 봉쇄 중', 'Sealing L1 Banwoldang')}</div>
+            <div><strong style="color:#fb923c;">D3(Claude):</strong> ${L('칠성교 회랑 출구 선점', 'Blocking Sincheon dock')}</div>
+            <div style="color:#e9d5ff; margin-top:3px;"><strong>🎩 K(Pro):</strong> ${L('"신천대로 바람이 좋군요..."', '"Nice breeze by Sincheon..."')}</div>
+          </div>
+        </div>
+      </div>`;
+  } else {
+    scr.innerHTML = `
+      <div class="ip-topbar" style="height:40px; font-size:10.5px;">
+        <span style="color:var(--gold);">☕ ${L('iPad 평면 원탁 Pass-and-Play (2~6인)', 'iPad Flat Tabletop Pass-and-Play (2–6P)')}</span>
+        <div style="display:flex; gap:6px; align-items:center;">
+          <button class="sbtn ${ipadWatchPaired?'ok':''}" style="font-size:9.5px;" onclick="ipadWatchPaired=!ipadWatchPaired; ipadCurtainPeeking=false; renderIpad();">
+            ⌚ ${ipadWatchPaired ? L('Watch 바이저 ON (커튼 불필요!)', 'Watch Visor ON (Zero Curtain!)') : L('Watch 없음 (0.4s 커튼 모드)', 'No Watch (0.4s Curtain)')}
+          </button>
+        </div>
+      </div>
+      <div style="flex:1; display:flex; flex-direction:column; position:relative; overflow:hidden;">
+        <!-- Inverted top detective bar (180 deg facing opposite player!) -->
+        <div style="padding:5px 12px; background:var(--bg2); border-bottom:2px solid #05070c; transform:rotate(180deg); font-size:9.5px; display:flex; justify-content:space-between;">
+          <span>🚔 D3·D4 ${L('맞은편 수사대 조작 바 (180° 반전)', 'Opposite Squad Controls (180° Flipped)')}</span>
+          <span style="color:var(--gold);">T8/24 · 📍 #5</span>
+        </div>
+        <div class="map-canvas-box" style="position:relative;">
+          ${daeguMiniSVG(false)}
+          ${ipadWatchPaired ? `
+            <div style="position:absolute; top:12px; right:14px; background:rgba(6,78,59,0.95); border:2px solid var(--ok); padding:6px 10px; font-size:10px; color:#d1fae5; box-shadow:4px 4px 0 #000;">
+              <strong>⌚ ${L('iPhone 판정기 + Watch 비밀 바이저 작동 중!', 'iPhone Judge + Watch Visor Active!')}</strong><br/>
+              ${L('페어링 iPhone이 비밀 판정(WCSession↔Watch) · iPad엔 Bonjour TLS로 공개 투영만 수신 (TN3135 준수)!', 'Paired iPhone judges secretly (WCSession↔Watch); iPad gets public projection ONLY via Bonjour TLS (TN3135)!')}
+            </div>` : (!ipadCurtainPeeking ? `
+            <div class="tabletop-curtain">
+              <div style="font-size:32px;">🔒</div>
+              <div style="font-size:14px; font-weight:900; color:var(--gold);">${L('TOP SECRET · 괴도 K 비밀 턴', 'TOP SECRET · PHANTOM K TURN')}</div>
+              <div style="font-size:11px; color:var(--muted); max-width:410px;">
+                ${L('수사대는 화면에서 눈을 떼 주세요. 괴도 K만 한 손가락으로 0.4초 길게 누르는 동안에만 열립니다(손을 떼거나 2번째 터치/화면전환 시 즉시 잠금!).', 'Detectives look away! Hold single finger 0.4s to peek — releasing, multi-touch, or app blur instantly re-locks!')}
+              </div>
+              <button class="sbtn phm" id="btnHoldPeek" style="padding:10px 18px; touch-action:none;" onpointerdown="startTabletopHold(event)" onpointerleave="cancelTabletopHold()">
+                ${ipadHoldProgress ? L('⏳ 0.4초 유지 중...', '⏳ Holding 0.4s...') : L('👆 0.4초 길게 누르고 유지하여 보기', '👆 Press & Hold 0.4s to Peek')}
+              </button>
+            </div>` : `
+            <div style="position:absolute; top:12px; left:50%; transform:translateX(-50%); background:rgba(109,40,217,0.95); border:2px solid var(--gold); padding:6px 12px; font-size:10px;">
+              🎩 ${L('괴도 K 시야 열림 — 손을 떼면 즉시 가림 & 초점 초기화!', 'Phantom K Peek Active — Release to instant shutter & reset!')}
+            </div>`)}
+        </div>
+        <div style="padding:5px 12px; background:var(--bg2); border-top:2px solid #05070c; font-size:9.5px; display:flex; justify-content:space-between;">
+          <span>🚔 D1·D2 ${L('앞쪽 수사대 조작 바', 'Near Squad Controls')}</span>
+          <span style="color:var(--cyan);">iPhone(WCSession↔Watch) → iPad Bonjour TLS</span>
+        </div>
+      </div>`;
+  }
+}
+
+// === RENDER APPLE WATCH ===
+function renderWatch() {
+  const tabs = [
+    ['visor', L('1. 비밀 바이저', '1. Visor')],
+    ['heartbeat', L('2. 심박 레이더', '2. Heartbeat')],
+    ['async', L('3. 비동기/무전', '3. Async')],
+    ['quiz', L('4. 15초 추리', '4. 15s Quiz')]
+  ];
+  document.getElementById('watchTabs').innerHTML = tabs.map(([k, lbl]) =>
+    `<button class="${wTab===k?'active':''}" onclick="wTab='${k}'; wCommittedMsg=null; renderWatch();">${lbl}</button>`
+  ).join('');
+
+  const scr = document.getElementById('watchScreen');
+  scr.classList.toggle('dimmed', wDimmed);
+  document.getElementById('crownUp').disabled = wDimmed;
+  document.getElementById('crownDown').disabled = wDimmed;
+
+  // ISSUE-033: When wrist dropped (`isLuminanceReduced`), UNMOUNT sensitive coordinate DOM completely (NOT just CSS blur)!
+  if (wDimmed && (wTab === 'visor' || wTab === 'heartbeat')) {
+    scr.classList.remove('dimmed');
+    scr.innerHTML = `
+      <div style="flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; text-align:center; background:#02040a; border:2px dashed #334155;">
+        <div style="font-size:28px;">🔒</div>
+        <div style="font-size:11px; font-weight:900; color:var(--gold);">${L('비밀 바이저 잠금', 'PRIVACY SHIELD')}</div>
+        <div style="font-size:8.5px; color:var(--muted); padding:0 8px; line-height:1.35;">
+          ${L('민감 좌표 뷰 완전 제거됨<br/>손목을 들어 다시 잠금 해제', 'Sensitive view unmounted<br/>Raise wrist to unlock')}
+        </div>
+      </div>`;
+    return;
+  }
+
+  if (wTab === 'visor') {
+    const mv = VISOR_MOVES[wCrownIdx % VISOR_MOVES.length];
+    if (!mv.modes.includes(wSelectedTicket)) wSelectedTicket = mv.modes[0];
+    scr.innerHTML = `
+      <div style="display:flex; justify-content:space-between; font-size:9px; color:var(--phm); font-weight:900;">
+        <span>🎩 K @ #5</span>
+        <span style="color:var(--gold);">T9/24</span>
+      </div>
+      <div style="margin:6px 0 4px; background:var(--bg2); border:2px solid var(--gold); padding:6px; text-align:center;">
+        <div style="font-size:8.5px; color:var(--muted);">⟳ Crown (${wCrownIdx+1}/${VISOR_MOVES.length})</div>
+        <div style="font-size:13px; font-weight:900; color:var(--text); margin-top:2px;">#${mv.id} ${L(mv.ko, mv.en)}</div>
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:4px; margin-bottom:6px;">
+        ${mv.modes.map(m => {
+          const ic = { taxi:'🚕', bus:'🚌', subway:'🚇', shadow:'🖤' }[m];
+          return `<button class="w-chip ${wSelectedTicket===m?'act':''}" onclick="wSelectedTicket='${m}'; wSendState='idle'; wCommittedMsg=null; renderWatch();">${ic} ${m==='shadow'?L('암행','Shadow'):m.toUpperCase()}</button>`;
+        }).join('')}
+      </div>
+      <button class="w-chip ${wSendState==='pending'?'act':'ok'}" style="width:100%; margin-top:auto;" ${wSendState==='pending'?'disabled':''} onclick="triggerWatchCommit(${mv.id})">
+        ${wSendState==='pending' ? L('⏳ iPhone 중계 중...', '⏳ Relaying...') : L('확정 전송 (ACK 대기) ▶', 'Confirm Move (ACK) ▶')}
+      </button>
+      ${wCommittedMsg ? `<div style="font-size:8px; color:${wSendState==='ack'?'var(--ok)':'var(--gold)'}; text-align:center; margin-top:4px; font-weight:800;">${wCommittedMsg}</div>` : ''}`;
+  } else if (wTab === 'heartbeat') {
+    scr.innerHTML = `
+      <div style="display:flex; justify-content:space-between; font-size:9px; color:var(--sub); font-weight:900;">
+        <span>⚠️ DANGER</span><span>TAPTIC</span>
+      </div>
+      <div class="hb-circle">💓</div>
+      <div style="text-align:center; font-size:13px; font-weight:900; color:#fecaca;">
+        ${L('형사 1칸 초근접!', '1 HOP AWAY!')}
+      </div>
+      <div style="text-align:center; font-size:9px; color:var(--muted); margin-top:4px; line-height:1.35;">
+        ${L('손목 심박 진동 3연타<br/>(역 번호 미노출 · 엿보기 0%)', 'Lub-dub wrist pulse ×3<br/>(Zero coordinate leak!)')}
+      </div>
+      <button class="w-chip phm" style="width:100%; margin-top:auto;" onclick="wTab='visor'; renderWatch();">${L('즉시 탈출 선택 ▶', 'Escape Now ▶')}</button>`;
+  } else if (wTab === 'async') {
+    scr.innerHTML = `
+      <div style="display:flex; justify-content:space-between; font-size:9px; color:var(--gold); font-weight:900;">
+        <span>📍 T13 YOUR TURN</span><span>4h 12m</span>
+      </div>
+      <div style="background:var(--bg2); border:1px solid var(--bdr); padding:5px; margin:5px 0; font-size:9.5px; line-height:1.35;">
+        <strong style="color:var(--cyan);">🚇 ${L('대구 · #5 반월당 목격', 'Daegu · #5 Sighting')}</strong><br/>
+        <span style="color:var(--muted); font-size:8.5px;">${L('Gemini: "신천대로로 빠질까요?"', 'Gemini: "Sincheon Corridor?"')}</span>
+      </div>
+      <div style="font-size:8.5px; color:var(--gold); font-weight:800; margin-bottom:3px;">${L('1탭 느와르 도발 무전:', '1-Tap Noir Radio Taunt:')}</div>
+      <div style="display:flex; flex-direction:column; gap:4px;">
+        <button class="w-chip" onclick="wTauntSent=L('📻 무전 송신: 신천대로 봉쇄!', '📻 Sent: Corridor sealed!'); renderWatch();">💨 ${L('신천대로 봉쇄 끝났다', 'Corridor is sealed')}</button>
+        <button class="w-chip" onclick="wTauntSent=L('📻 무전 송신: 막차 끝났다!', '📻 Sent: Last train gone!'); renderWatch();">🚇 ${L('막차 끊겼다, 나와라', 'Last train is gone')}</button>
+      </div>
+      ${wTauntSent ? `<div style="font-size:8.5px; color:var(--ok); text-align:center; margin-top:auto; font-weight:800;">${wTauntSent}</div>` : ''}`;
+  } else {
+    scr.innerHTML = `
+      <div style="display:flex; justify-content:space-between; font-size:9px; color:var(--cyan); font-weight:900;">
+        <span>⚡ ${L('15초 추리','15s FLASH')}</span><span>🔥 14d</span>
+      </div>
+      <div style="font-size:9.5px; text-align:center; margin:5px 0; line-height:1.35;">
+        ${L('반월당 출발:<br/><strong>1🚕 → 2🚇 → 어디?</strong>', 'From Banwoldang:<br/><strong>1🚕 → 2🚇 → Where?</strong>')}
+      </div>
+      <div style="display:flex; flex-direction:column; gap:4px; margin-top:2px;">
+        <button class="w-chip ${wQuizAnswer===1?'ok':''}" onclick="wQuizAnswer=1; renderWatch();">#1 ${L('대구역 (L1)', 'Daegu Stn (L1)')}</button>
+        <button class="w-chip ${wQuizAnswer===8?'red':''}" onclick="wQuizAnswer=8; renderWatch();">#8 ${L('계산성당 (🚕만)', 'Gyesan (🚕 only)')}</button>
+        <button class="w-chip ${wQuizAnswer===10?'red':''}" onclick="wQuizAnswer=10; renderWatch();">#10 ${L('수성교 (🚌)', 'Suseong (🚌)')}</button>
+      </div>
+      <div style="text-align:center; margin-top:auto; font-size:9.5px; font-weight:900; color:${wQuizAnswer===1?'var(--ok)':'var(--sub)'};">
+        ${wQuizAnswer===1 ? '🚨 ARRESTED! +1 🔥' : (wQuizAnswer ? L('❌ 지하철 연결 역을 찾으세요!', '❌ Needs Subway!') : L('3지선다 1탭 정답!', 'Tap 1 of 3!'))}
+      </div>`;
+  }
+}
+
+function setIpTab(k) { ipTab = k; renderIphone(); }
+
+function applyDeviceView() {
+  document.getElementById('colIphone').classList.toggle('hidden', deviceView !== 'all' && deviceView !== 'iphone');
+  document.getElementById('colWatch').classList.toggle('hidden', deviceView !== 'all' && deviceView !== 'watch');
+  document.getElementById('colIpad').classList.toggle('hidden', deviceView !== 'all' && deviceView !== 'ipad');
+  ['viewAll','viewIphone','viewIpad','viewWatch'].forEach(id => document.getElementById(id).classList.remove('active'));
+  const map = { all:'viewAll', iphone:'viewIphone', ipad:'viewIpad', watch:'viewWatch' };
+  document.getElementById(map[deviceView]).classList.add('active');
+}
+
+function renderAll() {
+  document.documentElement.lang = lang;
+  document.getElementById('btnLangToggle').textContent = lang === 'en' ? '🌐 한국어' : '🌐 EN';
+  document.getElementById('studioMainTitle').textContent = L('🕵️ BOKKI TRAIN — UI/UX 프레임 스튜디오', '🕵️ BOKKI TRAIN — UI/UX Wireframe Studio');
+  document.getElementById('studioSubTag').textContent = L('iPhone · iPad · Apple Watch · IP 클린 v3.0', 'iPhone · iPad · Apple Watch · IP-Clean v3.0');
+  document.getElementById('ipadDeviceTitle').textContent = L('📲 iPad Pro 13" (1194×834pt · Split & 원탁)', '📲 iPad Pro 13" (1194×834pt · Split & Tabletop)');
+  document.getElementById('viewAll').textContent = L('🖥️ 3기기 동시 보기', '🖥️ All 3 Devices');
+  document.getElementById('crownLbl').innerHTML = L('CROWN<br/>스크롤', 'CROWN<br/>SCROLL');
+  document.getElementById('btnWristDrop').innerHTML = wDimmed ? L('☀️ 손목<br/>들기', '☀️ Raise<br/>Wrist') : L('👁️ 손목<br/>내림', '👁️ Wrist<br/>Drop');
+  document.getElementById('watchArchNote').innerHTML = L(
+    'Apple TN3135 준수: iPhone 비밀 판정(<code>WCSession</code>↔Watch)<br/>iPad 원탁: 인증된 iPhone→iPad Bonjour TLS 공개 투영 전용 (Stage 4 온라인은 Watch HTTPS REST)',
+    'Apple TN3135 Compliant: Paired iPhone judges secretly (<code>WCSession</code>↔Watch)<br/>iPad Tabletop: iPhone→iPad Bonjour TLS Public Projection ONLY (Stage 4 Online: Watch HTTPS REST)'
+  );
+  document.getElementById('specFooter').innerHTML = L(
+    '<strong>📐 UI/UX 핵심 검증 포인트 (외부 감사 41건 반영):</strong> (1) <strong>iPhone 393×852</strong>: 엄지 존 124pt + 합법 후보 우선 <code>2× Radial Loupe</code> + Stage 1 순수 무료 홈(상점 0) · (2) <strong>iPad 1194×834</strong>: 가로 68/32(<code>≤678pt</code> 단일 열 전환) + 카페 원탁 진짜 <code>0.4s Hold-to-Peek</code>(손 떼면 즉시 잠금) / iPhone 중계 Watch 바이저 · (3) <strong>Apple Watch 205×251</strong>: TN3135 준수 <code>WCSession</code> + 손목 내림 시 <strong>민감 DOM 완전 제거</strong> + 전송/ACK 분리 · (4) <strong>IP 클린 &amp; KO/EN 전용</strong>.',
+    '<strong>📐 UI/UX Architecture Highlights (41-Issue Audit Hardened):</strong> (1) <strong>iPhone 393×852</strong>: 124pt thumb dock + legal-first <code>2× Hub Loupe</code> + Stage 1 zero-store home · (2) <strong>iPad 1194×834</strong>: 68/32 adaptive split (<code>≤678pt</code> single col) + true single-pointer <code>0.4s Hold-to-Peek</code> / iPhone-relayed Watch Visor · (3) <strong>Apple Watch 205×251</strong>: TN3135 <code>WCSession</code> + DOM-unmounted privacy shield + explicit Sending→ACK · (4) <strong>IP-Clean KO/EN Only</strong>.'
+  );
+  applyDeviceView();
+  renderIphone();
+  renderIpad();
+  renderWatch();
+}
+
+document.getElementById('viewAll').onclick = () => { deviceView = 'all'; applyDeviceView(); };
+document.getElementById('viewIphone').onclick = () => { deviceView = 'iphone'; applyDeviceView(); };
+document.getElementById('viewIpad').onclick = () => { deviceView = 'ipad'; applyDeviceView(); };
+document.getElementById('viewWatch').onclick = () => { deviceView = 'watch'; applyDeviceView(); };
+document.getElementById('btnLangToggle').onclick = () => { lang = (lang === 'ko' ? 'en' : 'ko'); renderAll(); };
+document.getElementById('btnLutCycle').onclick = () => {
+  lutIdx = (lutIdx + 1) % 3;
+  document.body.className = lutIdx === 1 ? 'lut-crimson' : (lutIdx === 2 ? 'lut-cb' : '');
+  document.getElementById('btnLutCycle').textContent = `🎨 ${LUT_NAMES[lutIdx]}`;
+};
+document.getElementById('crownUp').onclick = () => { wCrownIdx = (wCrownIdx - 1 + VISOR_MOVES.length) % VISOR_MOVES.length; wCommittedMsg = null; renderWatch(); };
+document.getElementById('crownDown').onclick = () => { wCrownIdx = (wCrownIdx + 1) % VISOR_MOVES.length; wCommittedMsg = null; renderWatch(); };
+document.getElementById('btnWristDrop').onclick = () => { wDimmed = !wDimmed; renderAll(); };
+
+renderAll();
+</script>
+</body>
+</html>
