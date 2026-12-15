@@ -622,7 +622,14 @@ public struct MatchView: View {
                                 vm.selectOrFocusPoliceUnit(unit)
                             } label: {
                                 HStack(spacing: 5) {
-                                    PixelSpriteView(.pawns, col: PixelSpriteStore.shared.pawnCol(for: unit), row: isSelected ? 1 : 0, width: 15, height: 20)
+                                    let unitAccent = NoirColor.unitColor(index: unit.index, role: unit.role)
+                                    ZStack {
+                                        Circle()
+                                            .fill(unitAccent.opacity(0.24))
+                                            .overlay(Circle().stroke(isSelected ? Color(hex: palette.legalHex) : unitAccent, lineWidth: 1.4))
+                                        PixelSpriteView(.pawns, col: PixelSpriteStore.shared.pawnCol(for: unit), row: isSelected ? 1 : 0, width: 18, height: 24)
+                                    }
+                                    .frame(width: 26, height: 26)
                                     VStack(alignment: .leading, spacing: 1) {
                                         HStack(spacing: 3) {
                                             Text("\(unit.id) #\(unit.node)")
@@ -1020,7 +1027,14 @@ public struct MatchView: View {
                         vm.selectOrFocusPoliceUnit(unit)
                     } label: {
                         HStack(spacing: 3) {
-                            PixelSpriteView(.pawns, col: PixelSpriteStore.shared.pawnCol(for: unit), row: isSelected ? 1 : 0, width: 13, height: 18)
+                            let unitAccent = NoirColor.unitColor(index: unit.index, role: unit.role)
+                            ZStack {
+                                Circle()
+                                    .fill(unitAccent.opacity(0.26))
+                                    .overlay(Circle().stroke(isSelected ? Color(hex: palette.legalHex) : unitAccent, lineWidth: 1.3))
+                                PixelSpriteView(.pawns, col: PixelSpriteStore.shared.pawnCol(for: unit), row: isSelected ? 1 : 0, width: 14, height: 18)
+                            }
+                            .frame(width: 19, height: 19)
                             VStack(alignment: .leading, spacing: 1) {
                                 HStack(spacing: 2) {
                                     Text("\(unit.id)#\(unit.node)")

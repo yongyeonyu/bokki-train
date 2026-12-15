@@ -220,57 +220,160 @@ def build_station_badges():
 # -----------------------------------------------------------------------------
 # 3. PAWNS SHEET (8 units x 2 idle frames, 24x32 cells -> 192x64)
 # -----------------------------------------------------------------------------
+def add_rim_highlight(cell, rim_color):
+    """Adds a subtle 1px top/side luminous rim outside dark outline for instant separation on dark noir maps."""
+    w, h = cell.size
+    src = cell.load()
+    out = cell.copy()
+    dst = out.load()
+    for y in range(h - 7):  # Rim around hat, shoulders & coat/cape (not feet/shadow)
+        for x in range(w):
+            if src[x, y][3] == 0:
+                # Top or side edge adjacent to opaque silhouette
+                for dx, dy in [(0, 1), (-1, 0), (1, 0)]:
+                    nx, ny = x + dx, y + dy
+                    if 0 <= nx < w and 0 <= ny < h - 7 and src[nx, ny][3] > 200:
+                        dst[x, y] = rim_color
+                        break
+    return out
+
+def brighten(rgba, amount=48):
+    r, g, b, a = rgba
+    return (min(255, r + amount), min(255, g + amount), min(255, b + amount), a)
+
+def darken(rgba, amount=42):
+    r, g, b, a = rgba
+    return (max(0, r - amount), max(0, g - amount), max(0, b - amount), a)
+
 def draw_pawn(coat_color, hat_color, is_mrx=False, is_bobby=False, frame=0):
     cell = Image.new("RGBA", (24, 32), PAL["clear"])
     d = ImageDraw.Draw(cell)
     bob = -1 if frame == 1 else 0
-    # Ground shadow
-    d.ellipse([5, 26, 18, 30], fill=(11, 15, 26, 170))
-    # Legs / boots
-    d.rectangle([8, 22 + bob, 10, 27], fill=PAL["bg2"])
-    d.rectangle([13, 22 + bob, 15, 27], fill=PAL["bg2"])
-    # Trench coat torso
-    d.polygon([(7, 13 + bob), (16, 13 + bob), (18, 23 + bob), (5, 23 + bob)], fill=coat_color)
-    # Coat lapel / collar highlight
-    d.line([(11, 14 + bob), (11, 22 + bob)], fill=PAL["bg0"])
-    d.point((9, 15 + bob), fill=PAL["cream"])
-    d.point((14, 15 + bob), fill=PAL["cream"])
-    # Face / head
+    coat_hi = brighten(coat_color, 55)
+    coat_lo = darken(coat_color, 45)
+    hat_hi = brighten(hat_color, 55)
+
+    # Subtle ground shadow
+    d.ellipse([6, 27, 17, 30], fill=(8, 12, 22, 165))
+
     if is_mrx:
-        d.rectangle([8, 7 + bob, 15, 13 + bob], fill=PAL["bg0"])
-        # Glowing violet/crimson detective-noir eyes
-        eye_c = PAL["gold"] if frame == 1 else PAL["mrx"]
+        # ICONIC PHANTOM K: Tall Phantom Top-Hat + Glowing Gold Eyes + Neon-Violet Flared Cape!
+        cape_outer = hex_rgba("#3B0764")   # Deep royal violet cloak (NOT background black!)
+        cape_mid   = hex_rgba("#6D28D9")   # Vivid phantom violet body
+        cape_inner = hex_rgba("#E879F9")   # Luminous neon-magenta cape lining
+        cape_edge  = hex_rgba("#F5D0FE")   # Crisp lavender-white shoulder & collar flare
+        crimson    = hex_rgba("#F43F5E")   # Signature crimson-gold hatband & cravat
+
+        # Boots
+        d.rectangle([8, 24 + bob, 10, 28], fill=hex_rgba("#1E1B4B"))
+        d.rectangle([13, 24 + bob, 15, 28], fill=hex_rgba("#1E1B4B"))
+
+        # Dramatic flared phantom cape (wider silhouette in active frame 1!)
+        flare = 1 if frame == 1 else 0
+        d.polygon([
+            (6 - flare, 13 + bob), (17 + flare, 13 + bob),
+            (20 + flare, 24 + bob), (3 - flare, 24 + bob)
+        ], fill=cape_outer)
+        # Luminous inner magenta cape panels + violet suit center
+        d.polygon([
+            (7, 14 + bob), (16, 14 + bob),
+            (18 + flare, 23 + bob), (5 - flare, 23 + bob)
+        ], fill=cape_mid)
+        # Bright neon-magenta cape lapels & collar flare
+        d.line([(6 - flare, 14 + bob), (4 - flare, 23 + bob)], fill=cape_inner)
+        d.line([(17 + flare, 14 + bob), (19 + flare, 23 + bob)], fill=cape_inner)
+        # High upturned phantom collar
+        d.polygon([(5, 11 + bob), (8, 13 + bob), (6, 15 + bob)], fill=cape_inner)
+        d.polygon([(18, 11 + bob), (15, 13 + bob), (17, 15 + bob)], fill=cape_inner)
+        # Crisp white shirt V + crimson-gold Phantom cravat jewel
+        d.polygon([(10, 14 + bob), (13, 14 + bob), (12, 18 + bob), (11, 18 + bob)], fill=PAL["white"])
+        d.rectangle([11, 15 + bob, 12, 17 + bob], fill=crimson)
+        d.point((11, 15 + bob), fill=PAL["gold"])
+
+        # Masked shadow face + bright glowing golden phantom eyes
+        d.rectangle([8, 8 + bob, 15, 13 + bob], fill=hex_rgba("#170B2B"))
+        # Domino mask highlight
+        d.line([(8, 10 + bob), (15, 10 + bob)], fill=hex_rgba("#4C1D95"))
+        eye_c = PAL["white"] if frame == 1 else PAL["gold"]
         d.rectangle([9, 10 + bob, 10, 10 + bob], fill=eye_c)
         d.rectangle([13, 10 + bob, 14, 10 + bob], fill=eye_c)
-    else:
-        d.rectangle([8, 8 + bob, 15, 13 + bob], fill=PAL["skin"])
-        d.point((10, 10 + bob), fill=PAL["bg0"])
-        d.point((13, 10 + bob), fill=PAL["bg0"])
-    # Hat (Fedora / Police Patrol Cap)
+        d.point((9, 10 + bob), fill=PAL["gold"])
+        d.point((14, 10 + bob), fill=PAL["gold"])
+
+        # Iconic Tall Phantom Top-Hat / Fedora with bright crimson + gold band
+        d.rectangle([4, 7 + bob, 19, 8 + bob], fill=cape_mid)       # Wide brim
+        d.line([(5, 7 + bob), (18, 7 + bob)], fill=cape_edge)      # Brim top glint
+        d.rectangle([7, 2 + bob, 16, 6 + bob], fill=cape_outer)    # Tall crown
+        d.rectangle([8, 2 + bob, 15, 3 + bob], fill=cape_mid)      # Crown highlight
+        d.line([(7, 6 + bob), (16, 6 + bob)], fill=crimson)        # Crimson band
+        d.rectangle([10, 5 + bob, 13, 6 + bob], fill=PAL["gold"])  # Gold buckle
+
+        outlined = outline_sprite(cell, outline_color=hex_rgba("#090412"))
+        rim = hex_rgba("#F0ABFC", 235) if frame == 1 else hex_rgba("#E879F9", 210)
+        return add_rim_highlight(outlined, rim)
+
+    # Legs / boots
+    d.rectangle([8, 23 + bob, 10, 27], fill=PAL["bg1"])
+    d.rectangle([13, 23 + bob, 15, 27], fill=PAL["bg1"])
+
+    # Trench coat / Patrol uniform torso with 3-tone 16-bit shading
+    d.polygon([(6, 13 + bob), (17, 13 + bob), (19, 24 + bob), (4, 24 + bob)], fill=coat_color)
+    # Shoulder specular highlight + hem shadow
+    d.line([(7, 13 + bob), (16, 13 + bob)], fill=coat_hi)
+    d.line([(5, 23 + bob), (18, 23 + bob)], fill=coat_lo)
+    d.line([(18, 15 + bob), (19, 23 + bob)], fill=coat_lo)
+
+    # Crisp white shirt collar + dark tie + golden detective/police chest badge!
+    d.polygon([(10, 13 + bob), (13, 13 + bob), (12, 17 + bob), (11, 17 + bob)], fill=PAL["white"])
+    d.line([(11, 14 + bob), (11, 22 + bob)], fill=PAL["bg0"])
+    d.rectangle([14, 15 + bob, 15, 16 + bob], fill=PAL["gold"])   # Gleaming badge
+    d.point((8, 15 + bob), fill=PAL["white"])                     # Lapel glint
+    if frame == 1:
+        # Active frame: gleaming gold lantern/lens glint at side
+        d.rectangle([17, 16 + bob, 19, 18 + bob], fill=PAL["gold"])
+        d.point((18, 17 + bob), fill=PAL["white"])
+
+    # Expressive face / head with chin shadow
+    d.rectangle([8, 8 + bob, 15, 13 + bob], fill=PAL["skin"])
+    d.line([(8, 13 + bob), (15, 13 + bob)], fill=PAL["skinD"])
+    d.rectangle([9, 10 + bob, 10, 11 + bob], fill=PAL["bg0"])
+    d.rectangle([13, 10 + bob, 14, 11 + bob], fill=PAL["bg0"])
+    d.point((9, 10 + bob), fill=PAL["white"])   # Eye catchlight
+    d.point((13, 10 + bob), fill=PAL["white"])
+
+    # Hat (Police Peaked Cap vs Noir Detective Fedora)
     if is_bobby:
-        d.rectangle([7, 4 + bob, 16, 7 + bob], fill=hat_color)
-        d.rectangle([6, 7 + bob, 17, 8 + bob], fill=PAL["bg2"])
-        d.rectangle([11, 5 + bob, 12, 6 + bob], fill=PAL["gold"])  # Police badge
+        d.rectangle([6, 4 + bob, 17, 7 + bob], fill=hat_color)
+        d.line([(7, 4 + bob), (16, 4 + bob)], fill=hat_hi)
+        d.rectangle([5, 7 + bob, 18, 8 + bob], fill=PAL["bg1"])     # Dark visor
+        d.rectangle([11, 5 + bob, 12, 6 + bob], fill=PAL["gold"])   # Gold police emblem
+        d.line([(6, 13 + bob), (8, 13 + bob)], fill=PAL["white"])   # White epaulets
+        d.line([(15, 13 + bob), (17, 13 + bob)], fill=PAL["white"])
     else:
-        d.rectangle([5, 7 + bob, 18, 8 + bob], fill=hat_color)  # Fedora brim
-        d.rectangle([7, 4 + bob, 16, 6 + bob], fill=hat_color)  # Crown
-        d.line([(7, 6 + bob), (16, 6 + bob)], fill=PAL["gold"] if is_mrx else PAL["cream"])
-    if is_mrx and frame == 1:
-        # Reveal spotlight halo
-        d.ellipse([2, 1, 21, 30], outline=PAL["gold"])
-    return outline_sprite(cell)
+        d.rectangle([4, 7 + bob, 19, 8 + bob], fill=hat_color)      # Wide Fedora brim
+        d.line([(5, 7 + bob), (18, 7 + bob)], fill=hat_hi)          # Brim highlight
+        d.rectangle([7, 3 + bob, 16, 6 + bob], fill=hat_color)      # Crown
+        d.line([(8, 3 + bob), (15, 3 + bob)], fill=hat_hi)          # Crown top glint
+        d.line([(7, 6 + bob), (16, 6 + bob)], fill=PAL["white"])    # Crisp white hatband
+
+    outlined = outline_sprite(cell, outline_color=PAL["bg0"])
+    rim_c = PAL["gold"] if frame == 1 else hex_rgba("#F8FAFC", 205)
+    return add_rim_highlight(outlined, rim_c)
 
 def build_pawns():
     sheet = Image.new("RGBA", (24 * 8, 32 * 2), PAL["clear"])
+    patrol_coat = hex_rgba("#60A5FA")  # Crisp visible Police Sky-Steel
+    patrol_cap  = hex_rgba("#3B82F6")
+    patrol_cap2 = hex_rgba("#93C5FD")
     specs = [
         (PAL["d1"], PAL["d1"], False, False),
         (PAL["d2"], PAL["d2"], False, False),
         (PAL["d3"], PAL["d3"], False, False),
         (PAL["d4"], PAL["d4"], False, False),
         (PAL["d5"], PAL["d5"], False, False),
-        (PAL["bobby"], PAL["w2"], False, True),
-        (PAL["bobby"], PAL["w1"], False, True),
-        (PAL["bg2"], PAL["bg1"], True, False),
+        (patrol_coat, patrol_cap, False, True),
+        (patrol_coat, patrol_cap2, False, True),
+        (PAL["mrx"], PAL["mrx"], True, False),
     ]
     for row in range(2):
         for col, (coat, hat, is_mrx, is_bobby) in enumerate(specs):

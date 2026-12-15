@@ -121,8 +121,18 @@ public final class DaeguNoirMapScene: SKScene {
     private var boardHeight: CGFloat = 1024
     private var contentBounds: CGRect = CGRect(x: 0, y: 0, width: 1024, height: 1024)
 
+    private enum PawnTokenKind: Equatable {
+        case detective
+        case patrol
+        case phantom
+        case phantomGhost
+    }
+
     private var stationNodes: [Int: StationVisualNode] = [:]
     private var pawnNodes: [String: SKNode] = [:]
+    private var pawnKinds: [String: PawnTokenKind] = [:]
+    private var pawnStationIds: [String: Int] = [:]
+    private var lastPawnCameraScale: CGFloat = -1
     private var lastFocusNonce: Int = -1
     private var lastFitNonce: Int = -1
     private var lastImmediateResetNonce: Int = -1
@@ -182,6 +192,7 @@ public final class DaeguNoirMapScene: SKScene {
             lastFitScale = newFit
             publishCameraBookmarkIfEligible()
             updateLabelLOD()
+            updatePawnScales(force: true)
         }
     }
 
@@ -211,6 +222,7 @@ public final class DaeguNoirMapScene: SKScene {
         cam.setScale(max(0.35, min(2.4, CGFloat(bm.relativeZoom) * newFit)))
         userHasCustomCamera = true
         updateLabelLOD()
+        updatePawnScales(force: true)
         return true
     }
 
@@ -252,11 +264,13 @@ public final class DaeguNoirMapScene: SKScene {
             scale.timingMode = .easeOut
             cam.run(.group([move, scale])) { [weak self] in
                 self?.updateLabelLOD()
+                self?.updatePawnScales(force: true)
             }
         } else {
             cam.position = center
             cam.setScale(targetScale)
             updateLabelLOD()
+            updatePawnScales(force: true)
         }
     }
 
@@ -273,6 +287,7 @@ public final class DaeguNoirMapScene: SKScene {
         userHasCustomCamera = true
         publishCameraBookmarkIfEligible()
         updateLabelLOD()
+        updatePawnScales()
     }
 
     public func setCameraScale(_ rawScale: CGFloat, snapInteger: Bool) {
@@ -281,6 +296,7 @@ public final class DaeguNoirMapScene: SKScene {
         userHasCustomCamera = true
         publishCameraBookmarkIfEligible()
         updateLabelLOD()
+        updatePawnScales()
     }
 
     public func snapCameraToPixelScale(screenBackingScale: Double) {
@@ -292,10 +308,12 @@ public final class DaeguNoirMapScene: SKScene {
                 cam.setScale(CGFloat(blended))
                 publishCameraBookmarkIfEligible()
                 updateLabelLOD()
+                updatePawnScales(force: true)
             } else {
                 cam.run(.scale(to: CGFloat(blended), duration: 0.14)) { [weak self] in
                     self?.publishCameraBookmarkIfEligible()
                     self?.updateLabelLOD()
+                    self?.updatePawnScales(force: true)
                 }
             }
         } else {
@@ -315,6 +333,7 @@ public final class DaeguNoirMapScene: SKScene {
             cam.setScale(targetScale)
             publishCameraBookmarkIfEligible()
             updateLabelLOD()
+            updatePawnScales(force: true)
         } else {
             let move = SKAction.move(to: target, duration: 0.30)
             move.timingMode = .easeInEaseOut
@@ -323,6 +342,7 @@ public final class DaeguNoirMapScene: SKScene {
             cam.run(.group([move, scale])) { [weak self] in
                 self?.publishCameraBookmarkIfEligible()
                 self?.updateLabelLOD()
+                self?.updatePawnScales(force: true)
             }
         }
         if ping {
@@ -348,6 +368,20 @@ public final class DaeguNoirMapScene: SKScene {
         nearby.sort { $0.1 < $1.1 }
 
         if nearby.isEmpty {
+            // Check if the player tapped directly on the upper medallion of a visible character pawn!
+            let hitPawn = pawnNodes
+                .sorted { $0.value.zPosition > $1.value.zPosition }
+                .first { key, node in
+                    guard let stId = pawnStationIds[key], graph.nodesById[stId] != nil else { return false }
+                    let medallionWorld = CGPoint(x: node.position.x, y: node.position.y + 31 * node.yScale)
+                    let medallionView = convertPoint(toView: medallionWorld)
+                    return hypot(medallionView.x - viewPoint.x, medallionView.y - viewPoint.y) <= 28
+                }
+            if let hit = hitPawn, let stId = pawnStationIds[hit.key], let st = graph.nodesById[stId] {
+                let pt = convertPoint(toView: skPoint(for: st))
+                onStationTap?(stId, pt)
+                return
+            }
             // P2-1: Do NOT trigger unintended station moves from empty-space taps beyond 34pt!
             return
         }
@@ -446,6 +480,9 @@ public final class DaeguNoirMapScene: SKScene {
         if refitCamera {
             pawnRoot.removeAllChildren()
             pawnNodes.removeAll()
+            pawnKinds.removeAll()
+            pawnStationIds.removeAll()
+            lastPawnCameraScale = -1
         }
         currentGraph = graph
 
@@ -708,25 +745,25 @@ public final class DaeguNoirMapScene: SKScene {
                 for nodeId in vm.belief.exactCandidates {
                     guard let node = graph.nodesById[nodeId] else { continue }
                     let prob = vm.belief.posterior[nodeId] ?? 0
-                    let radius: CGFloat = 18 + CGFloat(min(14.0, prob * 42.0))
+                    let radius: CGFloat = 17 + CGFloat(min(11.0, prob * 34.0))
                     let circle = CGPath(ellipseIn: CGRect(x: -radius, y: -radius, width: radius * 2, height: radius * 2), transform: nil)
-                    let halo = SKShapeNode(path: circle.copy(dashingWithPhase: 0, lengths: [6, 4]))
+                    let halo = SKShapeNode(path: circle.copy(dashingWithPhase: 0, lengths: [5, 4]))
                     halo.position = skPoint(for: node)
-                    halo.fillColor = UIColor(hex: palette.candidateHex, alpha: CGFloat(0.14 + min(0.32, prob * 0.85)))
-                    halo.strokeColor = UIColor(hex: palette.candidateHex, alpha: 0.9)
-                    halo.lineWidth = 2.0
+                    halo.fillColor = UIColor(hex: palette.candidateHex, alpha: CGFloat(0.06 + min(0.16, prob * 0.45)))
+                    halo.strokeColor = UIColor(hex: palette.candidateHex, alpha: 0.46)
+                    halo.lineWidth = 1.5
                     dynamicOverlayRoot.addChild(halo)
                 }
             case .exactRingsOnly:
                 for nodeId in vm.belief.exactCandidates {
                     guard let node = graph.nodesById[nodeId] else { continue }
-                    let radius: CGFloat = 20
+                    let radius: CGFloat = 18.5
                     let circle = CGPath(ellipseIn: CGRect(x: -radius, y: -radius, width: radius * 2, height: radius * 2), transform: nil)
-                    let ring = SKShapeNode(path: circle.copy(dashingWithPhase: 0, lengths: [6, 4]))
+                    let ring = SKShapeNode(path: circle.copy(dashingWithPhase: 0, lengths: [5, 4]))
                     ring.position = skPoint(for: node)
-                    ring.fillColor = UIColor(hex: palette.candidateHex, alpha: 0.12)
-                    ring.strokeColor = UIColor(hex: palette.candidateHex, alpha: 0.78)
-                    ring.lineWidth = 2.0
+                    ring.fillColor = UIColor(hex: palette.candidateHex, alpha: 0.06)
+                    ring.strokeColor = UIColor(hex: palette.candidateHex, alpha: 0.40)
+                    ring.lineWidth = 1.5
                     dynamicOverlayRoot.addChild(ring)
                 }
             case .off:
@@ -1003,11 +1040,32 @@ public final class DaeguNoirMapScene: SKScene {
         }
     }
 
-    // MARK: - Animated Pixel Pawns (Supports T0 Initial Replay Frame!)
+    // MARK: - High-Visibility Zoom-Adaptive Character Medallions (Supports T0 Replay + Last-Sighted K Ghost!)
+
+    private func desiredPawnScale() -> CGFloat {
+        let isSmallMap = (currentGraph?.pack.nodes.count ?? 100) <= 20 || boardWidth <= 512
+        let s = max(0.35, cam.xScale)
+        if isSmallMap {
+            return max(0.82, min(1.24, pow(max(0.75, s) / 0.85, 0.48)))
+        }
+        // Crisp, balanced tactical pins (~29–35pt medallions) on 100-node iPhone overview without crowding downtown hubs!
+        return max(0.84, min(1.68, pow(max(0.75, s) / 0.84, 0.64)))
+    }
+
+    private func updatePawnScales(force: Bool = false) {
+        guard force || abs(cam.xScale - lastPawnCameraScale) > 0.005 else { return }
+        lastPawnCameraScale = cam.xScale
+        let targetScale = desiredPawnScale()
+        for node in pawnNodes.values {
+            node.setScale(targetScale)
+        }
+    }
 
     private func updatePawns(vm: GameSessionViewModel, graph: CityGraph, palette: NoirResolvedPalette) {
         var activeKeys = Set<String>()
+        var occupiedNodeIds = Set<Int>()
         let reduceMotion = UIAccessibility.isReduceMotionEnabled
+        let phantomAccent = UIColor(hex: 0xD946EF)
 
         if vm.isReplayMode && !vm.replayFrames.isEmpty && !vm.isInMicroEncounter {
             if vm.replayStep == 0 {
@@ -1022,27 +1080,36 @@ public final class DaeguNoirMapScene: SKScene {
                     }
                     guard let st = graph.nodesById[startNodeId] else { continue }
                     activeKeys.insert(unit.id)
+                    occupiedNodeIds.insert(startNodeId)
                     upsertPawn(
                         key: unit.id,
+                        kind: unit.role == .bobby ? .patrol : .detective,
+                        stationId: startNodeId,
                         col: PixelSpriteStore.shared.pawnCol(for: unit),
                         row: 0,
                         label: unit.id,
                         color: NoirColor.unitUIColor(index: unit.index, role: unit.role),
                         at: skPoint(for: st),
                         isActive: false,
+                        hasMoved: false,
                         reduceMotion: reduceMotion
                     )
                 }
                 if let kStart = graph.nodesById[vm.state.secret.startNode] {
                     activeKeys.insert("K")
+                    let pt = skPoint(for: kStart)
+                    let nudged = occupiedNodeIds.contains(vm.state.secret.startNode) ? CGPoint(x: pt.x + 18, y: pt.y + 8) : pt
                     upsertPawn(
                         key: "K",
+                        kind: .phantom,
+                        stationId: vm.state.secret.startNode,
                         col: 7,
                         row: 1,
                         label: "K",
-                        color: UIColor(hex: palette.shadowHex),
-                        at: skPoint(for: kStart),
+                        color: phantomAccent,
+                        at: nudged,
                         isActive: true,
+                        hasMoved: false,
                         reduceMotion: reduceMotion
                     )
                 }
@@ -1052,27 +1119,36 @@ public final class DaeguNoirMapScene: SKScene {
                     guard let st = graph.nodesById[pNodeId], vm.state.pub.policeUnits.indices.contains(idx) else { continue }
                     let unit = vm.state.pub.policeUnits[idx]
                     activeKeys.insert(unit.id)
+                    occupiedNodeIds.insert(pNodeId)
                     upsertPawn(
                         key: unit.id,
+                        kind: unit.role == .bobby ? .patrol : .detective,
+                        stationId: pNodeId,
                         col: PixelSpriteStore.shared.pawnCol(for: unit),
                         row: 0,
                         label: unit.id,
                         color: NoirColor.unitUIColor(index: unit.index, role: unit.role),
                         at: skPoint(for: st),
                         isActive: false,
+                        hasMoved: false,
                         reduceMotion: reduceMotion
                     )
                 }
                 if let kNode = graph.nodesById[frame.mrXToNode] {
                     activeKeys.insert("K")
+                    let pt = skPoint(for: kNode)
+                    let nudged = occupiedNodeIds.contains(frame.mrXToNode) ? CGPoint(x: pt.x + 18, y: pt.y + 8) : pt
                     upsertPawn(
                         key: "K",
+                        kind: .phantom,
+                        stationId: frame.mrXToNode,
                         col: 7,
                         row: 1,
                         label: "K",
-                        color: UIColor(hex: palette.shadowHex),
-                        at: skPoint(for: kNode),
+                        color: phantomAccent,
+                        at: nudged,
                         isActive: true,
+                        hasMoved: false,
                         reduceMotion: reduceMotion
                     )
                 }
@@ -1083,28 +1159,57 @@ public final class DaeguNoirMapScene: SKScene {
             for unit in proj.policeUnits {
                 guard let st = graph.nodesById[unit.node] else { continue }
                 activeKeys.insert(unit.id)
+                occupiedNodeIds.insert(unit.node)
                 let isActive = (activeDetIdx == unit.index)
                 upsertPawn(
                     key: unit.id,
+                    kind: unit.role == .bobby ? .patrol : .detective,
+                    stationId: unit.node,
                     col: PixelSpriteStore.shared.pawnCol(for: unit),
                     row: isActive ? 1 : 0,
                     label: unit.id,
                     color: NoirColor.unitUIColor(index: unit.index, role: unit.role),
                     at: skPoint(for: st),
                     isActive: isActive,
+                    hasMoved: false,
                     reduceMotion: reduceMotion
                 )
             }
             if let kNodeId = proj.phantomCurrentNode, let st = graph.nodesById[kNodeId] {
                 activeKeys.insert("K")
+                let pt = skPoint(for: st)
+                let nudged = occupiedNodeIds.contains(kNodeId) ? CGPoint(x: pt.x + 18, y: pt.y + 8) : pt
                 upsertPawn(
                     key: "K",
+                    kind: .phantom,
+                    stationId: kNodeId,
                     col: 7,
                     row: 1,
                     label: "K",
-                    color: UIColor(hex: palette.shadowHex),
-                    at: skPoint(for: st),
+                    color: phantomAccent,
+                    at: nudged,
                     isActive: true,
+                    hasMoved: false,
+                    reduceMotion: reduceMotion
+                )
+            } else if let lastSight = proj.travelLog.last(where: { $0.revealedNode != nil }),
+                      let sNodeId = lastSight.revealedNode,
+                      let st = graph.nodesById[sNodeId] {
+                // Public-only Last Sighting Ghost Pin in Cafe Table when Phantom K is currently hidden!
+                activeKeys.insert("K_SIGHT")
+                let pt = skPoint(for: st)
+                let nudged = occupiedNodeIds.contains(sNodeId) ? CGPoint(x: pt.x + 18, y: pt.y + 8) : pt
+                upsertPawn(
+                    key: "K_SIGHT",
+                    kind: .phantomGhost,
+                    stationId: sNodeId,
+                    col: 7,
+                    row: 0,
+                    label: "K·T\(lastSight.slot)",
+                    color: UIColor(hex: palette.alertHex),
+                    at: nudged,
+                    isActive: false,
+                    hasMoved: false,
                     reduceMotion: reduceMotion
                 )
             }
@@ -1114,15 +1219,21 @@ public final class DaeguNoirMapScene: SKScene {
             for unit in activeBoard.pub.policeUnits {
                 guard let st = graph.nodesById[unit.node] else { continue }
                 activeKeys.insert(unit.id)
+                occupiedNodeIds.insert(unit.node)
+                let turnStatus = vm.unitTurnStatus(for: unit.index)
                 let isActive = vm.humanSide == .detectives && vm.isHumanTurn && currentDetIdx == unit.index
+                let hasMoved = (vm.humanSide == .detectives && turnStatus == .completed)
                 upsertPawn(
                     key: unit.id,
+                    kind: unit.role == .bobby ? .patrol : .detective,
+                    stationId: unit.node,
                     col: PixelSpriteStore.shared.pawnCol(for: unit),
                     row: isActive ? 1 : 0,
-                    label: unit.id,
+                    label: hasMoved ? "\(unit.id)✓" : unit.id,
                     color: NoirColor.unitUIColor(index: unit.index, role: unit.role),
                     at: skPoint(for: st),
                     isActive: isActive,
+                    hasMoved: hasMoved,
                     reduceMotion: reduceMotion
                 )
             }
@@ -1139,95 +1250,325 @@ public final class DaeguNoirMapScene: SKScene {
                 if let st = graph.nodesById[kNodeId] {
                     activeKeys.insert("K")
                     let isActive = (vm.humanSide == .phantom && vm.isHumanTurn) || isRevealedNow
+                    let pt = skPoint(for: st)
+                    let nudged = occupiedNodeIds.contains(kNodeId) ? CGPoint(x: pt.x + 18, y: pt.y + 8) : pt
                     upsertPawn(
                         key: "K",
+                        kind: .phantom,
+                        stationId: kNodeId,
                         col: 7,
                         row: isActive ? 1 : 0,
-                        label: "K",
-                        color: UIColor(hex: palette.shadowHex),
-                        at: skPoint(for: st),
+                        label: isRevealedNow && vm.humanSide == .detectives ? "K!" : "K",
+                        color: phantomAccent,
+                        at: nudged,
                         isActive: isActive,
+                        hasMoved: false,
                         reduceMotion: reduceMotion
                     )
                 }
+            } else if let sighted = vm.displayedSighting, let st = graph.nodesById[sighted.nodeId] {
+                // Public-only Last Sighting Ghost Marker (`K·T3`, `K·T8`, ...) so Detective players NEVER lose track of Phantom K!
+                activeKeys.insert("K_SIGHT")
+                let pt = skPoint(for: st)
+                let nudged = occupiedNodeIds.contains(sighted.nodeId) ? CGPoint(x: pt.x + 18, y: pt.y + 8) : pt
+                upsertPawn(
+                    key: "K_SIGHT",
+                    kind: .phantomGhost,
+                    stationId: sighted.nodeId,
+                    col: 7,
+                    row: 0,
+                    label: "K·T\(sighted.slot)",
+                    color: UIColor(hex: palette.alertHex),
+                    at: nudged,
+                    isActive: false,
+                    hasMoved: false,
+                    reduceMotion: reduceMotion
+                )
             }
         }
 
         for (key, node) in pawnNodes where !activeKeys.contains(key) {
             node.removeFromParent()
             pawnNodes.removeValue(forKey: key)
+            pawnKinds.removeValue(forKey: key)
+            pawnStationIds.removeValue(forKey: key)
         }
+        updatePawnScales(force: true)
     }
 
-    private func upsertPawn(key: String, col: Int, row: Int, label: String, color: UIColor, at target: CGPoint, isActive: Bool, reduceMotion: Bool) {
-        let offset = CGPoint(x: target.x, y: target.y + 12)
-        if let existing = pawnNodes[key] {
-            if hypot(existing.position.x - offset.x, existing.position.y - offset.y) > 2 {
+    private func makeDiamondPath(radius: CGFloat) -> CGPath {
+        let path = CGMutablePath()
+        path.move(to: CGPoint(x: 0, y: radius))
+        path.addLine(to: CGPoint(x: radius, y: 0))
+        path.addLine(to: CGPoint(x: 0, y: -radius))
+        path.addLine(to: CGPoint(x: -radius, y: 0))
+        path.closeSubpath()
+        return path
+    }
+
+    private func upsertPawn(
+        key: String,
+        kind: PawnTokenKind,
+        stationId: Int,
+        col: Int,
+        row: Int,
+        label: String,
+        color: UIColor,
+        at target: CGPoint,
+        isActive: Bool,
+        hasMoved: Bool,
+        reduceMotion: Bool
+    ) {
+        pawnStationIds[key] = stationId
+        let targetZ: CGFloat = switch kind {
+        case .phantom: 32
+        case .phantomGhost: 18
+        case .detective, .patrol: isActive ? 26 : (hasMoved ? 6 : 12)
+        }
+        let targetAlpha: CGFloat = (kind == .phantomGhost) ? 0.90 : (hasMoved ? 0.76 : 1.0)
+        let rimColor: UIColor = switch kind {
+        case .phantom: isActive ? UIColor(hex: 0xFACC15) : UIColor(hex: 0xF0ABFC)
+        case .phantomGhost: UIColor(hex: 0xF43F5E)
+        case .detective, .patrol: isActive ? UIColor(hex: 0xFACC15) : UIColor(hex: 0xF8FAFC)
+        }
+
+        if let existing = pawnNodes[key], pawnKinds[key] == kind {
+            if hypot(existing.position.x - target.x, existing.position.y - target.y) > 2 {
                 if reduceMotion {
-                    existing.position = offset
+                    existing.position = target
                 } else {
-                    let hop = SKAction.move(to: offset, duration: 0.24)
+                    let hop = SKAction.move(to: target, duration: 0.24)
                     hop.timingMode = .easeInEaseOut
                     existing.run(hop)
                 }
             }
+            existing.zPosition = targetZ
+            existing.alpha = targetAlpha
+
             if let sprite = existing.childNode(withName: "sprite") as? SKSpriteNode,
                let tex = PixelSpriteStore.shared.cellTexture(.pawns, col: col, row: row) {
                 sprite.texture = tex
             }
-            if let halo = existing.childNode(withName: "halo") {
-                halo.isHidden = !isActive
-                if reduceMotion { halo.removeAllActions(); halo.setScale(1.0) }
+            if let medallion = existing.childNode(withName: "medallion") as? SKShapeNode {
+                medallion.strokeColor = rimColor
+                medallion.lineWidth = (isActive || kind == .phantom) ? 3.5 : 2.7
+            }
+            if let groundRing = existing.childNode(withName: "groundRing") as? SKShapeNode {
+                groundRing.strokeColor = isActive ? UIColor(hex: 0xFACC15) : color
+                groundRing.lineWidth = isActive ? 3.2 : 2.5
+            }
+            if let tail = existing.childNode(withName: "tail") as? SKShapeNode {
+                tail.strokeColor = rimColor
+            }
+            if let sonar = existing.childNode(withName: "sonar") as? SKShapeNode {
+                let showSonar = isActive || kind == .phantom || kind == .phantomGhost
+                sonar.isHidden = !showSonar
+                sonar.strokeColor = (kind == .phantom) ? UIColor(hex: 0xF0ABFC) : ((kind == .phantomGhost) ? UIColor(hex: 0xF43F5E) : UIColor(hex: 0xFACC15))
+                if showSonar && !reduceMotion && !sonar.hasActions() {
+                    let pulse = SKAction.group([
+                        .scale(to: 2.35, duration: 1.05),
+                        .fadeOut(withDuration: 1.05)
+                    ])
+                    let reset = SKAction.group([.scale(to: 0.9, duration: 0), .fadeAlpha(to: 0.88, duration: 0)])
+                    sonar.run(.repeatForever(.sequence([reset, pulse])))
+                } else if !showSonar || reduceMotion {
+                    sonar.removeAllActions()
+                    sonar.setScale(1.15)
+                    sonar.alpha = showSonar ? 0.55 : 0
+                }
+            }
+            if let pill = existing.childNode(withName: "pill") as? SKShapeNode,
+               let text = existing.childNode(withName: "pillText") as? SKLabelNode {
+                let w = max(30, CGFloat(label.count) * 7.8 + 12)
+                pill.path = CGPath(roundedRect: CGRect(x: -w / 2, y: -8.5, width: w, height: 17), cornerWidth: 5, cornerHeight: 5, transform: nil)
+                pill.fillColor = color
+                pill.strokeColor = isActive ? UIColor(hex: 0xFACC15) : UIColor(hex: 0x050811)
+                pill.lineWidth = isActive ? 2.0 : 1.6
+                text.text = label
+                text.fontColor = NoirColor.badgeTextUIColor(for: color)
+            }
+            if let arrow = existing.childNode(withName: "turnArrow") as? SKLabelNode {
+                arrow.isHidden = !isActive
+                arrow.fontColor = (kind == .phantom) ? UIColor(hex: 0xF0ABFC) : UIColor(hex: 0xFACC15)
+                if isActive && !reduceMotion && !arrow.hasActions() {
+                    arrow.position = CGPoint(x: 0, y: 58)
+                    let bob = SKAction.sequence([
+                        .moveBy(x: 0, y: 6, duration: 0.42),
+                        .moveBy(x: 0, y: -6, duration: 0.42)
+                    ])
+                    arrow.run(.repeatForever(bob))
+                } else if !isActive || reduceMotion {
+                    arrow.removeAllActions()
+                    arrow.position = CGPoint(x: 0, y: 58)
+                }
             }
             return
         }
 
+        // Rebuild cleanly if kind changed or brand new pawn
+        if let old = pawnNodes[key] { old.removeFromParent() }
+
         let container = SKNode()
-        container.position = offset
-        container.zPosition = key == "K" ? 5 : 2
+        container.position = target
+        container.zPosition = targetZ
+        container.alpha = targetAlpha
 
-        let halo = SKShapeNode(circleOfRadius: 18)
-        halo.name = "halo"
-        halo.position = CGPoint(x: 0, y: -10)
-        halo.fillColor = color.withAlphaComponent(0.22)
-        halo.strokeColor = UIColor(hex: 0xFACC15)
-        halo.lineWidth = 2.5
-        halo.isHidden = !isActive
-        if !reduceMotion {
-            halo.run(.repeatForever(.sequence([.scale(to: 1.18, duration: 0.5), .scale(to: 0.92, duration: 0.5)])))
+        // 1. Station Ground Anchor Ring (pins exact station under the standing medallion!)
+        let groundShadow = SKShapeNode(circleOfRadius: 14.5)
+        groundShadow.fillColor = UIColor(hex: 0x03060C, alpha: 0.55)
+        groundShadow.strokeColor = UIColor(hex: 0x03060C, alpha: 0.92)
+        groundShadow.lineWidth = 4.2
+        groundShadow.zPosition = 0
+        container.addChild(groundShadow)
+
+        let groundRing = SKShapeNode(circleOfRadius: 13.0)
+        groundRing.name = "groundRing"
+        groundRing.fillColor = color.withAlphaComponent(0.18)
+        groundRing.strokeColor = isActive ? UIColor(hex: 0xFACC15) : color
+        groundRing.lineWidth = isActive ? 3.2 : 2.5
+        groundRing.zPosition = 1
+        container.addChild(groundRing)
+
+        // 2. Pulsing Sonar Beacon Ripple (Active Detective / Live Phantom K / Last Sighting Ghost)
+        let sonar = SKShapeNode(circleOfRadius: 14.0)
+        sonar.name = "sonar"
+        sonar.fillColor = .clear
+        sonar.strokeColor = (kind == .phantom) ? UIColor(hex: 0xF0ABFC) : ((kind == .phantomGhost) ? UIColor(hex: 0xF43F5E) : UIColor(hex: 0xFACC15))
+        sonar.lineWidth = 2.6
+        sonar.zPosition = 0.5
+        let showSonar = isActive || kind == .phantom || kind == .phantomGhost
+        sonar.isHidden = !showSonar
+        if showSonar && !reduceMotion {
+            let pulse = SKAction.group([
+                .scale(to: 2.35, duration: 1.05),
+                .fadeOut(withDuration: 1.05)
+            ])
+            let reset = SKAction.group([.scale(to: 0.9, duration: 0), .fadeAlpha(to: 0.88, duration: 0)])
+            sonar.run(.repeatForever(.sequence([reset, pulse])))
         }
-        container.addChild(halo)
+        container.addChild(sonar)
 
+        // 3. Downward Map-Pin Pointer Stem linking medallion cleanly to station center (0, 0)
+        let tailPath = CGMutablePath()
+        tailPath.move(to: CGPoint(x: 0, y: 6))
+        tailPath.addLine(to: CGPoint(x: -7.5, y: 19))
+        tailPath.addLine(to: CGPoint(x: 7.5, y: 19))
+        tailPath.closeSubpath()
+        let tail = SKShapeNode(path: tailPath)
+        tail.name = "tail"
+        tail.fillColor = color
+        tail.strokeColor = rimColor
+        tail.lineWidth = 1.8
+        tail.zPosition = 2
+        container.addChild(tail)
+
+        // 4. High-Contrast Cutout Shadow + Role-Shaped Backlit Medallion (Circle=Detective, Shield=Patrol, Diamond=Phantom K!)
+        let medCenter = CGPoint(x: 0, y: 31)
+        let shadowNode: SKShapeNode
+        let medallion: SKShapeNode
+        switch kind {
+        case .phantom:
+            shadowNode = SKShapeNode(path: makeDiamondPath(radius: 28.0))
+            medallion = SKShapeNode(path: makeDiamondPath(radius: 23.5))
+            medallion.fillColor = UIColor(hex: 0x2E1065, alpha: 0.96)
+        case .phantomGhost:
+            shadowNode = SKShapeNode(path: makeDiamondPath(radius: 25.5))
+            medallion = SKShapeNode(path: makeDiamondPath(radius: 21.5).copy(dashingWithPhase: 0, lengths: [6, 4]))
+            medallion.fillColor = UIColor(hex: 0x3B0764, alpha: 0.74)
+        case .patrol:
+            shadowNode = SKShapeNode(rectOf: CGSize(width: 45, height: 45), cornerRadius: 11)
+            medallion = SKShapeNode(rectOf: CGSize(width: 38, height: 38), cornerRadius: 9)
+            medallion.fillColor = UIColor(hex: 0x10213A, alpha: 0.95)
+        case .detective:
+            shadowNode = SKShapeNode(circleOfRadius: 23.5)
+            medallion = SKShapeNode(circleOfRadius: 19.5)
+            medallion.fillColor = color.withAlphaComponent(0.32).blended(over: UIColor(hex: 0x0B1120))
+        }
+        shadowNode.position = medCenter
+        shadowNode.fillColor = UIColor(hex: 0x02050B, alpha: 0.92)
+        shadowNode.strokeColor = .clear
+        shadowNode.zPosition = 2.5
+        container.addChild(shadowNode)
+
+        medallion.name = "medallion"
+        medallion.position = medCenter
+        medallion.strokeColor = rimColor
+        medallion.lineWidth = (isActive || kind == .phantom) ? 3.5 : 2.7
+        medallion.zPosition = 3
+        container.addChild(medallion)
+
+        if kind == .phantom {
+            let innerDiamond = SKShapeNode(path: makeDiamondPath(radius: 19.5))
+            innerDiamond.position = medCenter
+            innerDiamond.fillColor = .clear
+            innerDiamond.strokeColor = UIColor(hex: 0xF43F5E, alpha: 0.9)
+            innerDiamond.lineWidth = 1.5
+            innerDiamond.zPosition = 3.2
+            container.addChild(innerDiamond)
+        }
+
+        // 5. Crisp Nearest-Neighbor 16-Bit Character Sprite rising proudly inside medallion!
         if let tex = PixelSpriteStore.shared.cellTexture(.pawns, col: col, row: row) {
-            let sprite = SKSpriteNode(texture: tex, size: CGSize(width: 30, height: 40))
+            let sprite = SKSpriteNode(texture: tex, size: CGSize(width: 32, height: 42))
             sprite.name = "sprite"
-            sprite.position = CGPoint(x: 0, y: 4)
+            sprite.position = CGPoint(x: 0, y: 33)
+            sprite.alpha = (kind == .phantomGhost) ? 0.78 : 1.0
+            sprite.zPosition = 4
             container.addChild(sprite)
         } else {
-            let fallback = SKShapeNode(circleOfRadius: 12)
+            let fallback = SKShapeNode(circleOfRadius: 13)
             fallback.fillColor = color
             fallback.strokeColor = .white
             fallback.lineWidth = 2
+            fallback.position = medCenter
+            fallback.zPosition = 4
             container.addChild(fallback)
         }
 
-        let pill = SKShapeNode(rectOf: CGSize(width: 24, height: 13), cornerRadius: 3)
-        pill.fillColor = UIColor(hex: 0x0B0F1A, alpha: 0.92)
-        pill.strokeColor = color
-        pill.lineWidth = 1.2
-        pill.position = CGPoint(x: 0, y: -18)
+        // 6. Solid Vivid Callout Badge (`D1`, `D2`, `K`, `K·T3`, `D1✓`) at Medallion Chin!
+        let pillWidth = max(30, CGFloat(label.count) * 7.8 + 12)
+        let pill = SKShapeNode(rectOf: CGSize(width: pillWidth, height: 17), cornerRadius: 5)
+        pill.name = "pill"
+        pill.fillColor = color
+        pill.strokeColor = isActive ? UIColor(hex: 0xFACC15) : UIColor(hex: 0x050811)
+        pill.lineWidth = isActive ? 2.0 : 1.6
+        pill.position = CGPoint(x: 0, y: 15)
+        pill.zPosition = 5
         container.addChild(pill)
 
         let text = SKLabelNode(fontNamed: "Menlo-Bold")
+        text.name = "pillText"
         text.text = label
-        text.fontSize = 9.5
-        text.fontColor = .white
+        text.fontSize = 11.0
+        text.fontColor = NoirColor.badgeTextUIColor(for: color)
         text.verticalAlignmentMode = .center
-        text.position = CGPoint(x: 0, y: -18)
+        text.position = CGPoint(x: 0, y: 15)
+        text.zPosition = 6
         container.addChild(text)
 
+        // 7. Floating Active Turn Beacon Chevron (`▼`) bobbing above active character!
+        let arrow = SKLabelNode(fontNamed: "Menlo-Bold")
+        arrow.name = "turnArrow"
+        arrow.text = "▼"
+        arrow.fontSize = 14.5
+        arrow.fontColor = (kind == .phantom) ? UIColor(hex: 0xF0ABFC) : UIColor(hex: 0xFACC15)
+        arrow.verticalAlignmentMode = .center
+        arrow.position = CGPoint(x: 0, y: 58)
+        arrow.zPosition = 7
+        arrow.isHidden = !isActive
+        if isActive && !reduceMotion {
+            let bob = SKAction.sequence([
+                .moveBy(x: 0, y: 6, duration: 0.42),
+                .moveBy(x: 0, y: -6, duration: 0.42)
+            ])
+            arrow.run(.repeatForever(bob))
+        }
+        container.addChild(arrow)
+
+        container.setScale(desiredPawnScale())
         pawnRoot.addChild(container)
         pawnNodes[key] = container
+        pawnKinds[key] = kind
     }
 
     // MARK: - VFX: Witness Radar Ping & Subtle Noir Rain
@@ -1266,6 +1607,7 @@ public final class DaeguNoirMapScene: SKScene {
     }
 
     public override func update(_ currentTime: TimeInterval) {
+        updatePawnScales()
         guard !UIAccessibility.isReduceMotionEnabled else { return }
         let dt = rainTimer == 0 ? 0.016 : min(0.05, currentTime - rainTimer)
         rainTimer = currentTime

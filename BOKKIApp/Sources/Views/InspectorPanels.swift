@@ -90,7 +90,14 @@ public struct SquadWalletsPanel: View {
                     vm.selectOrFocusPoliceUnit(unit)
                 } label: {
                     HStack(spacing: 8) {
-                        PixelSpriteView(.pawns, col: PixelSpriteStore.shared.pawnCol(for: unit), row: isSelected ? 1 : 0, width: 20, height: 26)
+                        let unitAccent = NoirColor.unitColor(index: unit.index, role: unit.role)
+                        ZStack {
+                            Circle()
+                                .fill(unitAccent.opacity(0.26))
+                                .overlay(Circle().stroke(isSelected ? Color(hex: pal.legalHex) : unitAccent, lineWidth: 1.6))
+                            PixelSpriteView(.pawns, col: PixelSpriteStore.shared.pawnCol(for: unit), row: isSelected ? 1 : 0, width: 22, height: 28)
+                        }
+                        .frame(width: 31, height: 31)
                         VStack(alignment: .leading, spacing: 2) {
                             HStack(spacing: 5) {
                                 Text(unit.id)
@@ -311,15 +318,33 @@ public struct PhantomControlPanel: View {
 
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                PixelSpriteView(.pawns, col: 7, row: 1, width: 20, height: 26)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("\(L10n.phantomName(vm.language)) · #\(curId) \(curName)")
-                        .font(.system(size: 12, weight: .black))
-                        .foregroundStyle(Color(hex: pal.shadowHex))
-                    Text("🚕\(w.taxi) 🚌\(w.bus) 🚇\(w.subway) 🖤\(w.black) ⚡2X:\(w.doubleMove)")
-                        .font(.system(size: 10, weight: .bold, design: .monospaced))
-                        .foregroundStyle(NoirColor.inkSecondary)
+                Button {
+                    vm.focusOnStation(curId, withPing: true)
+                } label: {
+                    HStack(spacing: 8) {
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 7)
+                                .fill(Color(hex: 0x3B0764))
+                                .overlay(RoundedRectangle(cornerRadius: 7).stroke(Color(hex: 0xF0ABFC), lineWidth: 1.6))
+                            PixelSpriteView(.pawns, col: 7, row: 1, width: 22, height: 28)
+                        }
+                        .frame(width: 32, height: 32)
+                        VStack(alignment: .leading, spacing: 1) {
+                            HStack(spacing: 4) {
+                                Text("\(L10n.phantomName(vm.language)) · #\(curId) \(curName)")
+                                    .font(.system(size: 12, weight: .black))
+                                    .foregroundStyle(Color(hex: 0xF0ABFC))
+                                Image(systemName: "scope")
+                                    .font(.system(size: 10, weight: .bold))
+                                    .foregroundStyle(Color(hex: 0xF0ABFC).opacity(0.85))
+                            }
+                            Text("🚕\(w.taxi) 🚌\(w.bus) 🚇\(w.subway) 🖤\(w.black) ⚡2X:\(w.doubleMove)")
+                                .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                .foregroundStyle(NoirColor.inkSecondary)
+                        }
+                    }
                 }
+                .buttonStyle(.plain)
                 Spacer()
                 if let wp = vm.state.secret.waypoint, vm.isExperimentalCustomMatch {
                     let cleared = vm.state.secret.waypointCleared == true

@@ -111,7 +111,7 @@ public enum NoirColor {
     public static let accentGold   = Color(hex: 0xFACC15)
 
     public static func unitColor(index: Int, role: PoliceRole) -> Color {
-        if role == .bobby { return Color(hex: 0x64748B) }
+        if role == .bobby { return Color(hex: 0x60A5FA) }
         switch index {
         case 0: return Color(hex: 0xF43F5E)
         case 1: return Color(hex: 0x06B6D4)
@@ -123,6 +123,14 @@ public enum NoirColor {
 
     public static func unitUIColor(index: Int, role: PoliceRole) -> UIColor {
         UIColor(unitColor(index: index, role: role))
+    }
+
+    /// Guaranteed high-contrast ink color for solid character callout pills.
+    public static func badgeTextUIColor(for fill: UIColor) -> UIColor {
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 1
+        fill.getRed(&r, green: &g, blue: &b, alpha: &a)
+        let luma = 0.299 * r + 0.587 * g + 0.114 * b
+        return luma > 0.58 ? UIColor(hex: 0x070B14) : UIColor(hex: 0xFFFFFF)
     }
 
     public static func ticketColor(_ ticket: TicketType, palette: NoirResolvedPalette = .palette(for: .midnightRain)) -> Color {
@@ -154,6 +162,15 @@ public extension UIColor {
             blue: CGFloat(hex & 0xFF) / 255.0,
             alpha: alpha
         )
+    }
+
+    func blended(over base: UIColor) -> UIColor {
+        var fr: CGFloat = 0, fg: CGFloat = 0, fb: CGFloat = 0, fa: CGFloat = 1
+        var br: CGFloat = 0, bg: CGFloat = 0, bb: CGFloat = 0, ba: CGFloat = 1
+        getRed(&fr, green: &fg, blue: &fb, alpha: &fa)
+        base.getRed(&br, green: &bg, blue: &bb, alpha: &ba)
+        let inv = 1.0 - fa
+        return UIColor(red: fr * fa + br * inv, green: fg * fa + bg * inv, blue: fb * fa + bb * inv, alpha: 1.0)
     }
 }
 
