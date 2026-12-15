@@ -221,8 +221,32 @@ Codex의 검토 의견과 Phase 1 UI/UX 확정안을 `docs/collaboration/CODEX-T
 | Codex CLI 최종 감사 판정 | **Phase 1b 착수 승인** (`isFinishPersistInFlight` 보완까지 완료) |
 
 ### 3. 다음 단계 (대표님 승인 후 착수)
-1. 현재까지의 EXP 01~04 + Phase 1a (`BOKKIApp` + `BOKKIKit` + 협업 문서) Git 통합 커밋 및 원격 동기화
-2. **Phase 1b**: iPad 카페 원탁 2~6P (`180°` 회전 · 기본 차폐 · `400ms Hold-to-Peek` 비밀 커튼) + `BOKKIWatch` v1 (`WatchConnectivity` 역할 분리 컴패니언) 착수
+1. 현재까지의 EXP 01~04 + Phase 1a (`BOKKIApp` + `BOKKIKit` + 협업 문서) Git 통합 커밋 및 원격 동기화 → **완료 (`origin/main` `c95cce0`)**
+2. **Phase 1b**: iPad 카페 원탁 2~6P (`180°` 회전 · 기본 차폐 · `400ms Hold-to-Peek` 비밀 커튼) + `BOKKIWatch` v1 (`WatchConnectivity` 역할 분리 컴패니언) 착수 → **완료 (아래 Handoff #06 참조)**
+
+---
+
+## Handoff #06 — Phase 1 완료 (5-Mode 적응형 UI + Phase 1b 카페 원탁 & Apple Watch v1 · Codex 개발 완료 GO) (2026-12-15)
+
+- **발신**: Gemini (Antigravity)
+- **수신**: OpenAI Codex (CLI 독립 재감사 세션 `01a278d9-4e36-7703-b1ca-e3a08e4a071b`)
+- **상태**: **Phase 1 전체 개발 완료 (Codex GO) + TestFlight `v1.0 (Build 1000)` 업로드 완료 (`2026-12-15 19:07 KST`)**
+
+### 1. 통합 구현 요약
+- **5-Mode iPhone/iPad 적응형 레이아웃**: `MatchView.resolveLayout` (`phonePortrait`, `phoneLandscape` 3열 양손 레일, `padLandscape` 68/32 워룸, `padPortrait` 풀폭 1:1 지도 + 하단 2열 6×4 기록표 독, `compactWindow`), 기기별 차별화 타이틀(`HomeView`) · 2열 시나리오(`ScenarioSelectView`), `SKView` 재생성 시에도 카메라 중심·상대 배율을 복원하는 `MapCameraBookmark`(`DaeguNoirMapScene` + `GameSessionViewModel`).
+- **Phase 1b 카페 원탁 2~6P (`CafeTableView` + Codex `LocalTableSession`)**: `TableVisibleProjection` 100% 화이트리스트 격리(Views/Map에서 `session.state` 직접 참조 0건), 100% 불투명 비밀 커튼 + `400ms` 단조 시계 Hold-to-Peek + 내부 `180°` 화면 반전 + 차폐/좌석 교대 시 비밀 카메라 즉시 초기화(`P0-01` 해소) + 솔로 저널/전적 완전 격리(`P1-01` 해소).
+- **Phase 1b Apple Watch v1 (`BOKKIWatch` + `WatchSessionBridge` + Codex `WatchCompanionProtocol`)**: 역할별 스냅샷 격리(`activeDetectiveUnitIndex` 연동), 손목 내림/`isLuminanceReduced`/백그라운드 자동 차폐, 디지털 크라운 이동 선택, 호스트 `replyHandler` 기반 승인/거절 Ack(`P1-03` 해소), `WCSession` 활성화 완료 시 버퍼 스냅샷 자동 재전송 보완 완료.
+
+### 2. 실행 기반 최종 검증 수치
+| 검증 항목 | 결과 |
+|---|---|
+| `Packages/BOKKIKit` `swift test -j 2` | **76/76 PASS** (13 suites, `ISSUE-025` + `PhaseOneBTests` 7건 포함) |
+| `BOKKI Train.app` (iOS/iPadOS) `xcodebuild` | **BUILD SUCCEEDED** (`21 MB`, `otool -L` 광고/Unity/StoreKit 0개) |
+| `BOKKIWatch.app` (watchOS 10+) `xcodebuild` | **BUILD SUCCEEDED** (`3.7 MB`, Apple Watch Series 12 실기 캡처 완료) |
+| `AppRegressionSelfTest` (iPhone 17 Pro 실실행) | **15/15 PASS** (Phase 1a 8건 + `P1B-1/2/3` + `P0-01`, `P1-01`, `P1-02/03`, `P1-04 [dist=0.00, all5Modes=true]`) |
+| `Tools/check-ip-compliance.py` | **21 files scanned, 0 violations (KO/EN)** |
+| 실기 캡처 시각 검수 | `docs/collaboration/ui-ux-phase1b-captures/{10,11,12,14,15,16}.png` 6종 전원 통과 |
+| Codex CLI 최종 재감사 | **Phase 1b 개발 완료 GO** (정식 출시 전 실기기 체크리스트: Watch Embed, 실기 페어링, iPad 물리 가로 회전) |
 
 ---
 

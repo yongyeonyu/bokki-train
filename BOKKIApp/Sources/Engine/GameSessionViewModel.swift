@@ -48,6 +48,7 @@ public enum ActiveRoute: Equatable {
     case home
     case scenarioSelect
     case match
+    case cafeTable
 }
 
 public enum PoliceUnitTurnStatus: Equatable, Sendable {
@@ -265,11 +266,40 @@ public final class GameSessionViewModel {
     public var showHubLoupe: Bool = false
     public var showAccessibleMoveList: Bool = false
 
-    // Camera Focus & Red Sighting Ping
+    // Camera Focus, Board Fit, Red Sighting Ping & Cross-Rotation Bookmark (P0-01 + P1-04)
+    public struct MapCameraBookmark: Equatable, Sendable {
+        public var graphKey: String
+        public var centerX: Double
+        public var centerY: Double
+        public var relativeZoom: Double
+    }
+    public var savedMapCamera: MapCameraBookmark? = nil
     public var focusRequestNodeId: Int? = nil
     public var focusRequestNonce: Int = 0
+    public var fitCameraNonce: Int = 0
+    public var immediateBoardResetNonce: Int = 0
     public var pingNodeId: Int? = nil
     public var pingNonce: Int = 0
+
+    public func requestFitBoardToView() {
+        savedMapCamera = nil
+        fitCameraNonce += 1
+        BOKKIAudioEngine.shared.playSFX(.uiClick)
+    }
+
+    public func recordMapCameraBookmark(graphKey: String, centerX: Double, centerY: Double, relativeZoom: Double) {
+        // P0-01: NEVER persist a camera bookmark during Cafe Table Pass-and-Play!
+        guard route == .match else { return }
+        savedMapCamera = MapCameraBookmark(graphKey: graphKey, centerX: centerX, centerY: centerY, relativeZoom: relativeZoom)
+    }
+
+    /// P0-01: Immediately strips all secret camera focus, pending pings, and bookmarks and forces the SpriteKit scene back to full public overview!
+    public func resetTableCameraToPublicOverview() {
+        focusRequestNodeId = nil
+        pingNodeId = nil
+        savedMapCamera = nil
+        immediateBoardResetNonce += 1
+    }
 
     // AI Turn Processing & Dynamic Localized Banner
     public var isAIThinking: Bool = false
@@ -306,6 +336,14 @@ public final class GameSessionViewModel {
     public var hasPendingFailedFinish: Bool {
         pendingFailedFinish != nil || isFinishPersistInFlight
     }
+
+    // Phase 1b: Cafe Table Local 2~6P Pass-and-Play & Apple Watch Companion Bridge
+    public var tableSession: LocalTableSession? = nil
+    public var tablePlayerCount: Int = 2
+    public var tableSeatNames: [String] = ["괴도 K", "수사대 1", "수사대 2", "수사대 3", "수사대 4", "수사대 5"]
+    public var showCafeTableSetup: Bool = false
+    public var watchRoleBinding: WatchRole = .phantom
+    private var watchGate = WatchCommandGate()
 
     // Audio Mix Settings
     public var audioSettings: AudioMixSettings = BOKKIAudioEngine.shared.settings {
@@ -352,6 +390,13 @@ public final class GameSessionViewModel {
 
         Task { @MainActor [weak self] in
             await self?.reloadStoreSnapshot()
+        }
+
+        WatchSessionBridge.shared.onCommandEnvelopeReceived = { [weak self] envelope in
+            guard let self else {
+                return WatchCommandAck(accepted: false, reasonKo: "호스트 세션 종료됨", reasonEn: "Host session closed")
+            }
+            return self.handleIncomingWatchCommand(envelope)
         }
     }
 
@@ -569,12 +614,267 @@ public final class GameSessionViewModel {
     public func returnToHome() {
         cancelAI()
         dismissTransientPickers()
+        tableRemaskImmediately()
         route = .home
         BOKKIAudioEngine.shared.setTensionActive(false)
         BOKKIAudioEngine.shared.playBGM(.noirTitle)
         Task { @MainActor [weak self] in
             await self?.reloadStoreSnapshot()
         }
+    }
+
+    // MARK: - Phase 1b: Cafe Table Local 2~6P Pass-and-Play & Apple Watch Companion
+
+    public func openCafeTableSetup() {
+        cancelAI()
+        dismissTransientPickers()
+        showCafeTableSetup = true
+        BOKKIAudioEngine.shared.playSFX(.uiClick)
+    }
+
+    public func startCafeTableSession() {
+        cancelAI()
+        dismissTransientPickers()
+        startFailureMessage = nil
+
+        let baseGraph: CityGraph
+        if let cached = cachedDaeguGraph {
+            baseGraph = cached
+        } else if let loaded = try? CityGraph.loadBundledDaegu() {
+            cachedDaeguGraph = loaded
+            baseGraph = loaded
+        } else {
+            startFailureMessage = L10n.renderBanner(.startFailed, in: language)
+            return
+        }
+
+        let names = Array(tableSeatNames.prefix(tablePlayerCount))
+        guard let session = try? LocalTableSession.create(
+            graph: baseGraph,
+            playerCount: tablePlayerCount,
+            seatNames: names,
+            turnOrder: turnOrder,
+            seed: GameConfig.randomOperationalSeed()
+        ) else {
+            startFailureMessage = L10n.renderBanner(.startFailed, in: language)
+            return
+        }
+
+        isTutorial = false
+        isExperimentalCustomMatch = false
+        // P1-01: Strictly isolate Cafe Table from any prior Solo journal or active disk save!
+        currentJournal = nil
+        activeSaveMatchIdOnDisk = nil
+        didFinishPersistForMatchId = nil
+        tableSession = session
+        watchGate = WatchCommandGate()
+        loadBoard(graph: baseGraph, prebuiltFast: cachedDaeguFastGraph, state: session.state, radarDefault: false)
+        route = .cafeTable
+        resetTableCameraToPublicOverview()
+        BOKKIAudioEngine.shared.playBGM(.noirMain)
+        broadcastWatchSnapshot()
+    }
+
+    public func exitCafeTableToHome() {
+        tableRemaskImmediately()
+        resetTableCameraToPublicOverview()
+        tableSession = nil
+        currentJournal = nil
+        returnToHome()
+    }
+
+    private func monotonicNowMs() -> Int64 {
+        Int64(ProcessInfo.processInfo.systemUptime * 1000.0)
+    }
+
+    public func tableBeginPeek(seatId: String) {
+        guard var session = tableSession else { return }
+        try? session.beginPeek(seatId: seatId, nowMs: monotonicNowMs())
+        tableSession = session
+    }
+
+    public func tableCompletePeek(seatId: String) {
+        guard var session = tableSession else { return }
+        if (try? session.completePeek(seatId: seatId, nowMs: monotonicNowMs())) != nil {
+            tableSession = session
+            triggerHaptic(.medium)
+            BOKKIAudioEngine.shared.playSFX(.uiClick)
+            if let kNode = session.visibleProjection().phantomCurrentNode {
+                focusOnStation(kNode, withPing: false)
+            }
+        }
+    }
+
+    public func tableRemaskImmediately() {
+        // Guard tableSession BEFORE touching camera bookmark so backgrounding during Solo NEVER clears Solo's saved camera!
+        guard var session = tableSession else { return }
+        // P0-01: Always clear secret camera position/zoom/focus BEFORE & ON remask!
+        resetTableCameraToPublicOverview()
+        session.remaskImmediately()
+        tableSession = session
+    }
+
+    public func tableToggleActiveSeatRotation() {
+        guard var session = tableSession, let seat = session.activeSeat() else { return }
+        session.toggleSeatRotation(seatId: seat.id)
+        tableSession = session
+        BOKKIAudioEngine.shared.playSFX(.uiClick)
+    }
+
+    public func tableActiveDetectiveUnitIndex() -> Int? {
+        guard let session = tableSession, let seat = session.activeSeat(),
+              case .detectiveSquad(let units) = seat.role else { return nil }
+        switch session.state.pub.phase {
+        case .policeTurn(let idx):
+            return units.contains(idx) ? idx : nil
+        case .policeFlexibleTurn(let remaining):
+            let movable = Classic1983RuleSet.movablePoliceUnitIndices(graph: graph, state: session.state.pub)
+                .filter { remaining.contains($0) && units.contains($0) }
+            return movable.first
+        default:
+            return nil
+        }
+    }
+
+    public func tableLegalMoveChoices() -> [StationMoveChoice] {
+        guard let session = tableSession, let seat = session.activeSeat(),
+              session.curtain == .revealed(seatId: seat.id) else { return [] }
+        switch seat.role {
+        case .phantom:
+            let moves = Classic1983RuleSet.legalMrXMoves(graph: graph, state: session.state)
+            return moves.sorted { a, b in
+                if a.toNode != b.toNode { return a.toNode < b.toNode }
+                return transportSortRank(a.actualTransport) < transportSortRank(b.actualTransport)
+            }.map { cmd in
+                StationMoveChoice(
+                    id: "tk_\(cmd.toNode)_\(cmd.actualTransport.rawValue)_\(cmd.useBlackTicket)_\(cmd.activateDoubleMove)",
+                    targetNodeId: cmd.toNode,
+                    transport: cmd.actualTransport,
+                    policeCommand: nil,
+                    phantomCommand: cmd,
+                    triggersBusTransferWarning: false,
+                    triggersLowSubwayWarning: false
+                )
+            }
+        case .detectiveSquad:
+            guard let uIdx = tableActiveDetectiveUnitIndex() else { return [] }
+            let moves = Classic1983RuleSet.legalPoliceMoves(graph: graph, state: session.state.pub, unitIndex: uIdx)
+            return moves.sorted { a, b in
+                if a.toNode != b.toNode { return a.toNode < b.toNode }
+                return transportSortRank(a.transport) < transportSortRank(b.transport)
+            }.map { cmd in
+                StationMoveChoice(
+                    id: "tp_\(cmd.unitIndex)_\(cmd.toNode)_\(cmd.transport.rawValue)",
+                    targetNodeId: cmd.toNode,
+                    transport: cmd.transport,
+                    policeCommand: cmd,
+                    phantomCommand: nil,
+                    triggersBusTransferWarning: false,
+                    triggersLowSubwayWarning: false
+                )
+            }
+        }
+    }
+
+    public func commitTableMoveChoice(_ choice: StationMoveChoice) {
+        guard var session = tableSession, let seat = session.activeSeat() else { return }
+        do {
+            if let cmd = choice.phantomCommand {
+                try session.applyPhantomMove(graph: graph, command: cmd, seatId: seat.id, expectedSequence: session.commandSequence)
+                playMoveSFX(transport: cmd.actualTransport, shadow: cmd.useBlackTicket, doubleMove: cmd.activateDoubleMove)
+            } else if let cmd = choice.policeCommand {
+                try session.applyPoliceMove(graph: graph, command: cmd, seatId: seat.id, expectedSequence: session.commandSequence)
+                playMoveSFX(transport: cmd.transport, shadow: false, doubleMove: false)
+            }
+            tableSession = session
+            state = session.state
+            matchRevision += 1
+            // P0-01: Whenever a move hands off to another seat (curtain masked), immediately reset camera to public overview!
+            if case .maskedHandoff = session.curtain {
+                resetTableCameraToPublicOverview()
+            }
+            triggerHaptic(.medium)
+            refreshDerivedState()
+            broadcastWatchSnapshot()
+        } catch {
+            statusEvent = .illegalMove
+        }
+    }
+
+    public func broadcastWatchSnapshot() {
+        guard route == .match || route == .cafeTable else { return }
+        let seq = (route == .cafeTable) ? (tableSession?.commandSequence ?? matchRevision) : matchRevision
+        let role: WatchRole = (route == .cafeTable) ? watchRoleBinding : (humanSide == .phantom ? .phantom : .detective)
+        let detIdx: Int? = (route == .cafeTable) ? tableActiveDetectiveUnitIndex() : activeDetectiveUnitIndex
+        let snapshot = WatchCompanionSnapshot.project(
+            graph: activeBoardGraph,
+            state: activeBoardState,
+            for: role,
+            sequence: seq,
+            activeDetectiveUnitIndex: detIdx
+        )
+        WatchSessionBridge.shared.broadcast(snapshot: snapshot)
+    }
+
+    @discardableResult
+    public func handleIncomingWatchCommand(_ envelope: WatchCommandEnvelope) -> WatchCommandAck {
+        if route == .cafeTable, var session = tableSession, let seat = session.activeSeat() {
+            // Handoff #07 + P0-01 + P1-03: Require real revealed seat confirmation (never backdate 400ms peek!),
+            // immediately re-mask & reset camera after executing Watch move, and return honest host Ack!
+            guard session.curtain == .revealed(seatId: seat.id) else {
+                return WatchCommandAck(accepted: false, reasonKo: "공유 화면 커튼 해제 필요", reasonEn: "Reveal host curtain first")
+            }
+            let detIdx = tableActiveDetectiveUnitIndex()
+            let expectedRole: WatchRole = (seat.role == .phantom) ? .phantom : .detective
+            guard expectedRole == watchRoleBinding else {
+                return WatchCommandAck(accepted: false, reasonKo: "Watch 역할 차례가 아닙니다", reasonEn: "Not Watch role's turn")
+            }
+            guard (try? watchGate.validate(envelope, expectedMatchId: session.state.pub.matchId, expectedSequence: session.commandSequence, expectedRole: expectedRole, activeDetectiveUnitIndex: detIdx)) != nil else {
+                return WatchCommandAck(accepted: false, reasonKo: "차례 또는 시퀀스 불일치", reasonEn: "Turn or sequence mismatch")
+            }
+            if let cmd = envelope.phantomMove {
+                if (try? session.applyPhantomMove(graph: graph, command: cmd, seatId: seat.id, expectedSequence: session.commandSequence)) != nil {
+                    session.remaskImmediately()
+                    resetTableCameraToPublicOverview()
+                    tableSession = session
+                    state = session.state
+                    matchRevision += 1
+                    refreshDerivedState()
+                    broadcastWatchSnapshot()
+                    return WatchCommandAck(accepted: true, reasonKo: "이동 확정 · 화면 재차폐", reasonEn: "Move confirmed · Re-masked")
+                }
+            } else if let cmd = envelope.policeMove {
+                if (try? session.applyPoliceMove(graph: graph, command: cmd, seatId: seat.id, expectedSequence: session.commandSequence)) != nil {
+                    session.remaskImmediately()
+                    resetTableCameraToPublicOverview()
+                    tableSession = session
+                    state = session.state
+                    matchRevision += 1
+                    refreshDerivedState()
+                    broadcastWatchSnapshot()
+                    return WatchCommandAck(accepted: true, reasonKo: "이동 확정 · 화면 재차폐", reasonEn: "Move confirmed · Re-masked")
+                }
+            }
+            return WatchCommandAck(accepted: false, reasonKo: "허용되지 않는 이동입니다", reasonEn: "Illegal move")
+        } else if route == .match && isHumanTurn {
+            let expectedRole: WatchRole = (humanSide == .phantom) ? .phantom : .detective
+            guard (try? watchGate.validate(envelope, expectedMatchId: state.pub.matchId, expectedSequence: matchRevision, expectedRole: expectedRole, activeDetectiveUnitIndex: activeDetectiveUnitIndex)) != nil else {
+                return WatchCommandAck(accepted: false, reasonKo: "차례 또는 시퀀스 불일치", reasonEn: "Turn or sequence mismatch")
+            }
+            let revBefore = matchRevision
+            if let cmd = envelope.phantomMove {
+                let ch = StationMoveChoice(id: "wk", targetNodeId: cmd.toNode, transport: cmd.actualTransport, policeCommand: nil, phantomCommand: cmd, triggersBusTransferWarning: false, triggersLowSubwayWarning: false)
+                commitChoice(ch, expectedSnapshot: currentSnapshot)
+            } else if let cmd = envelope.policeMove {
+                let ch = StationMoveChoice(id: "wp", targetNodeId: cmd.toNode, transport: cmd.transport, policeCommand: cmd, phantomCommand: nil, triggersBusTransferWarning: false, triggersLowSubwayWarning: false)
+                commitChoice(ch, expectedSnapshot: currentSnapshot)
+            }
+            if matchRevision != revBefore {
+                return WatchCommandAck(accepted: true, reasonKo: "이동 확정 완료", reasonEn: "Move confirmed")
+            }
+            return WatchCommandAck(accepted: false, reasonKo: "허용되지 않는 이동입니다", reasonEn: "Illegal move")
+        }
+        return WatchCommandAck(accepted: false, reasonKo: "현재 입력 가능한 차례가 아닙니다", reasonEn: "No active turn on host")
     }
 
     // MARK: - LocalMatchStore Persistence, Resume & Career Stats (Handoff #06)
@@ -666,6 +966,7 @@ public final class GameSessionViewModel {
 
         BOKKIAudioEngine.shared.playBGM(.noirMain)
         route = .match
+        broadcastWatchSnapshot()
         statusEvent = (humanSide == .phantom && state.pub.phase == .mrXDoubleMoveSecondStep)
             ? .expressStep2Required
             : (humanSide == .phantom ? .phantomStart : .detectivesStart)
@@ -856,6 +1157,7 @@ public final class GameSessionViewModel {
         BOKKIAudioEngine.shared.playBGM(.tutorialCalm)
         BOKKIAudioEngine.shared.setTensionActive(false)
         route = .match
+        broadcastWatchSnapshot()
         statusEvent = .case0Start
         advanceAITurnsIfNeeded()
     }
@@ -939,6 +1241,7 @@ public final class GameSessionViewModel {
         BOKKIAudioEngine.shared.playBGM(.noirMain)
         BOKKIAudioEngine.shared.setTensionActive(false)
         route = .match
+        broadcastWatchSnapshot()
 
         if targetSide == .phantom {
             focusOnStation(initial.secret.currentNode, withPing: false)
@@ -971,6 +1274,7 @@ public final class GameSessionViewModel {
         self.userRadarEnabled = radarDefault
         self.sketchMode = nil
         self.sketchMarks = [:]
+        self.savedMapCamera = nil
         self.phantomUseShadowPass = false
         self.phantomUseExpress2X = false
         self.dismissTransientPickers()
@@ -1279,6 +1583,18 @@ public final class GameSessionViewModel {
             showInlineRingPicker = false
             pendingTransportChoices = []
             inlinePickerScreenPoint = nil
+        }
+
+        if route == .cafeTable {
+            let matches = tableLegalMoveChoices().filter { $0.targetNodeId == nodeId }
+            if matches.count == 1, let only = matches.first {
+                commitTableMoveChoice(only)
+            } else if matches.count > 1 {
+                showAccessibleMoveList = true
+            } else {
+                focusOnStation(nodeId, withPing: false)
+            }
+            return
         }
 
         if isReplayMode {
@@ -1654,7 +1970,7 @@ public final class GameSessionViewModel {
         }
     }
 
-    private func refreshDerivedState() {
+    internal func refreshDerivedState() {
         belief = DeductionEngine.computeBelief(graph: graph, publicState: state.pub)
 
         if isTutorial {
@@ -1689,13 +2005,17 @@ public final class GameSessionViewModel {
             selectedUnitIndex = idx
         }
 
-        // P1-3 (U2): NEVER leak candidate count <= 3 via tension audio when Radar is OFF!
+        // P1-3 (U2) + P0-01: NEVER leak candidate count <= 3 via tension audio when Radar is OFF or in Cafe Table!
         let finalStretch = state.pub.slot >= max(1, state.pub.maxSlots - 6)
-        let radarClose = (effectiveRadarMode != .off) && (belief.exactCandidates.count <= 3)
+        let radarClose = (route == .match) && (effectiveRadarMode != .off) && (belief.exactCandidates.count <= 3)
         BOKKIAudioEngine.shared.setTensionActive(!isMatchFinished && (finalStretch || radarClose))
 
-        if isMatchFinished {
+        // P1-01: Only Solo matches (.match) run solo persistence / career stats / review finalization!
+        if route == .match && isMatchFinished {
             finalizeMatchIfNeeded()
+        }
+        if route == .match {
+            broadcastWatchSnapshot()
         }
     }
 
@@ -1707,7 +2027,7 @@ public final class GameSessionViewModel {
     }
 
     private func finalizeMatchIfNeeded() {
-        guard isMatchFinished, replayFrames.isEmpty else { return }
+        guard route == .match, isMatchFinished, replayFrames.isEmpty else { return }
         replayFrames = Classic1983RuleSet.buildPostGameReplay(state: state)
         nearMisses = DeductionEngine.detectNearMissMoments(graph: graph, fullState: state)
         seedVerified = Classic1983RuleSet.verifySeedCommitment(state: state)

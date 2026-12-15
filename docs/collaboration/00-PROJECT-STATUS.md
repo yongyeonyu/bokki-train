@@ -2,8 +2,8 @@
 
 - **최종 갱신**: 2026-12-15 (Gemini / Antigravity × OpenAI Codex)
 - **프로젝트 루트**: `/Users/u_mo_c/Documents/BOKKI Train`
-- **현재 개발 단계**: **Phase 1a 완료 (Stage 1 `v1.0` iPhone & iPad 솔로 완성본 · Codex 승인 완료)** → 다음 단계 **Phase 1b (iPad 카페 원탁 2~6P + Apple Watch v1)**
-- **협업 체제**: **Gemini (Antigravity) × OpenAI Codex** 실시간 로컬 CLI 이중 개발·독립 감사 체제
+- **현재 개발 단계**: **Phase 1 완료 (Phase 1a 솔로 완성본 `c95cce0` + 5-Mode iPhone/iPad 적응형 레이아웃 + Phase 1b 카페 원탁 2~6P & Apple Watch v1 · Codex 개발 완료 GO 획득)** → 다음 단계 **TestFlight 실기기 검증 (Watch 페어링·Embed·iPad 물리 회전) / Stage 2a (`v1.5`)**
+- **협업 체제**: **Gemini (Antigravity) × OpenAI Codex CLI (`codex-cli 0.177.4`)** 실시간 로컬 이중 개발·독립 감사 체제
 
 ---
 
@@ -11,27 +11,34 @@
 
 | 모듈 / 영역 | 주 담당 | 상태 | 검증 근거 |
 |---|---|---|---|
-| `docs/master-plan/00~16` | Gemini | ✅ v3.2 동결 (Paid BYO-A Only) | 11개 정본 동기화 (`origin/main` `1c343c5`) |
-| `Packages/BOKKIKit/Sources/BOKKICore` | Codex | ✅ Phase 1a 완료 (`LocalMatchStore`·`MatchJournal`·`CareerStats`·`TutorialScenario` 보정) | `swift test` **69/69 통과 (12 suites, 0 failures)** |
+| `docs/master-plan/00~16` | Gemini | ✅ v3.2 동결 (Paid BYO-A Only) | 11개 정본 동기화 (`origin/main` `c95cce0`) |
+| `Packages/BOKKIKit/Sources/BOKKICore` | Codex | ✅ Phase 1a + **Phase 1b 완료** (`LocalTableSession` · `WatchCompanionProtocol` · `LocalMatchStore` · `MatchJournal` · `CareerStats`) | `swift test -j 2` **76/76 통과 (13 suites, 0 failures)** |
 | `Packages/BOKKIKit/Sources/BOKKICityData` | Codex | ✅ 대구 100노드 v2 + `terrain-v4` 실험 그래프 | 6대 린터·경계 테스트 전수 통과 |
-| `Packages/BOKKIKit/Sources/BOKKIDeduction` | Codex | ✅ `Exact BeliefSet`·`HMM`·`EIG`·`Quantum` + **`DeductionEngine.review` (`MatchReviewSummary`)** | T0~종료 추이·정확도·Near-Miss 단위 테스트 통과 |
+| `Packages/BOKKIKit/Sources/BOKKIDeduction` | Codex | ✅ `Exact BeliefSet`·`HMM`·`EIG`·`Quantum` + `DeductionEngine.review` | T0~종료 추이·정확도·Near-Miss 단위 테스트 통과 |
 | `Packages/BOKKIKit/Sources/BOKKIAI` | Codex | ✅ 6단계 무료 로컬 AI (`Lv.1~6 APEX`) | 클래식 36셀 유지 + 3,360판 검증 |
-| `Packages/BOKKIKit/Sources/BOKKIAudio` | Gemini | ✅ 2ch SFX 업믹스 수정 + 3-Stem 믹서 | `ISSUE-025` 포함 **69/69 통과**, 시뮬레이터 크래시 0건 |
+| `Packages/BOKKIKit/Sources/BOKKIAudio` | Gemini | ✅ 2ch SFX 업믹스 수정 + 3-Stem 믹서 + 원탁 텐션 격리 | `ISSUE-025` 포함 **76/76 통과**, 시뮬레이터 크래시 0건 |
 | `Packages/BOKKIKit/Sources/BOKKIPixelRenderer` | Gemini | ✅ 16-Bit Pixel Noir 스프라이트 + 4-Mode LUT + 색각 틴트 | iPhone 17 Pro / iPad Pro 13 실구동 검증 |
-| `BOKKIApp/` (`BOKKI Train.app`, Universal) | Gemini | ✅ **Phase 1a 솔로 완성본 완료 (Codex 승인)** | `xcodebuild` **BUILD SUCCEEDED** (`17M`, 광고/Unity 0개), **시뮬레이터 회귀 8/8 PASS**, 9개 실구동 스크린샷 육안·교차 검수 완료 |
-| `Tools/check-ip-compliance.py` | Gemini | ✅ 17개 파일 자동 검증 통과 | **위반 0건 (KO/EN)** |
-| `BOKKIWatch/` + iPad 카페 원탁 (2~6P) | Gemini + Codex | ⬜ **Phase 1b 대기** | Codex Phase 1b 착수 승인 완료 |
-| `BOKKIStore/` (StoreKit 2) | Codex | ⬜ Stage 2a (`v1.5`) 대기 | 정책 코어 선반영 (`Stage 1` 노출 0) |
+| `BOKKIApp/` (`BOKKI Train.app`, Universal) | Gemini | ✅ **Phase 1a + 5-Mode 적응형 UI + Phase 1b 원탁 완료 (Codex GO)** | `xcodebuild` **BUILD SUCCEEDED** (`21M`, 광고/Unity/StoreKit 0개), **시뮬레이터 회귀 15/15 PASS**, 15장 실구동 캡처 검수 완료 |
+| `BOKKIWatch/` (`BOKKIWatch.app`, watchOS 10+) | Gemini | ✅ **Phase 1b v1 구현 완료** (`WatchConnectivity` 역할 분리 · 손목 내림 자동 차폐 · 디지털 크라운 이동 · 호스트 Ack) | `xcodebuild` **BUILD SUCCEEDED** (`3.7M`), Apple Watch Series 12 실기 캡처 완료 *(실기기 페어링·Embed는 TestFlight 단계 확인)* |
+| `Tools/check-ip-compliance.py` | Gemini | ✅ 21개 파일 자동 검증 통과 | **위반 0건 (KO/EN)** |
+| `BOKKIStore/` (StoreKit 2) | Codex | ⬜ Stage 2a (`v1.5`) 대기 | 정책 코어 선반영 (`Stage 1` 노출·링크 0) |
 | `BOKKIAgentBridge/` (Paid BYO-A) | Codex | ⬜ Stage 2a/4 대기 | 역할별 정보 창 DTO 6종 + 실시간 5법 코어 완료 |
 | `BOKKIOnline/` + `Server/` (CF Workers/DO) | Codex | ⬜ Stage 4 (`v3.0`) 대기 | 치팅 방지 투영 게이트 설계 완료 |
 
 ---
 
-## 2. Phase 1a 완료 게이트 검증 요약
+## 2. Phase 1 최종 완료 게이트 검증 요약
 
-- **코어 테스트**: `Packages/BOKKIKit` `swift test -j 2` → **69/69 PASS** (`ISSUE-025` 오디오 그래프 및 Phase 1a 신규 15건 포함)
-- **네이티브 앱 빌드**: `BOKKIApp/BOKKIApp.xcodeproj` (`scheme: "BOKKI Train"`, 제품 **`BOKKI Train.app`**) → **BUILD SUCCEEDED**, `otool -L` 광고/Unity 0개
-- **앱 계층 실기 시뮬레이터 회귀 (`AppRegressionSelfTest`)**: **8/8 PASS** (`P0-A`, `P0-B`, `P0-B2`, `P0-C`, `P0-2`, `P1-3`, `P1-7`, `U1`) + `isFinishPersistInFlight` 경합 차단 반영
-- **IP 준수 검사**: `Tools/check-ip-compliance.py` → **17 files scanned, 0 violations (KO/EN)**
-- **실구동 시각 검수**: `docs/collaboration/ui-ux-phase1-captures-v2/01~09.png` (iPhone 17 Pro + iPad Pro 13)
-- **Codex 최종 판정**: **Phase 1b 개발 착수 승인** (커밋/푸시는 대표님 승인 대기 중)
+- **코어 테스트**: `Packages/BOKKIKit` `swift test -j 2` → **76/76 PASS** (`ISSUE-025` 오디오 그래프 + Phase 1a 15건 + Phase 1b `PhaseOneBTests` 7건 포함)
+- **네이티브 앱 빌드 & TestFlight Release 아카이브**:
+  - `BOKKI Train.app` + 내장 `Watch/BOKKIWatch.app` (`Release` `arm64` / `arm64_32`, `13 MB` / `2.4 MB`) → **`xcodebuild archive` ARCHIVE SUCCEEDED**
+  - **Signed TestFlight `.ipa` (`12 MB`)**: **`xcodebuild -exportArchive` EXPORT SUCCEEDED** (`Apple Distribution: Yongyeon Yu (4FWG8XXYM7)`, `beta-reports-active: true`, `iOS Team Store Provisioning Profile: com.bokki.train` & `com.bokki.train.watchkitapp` 자동 등록 완료, `otool -L` 광고/Unity/StoreKit **0개**, `PrivacyInfo.xcprivacy` `35F9.1` & `ITSAppUsesNonExemptEncryption=false` 포함)
+  - **TestFlight 업로드 상태**: ✅ **App Store Connect 업로드 완료 (`Uploaded BOKKI Train` · `EXPORT SUCCEEDED`, 2026-12-15 19:07 KST)** — `com.bokki.train` `v1.0 (Build 1000)` + 내장 `com.bokki.train.watchkitapp` 처리 중 (`~/Library/Developer/Xcode/Archives/2026-12-15/BOKKI Train Phase1.xcarchive` 보존)
+- **앱 계층 실기 시뮬레이터 회귀 (`AppRegressionSelfTest`)**: **15/15 PASS** (Phase 1a 8건 + `P1B-1/2/3` + Codex 감사 추가 `P0-01`, `P1-01`, `P1-02/03`, `P1-04 [dist=0.00, all5Modes=true]`)
+- **IP 준수 검사**: `Tools/check-ip-compliance.py` → **21 files scanned, 0 violations (KO/EN)**
+- **실구동 시각 검수**:
+  - Phase 1a (`docs/collaboration/ui-ux-phase1-captures-v2/01~09.png`)
+  - Phase 1b + 5-Mode (`docs/collaboration/ui-ux-phase1b-captures/10, 11, 12, 14, 15, 16.png` — iPhone 세로·진짜 가로 `2622×1206` · iPad 2열 타이틀 · iPad 세로 1:1 지도 + 하단 `6×4` 독 · iPad 원탁 100% 불투명 커튼 · Apple Watch Series 12)
+- **Codex CLI 최종 감사 판정 (`01a278d9-4e36-7703-b1ca-e3a08e4a071b`)**:
+  - **Phase 1b 개발 완료 및 다음 단계 진입 — GO** (잔여 권고 2건 — `WatchSessionBridge` 활성화 지연 재전송 버퍼 및 `tableRemaskImmediately` 솔로 가드 — 즉시 추가 반영 완료)
+  - **정식 App Store 출시 전 실기기 체크리스트 (`CONDITIONAL GO`)**: Xcode 아카이브 단계 iOS 타깃 `Embed Watch Content` 구성, 실기기 iPhone/iPad + Apple Watch 페어링 E2E, iPad 물리 가로 회전 실사.

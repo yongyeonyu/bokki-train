@@ -9,46 +9,81 @@ public struct ScenarioSelectView: View {
 
     public var body: some View {
         let pal = vm.resolvedPalette
-        VStack(spacing: 0) {
-            topBar
+        GeometryReader { geo in
+            let isTwoColumn = geo.size.width >= 820
 
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    if let fail = vm.startFailureMessage {
-                        HStack(spacing: 8) {
-                            Image(systemName: "exclamationmark.triangle.fill")
-                                .foregroundStyle(.white)
-                            Text(fail)
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(.white)
-                            Spacer()
+            VStack(spacing: 0) {
+                topBar
+
+                if isTwoColumn {
+                    // iPad Wide / Landscape 2-Column Split: Left Dossier List + Right Sticky Config & Start!
+                    HStack(spacing: 0) {
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 11) {
+                                if let fail = vm.startFailureMessage {
+                                    startErrorBanner(fail, palette: pal)
+                                }
+                                Text(L10n.text("사건 파일 선택 (SCENARIOS)", "SELECT CASE DOSSIER", in: vm.language))
+                                    .font(.system(size: 11.5, weight: .black, design: .monospaced))
+                                    .foregroundStyle(Color(hex: pal.taxiHex))
+                                VStack(spacing: 9) {
+                                    ForEach(GameScenario.allCases) { scenario in
+                                        scenarioCard(scenario, palette: pal)
+                                    }
+                                }
+                            }
+                            .padding(16)
                         }
-                        .padding(10)
-                        .noirCard(border: Color(hex: pal.alertHex), background: Color(hex: pal.alertHex).opacity(0.3))
-                    }
+                        .frame(width: geo.size.width * 0.52)
 
-                    Text(L10n.text("사건 파일 선택 (SCENARIOS)", "SELECT CASE DOSSIER", in: vm.language))
-                        .font(.system(size: 11.5, weight: .black, design: .monospaced))
-                        .foregroundStyle(Color(hex: pal.taxiHex))
+                        Divider().overlay(NoirColor.borderBright)
 
-                    VStack(spacing: 9) {
-                        ForEach(GameScenario.allCases) { scenario in
-                            scenarioCard(scenario, palette: pal)
+                        VStack(spacing: 0) {
+                            ScrollView {
+                                VStack(alignment: .leading, spacing: 14) {
+                                    selectedScenarioBriefingBox(palette: pal)
+                                    if !vm.selectedScenario.isTutorial {
+                                        operationOptionsCard(palette: pal)
+                                    }
+                                }
+                                .padding(16)
+                            }
+                            bottomStartDock(palette: pal)
                         }
+                        .frame(maxWidth: .infinity)
+                        .background(NoirColor.bgPanel.opacity(0.4))
+                    }
+                } else {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 14) {
+                            if let fail = vm.startFailureMessage {
+                                startErrorBanner(fail, palette: pal)
+                            }
+
+                            Text(L10n.text("사건 파일 선택 (SCENARIOS)", "SELECT CASE DOSSIER", in: vm.language))
+                                .font(.system(size: 11.5, weight: .black, design: .monospaced))
+                                .foregroundStyle(Color(hex: pal.taxiHex))
+
+                            VStack(spacing: 9) {
+                                ForEach(GameScenario.allCases) { scenario in
+                                    scenarioCard(scenario, palette: pal)
+                                }
+                            }
+
+                            if !vm.selectedScenario.isTutorial {
+                                operationOptionsCard(palette: pal)
+                            }
+                        }
+                        .padding(14)
+                        .frame(maxWidth: 740)
+                        .frame(maxWidth: .infinity)
                     }
 
-                    if !vm.selectedScenario.isTutorial {
-                        operationOptionsCard(palette: pal)
-                    }
+                    bottomStartDock(palette: pal)
                 }
-                .padding(14)
-                .frame(maxWidth: 740)
-                .frame(maxWidth: .infinity)
             }
-
-            bottomStartDock(palette: pal)
+            .background(Color(hex: pal.bgTintHex).ignoresSafeArea())
         }
-        .background(Color(hex: pal.bgTintHex).ignoresSafeArea())
         .task(id: "\(vm.humanSide.rawValue)-\(vm.difficulty.rawValue)-\(vm.turnOrder.rawValue)") {
             await vm.refreshCareerStats()
         }
@@ -73,6 +108,41 @@ public struct ScenarioSelectView: View {
                 in: vm.language
             ))
         }
+    }
+
+    private func startErrorBanner(_ message: String, palette: NoirResolvedPalette) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(.white)
+            Text(message)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(.white)
+            Spacer()
+        }
+        .padding(10)
+        .noirCard(border: Color(hex: palette.alertHex), background: Color(hex: palette.alertHex).opacity(0.3))
+    }
+
+    private func selectedScenarioBriefingBox(palette: NoirResolvedPalette) -> some View {
+        let sc = vm.selectedScenario
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("\(sc.caseCode) · \(sc.specLine(in: vm.language))")
+                    .font(.system(size: 11, weight: .black, design: .monospaced))
+                    .foregroundStyle(Color(hex: palette.taxiHex))
+                Spacer()
+            }
+            Text(sc.title(in: vm.language))
+                .font(.system(size: 17, weight: .black))
+                .foregroundStyle(NoirColor.inkPrimary)
+            Text(sc.summary(in: vm.language))
+                .font(.system(size: 12))
+                .foregroundStyle(NoirColor.inkSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(13)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .noirCard(border: NoirColor.borderBright, background: NoirColor.bgCard)
     }
 
     private var topBar: some View {

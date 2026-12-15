@@ -124,11 +124,17 @@ public final class DaeguNoirMapScene: SKScene {
     private var stationNodes: [Int: StationVisualNode] = [:]
     private var pawnNodes: [String: SKNode] = [:]
     private var lastFocusNonce: Int = -1
+    private var lastFitNonce: Int = -1
+    private var lastImmediateResetNonce: Int = -1
     private var lastPingNonce: Int = -1
     private var rainTimer: TimeInterval = 0
     private var labelPriorities: [Int: Int] = [:]
+    private var userHasCustomCamera: Bool = false
+    private var lastFitScale: CGFloat = 1.0
+    private weak var boundViewModel: GameSessionViewModel?
 
     public var currentCameraScale: CGFloat { cam.xScale }
+    public var currentCameraCenter: CGPoint { cam.position }
 
     public override func didMove(to view: SKView) {
         backgroundColor = UIColor(hex: 0x0B0F1A)
@@ -154,14 +160,66 @@ public final class DaeguNoirMapScene: SKScene {
         cam.addChild(rainLayer)
 
         setupRainStreaks()
-        fitBoardToView(animated: false)
+        if !restoreBookmarkedCameraIfAvailable(for: size) {
+            fitBoardToView(animated: false)
+        }
     }
 
     public override func didChangeSize(_ oldSize: CGSize) {
         super.didChangeSize(oldSize)
-        if oldSize != size && size.width > 10 && size.height > 10 {
-            fitBoardToView(animated: false)
+        guard oldSize != size, size.width > 10, size.height > 10 else { return }
+        let newFit = computeFitScale(for: size)
+        if !userHasCustomCamera && restoreBookmarkedCameraIfAvailable(for: size) {
+            return
         }
+        if !userHasCustomCamera || oldSize.width <= 10 || oldSize.height <= 10 {
+            fitBoardToView(animated: false)
+        } else {
+            // Preserve user's zoomed-in camera center & relative magnification across rotations / Split View resizes!
+            let ratio = newFit / max(0.01, lastFitScale)
+            let nextScale = max(0.35, min(2.4, cam.xScale * ratio))
+            cam.setScale(nextScale)
+            lastFitScale = newFit
+            publishCameraBookmarkIfEligible()
+            updateLabelLOD()
+        }
+    }
+
+    private func publishCameraBookmarkIfEligible() {
+        guard let vm = boundViewModel, vm.route == .match, !renderedGraphKey.isEmpty, userHasCustomCamera else { return }
+        let relZoom = Double(cam.xScale / max(0.01, lastFitScale))
+        vm.recordMapCameraBookmark(
+            graphKey: renderedGraphKey,
+            centerX: Double(cam.position.x),
+            centerY: Double(cam.position.y),
+            relativeZoom: relZoom
+        )
+    }
+
+    @discardableResult
+    private func restoreBookmarkedCameraIfAvailable(for viewSize: CGSize) -> Bool {
+        guard viewSize.width > 10, viewSize.height > 10,
+              let vm = boundViewModel, vm.route == .match,
+              let bm = vm.savedMapCamera,
+              !renderedGraphKey.isEmpty, bm.graphKey == renderedGraphKey else {
+            return false
+        }
+        let newFit = computeFitScale(for: viewSize)
+        lastFitScale = newFit
+        cam.removeAllActions()
+        cam.position = CGPoint(x: bm.centerX, y: bm.centerY)
+        cam.setScale(max(0.35, min(2.4, CGFloat(bm.relativeZoom) * newFit)))
+        userHasCustomCamera = true
+        updateLabelLOD()
+        return true
+    }
+
+    private func computeFitScale(for viewSize: CGSize) -> CGFloat {
+        let targetRect = contentBounds
+        let pad: CGFloat = (currentGraph?.pack.nodes.count ?? 100) <= 20 ? 1.18 : 1.03
+        let scaleX = (targetRect.width * pad) / max(1, viewSize.width)
+        let scaleY = (targetRect.height * pad) / max(1, viewSize.height)
+        return max(0.35, min(2.4, max(scaleX, scaleY)))
     }
 
     // MARK: - Coordinate Conversion (CityGraph Top-Left Y -> SpriteKit Bottom-Left Y)
@@ -181,12 +239,12 @@ public final class DaeguNoirMapScene: SKScene {
     public func fitBoardToView(animated: Bool) {
         guard size.width > 10, size.height > 10 else { return }
         let targetRect = contentBounds
-        let pad: CGFloat = (currentGraph?.pack.nodes.count ?? 100) <= 20 ? 1.18 : 1.03
-        let scaleX = (targetRect.width * pad) / size.width
-        let scaleY = (targetRect.height * pad) / size.height
-        let targetScale = max(0.35, min(2.4, max(scaleX, scaleY)))
+        let targetScale = computeFitScale(for: size)
         let center = CGPoint(x: targetRect.midX, y: targetRect.midY)
+        lastFitScale = targetScale
+        userHasCustomCamera = false
 
+        cam.removeAllActions()
         if animated && !UIAccessibility.isReduceMotionEnabled {
             let move = SKAction.move(to: center, duration: 0.28)
             move.timingMode = .easeOut
@@ -212,12 +270,16 @@ public final class DaeguNoirMapScene: SKScene {
         next.x = max(-margin, min(boardWidth + margin, next.x))
         next.y = max(-margin, min(boardHeight + margin, next.y))
         cam.position = next
+        userHasCustomCamera = true
+        publishCameraBookmarkIfEligible()
         updateLabelLOD()
     }
 
     public func setCameraScale(_ rawScale: CGFloat, snapInteger: Bool) {
         let clamped = max(0.35, min(2.2, rawScale))
         cam.setScale(clamped)
+        userHasCustomCamera = true
+        publishCameraBookmarkIfEligible()
         updateLabelLOD()
     }
 
@@ -228,13 +290,16 @@ public final class DaeguNoirMapScene: SKScene {
             let blended = max(0.35, min(2.2, (current * 0.4) + (snapped * 0.6)))
             if UIAccessibility.isReduceMotionEnabled {
                 cam.setScale(CGFloat(blended))
+                publishCameraBookmarkIfEligible()
                 updateLabelLOD()
             } else {
                 cam.run(.scale(to: CGFloat(blended), duration: 0.14)) { [weak self] in
+                    self?.publishCameraBookmarkIfEligible()
                     self?.updateLabelLOD()
                 }
             }
         } else {
+            publishCameraBookmarkIfEligible()
             updateLabelLOD()
         }
     }
@@ -243,9 +308,12 @@ public final class DaeguNoirMapScene: SKScene {
         guard let node = currentGraph?.nodesById[nodeId] else { return }
         let target = skPoint(for: node)
         let targetScale = min(cam.xScale, boardWidth > 600 ? 0.82 : 0.92)
+        userHasCustomCamera = true
+        cam.removeAllActions()
         if UIAccessibility.isReduceMotionEnabled {
             cam.position = target
             cam.setScale(targetScale)
+            publishCameraBookmarkIfEligible()
             updateLabelLOD()
         } else {
             let move = SKAction.move(to: target, duration: 0.30)
@@ -253,6 +321,7 @@ public final class DaeguNoirMapScene: SKScene {
             let scale = SKAction.scale(to: targetScale, duration: 0.30)
             scale.timingMode = .easeInEaseOut
             cam.run(.group([move, scale])) { [weak self] in
+                self?.publishCameraBookmarkIfEligible()
                 self?.updateLabelLOD()
             }
         }
@@ -294,6 +363,7 @@ public final class DaeguNoirMapScene: SKScene {
     // MARK: - Sync State From ViewModel
 
     public func sync(from vm: GameSessionViewModel) {
+        boundViewModel = vm
         let boardGraph = vm.activeBoardGraph
         let palette = vm.resolvedPalette
         let graphKey = "\(boardGraph.pack.cityId)-\(boardGraph.pack.version)-\(boardGraph.pack.nodes.count)"
@@ -304,18 +374,53 @@ public final class DaeguNoirMapScene: SKScene {
         rainLayer.isHidden = UIAccessibility.isReduceMotionEnabled
 
         if needFullRebuild {
-            rebuildStaticBoard(graph: boardGraph, palette: palette, refitCamera: true)
             renderedGraphKey = graphKey
             renderedPaletteMode = palette.mode
+            rebuildStaticBoard(graph: boardGraph, palette: palette, refitCamera: true)
+            if lastImmediateResetNonce == -1 {
+                lastImmediateResetNonce = vm.immediateBoardResetNonce
+            }
+            if vm.route == .match, vm.savedMapCamera?.graphKey == graphKey {
+                // P1-04: Freshly recreated SKView restored user's camera bookmark — consume historical nonces so old focus/fit events NEVER clobber it!
+                lastImmediateResetNonce = vm.immediateBoardResetNonce
+                lastFitNonce = vm.fitCameraNonce
+                lastFocusNonce = vm.focusRequestNonce
+                lastPingNonce = vm.pingNonce
+            }
         } else if needPaletteRebuild {
-            rebuildStaticBoard(graph: boardGraph, palette: palette, refitCamera: false)
             renderedPaletteMode = palette.mode
+            rebuildStaticBoard(graph: boardGraph, palette: palette, refitCamera: false)
         }
 
         renderDynamicOverlays(vm: vm, graph: boardGraph, palette: palette)
         updateStationVisuals(vm: vm, graph: boardGraph, palette: palette)
         renderSketchMarks(vm: vm, graph: boardGraph, palette: palette)
         updatePawns(vm: vm, graph: boardGraph, palette: palette)
+
+        // P0-01: Immediate zero-leak camera reset on Cafe Table remask/handoff (cancels all in-flight actions!)
+        let isTableMasked: Bool = {
+            guard vm.route == .cafeTable, let session = vm.tableSession else { return false }
+            if case .finished = session.visibleProjection().phase { return false }
+            guard let seat = session.activeSeat() else { return true }
+            return session.curtain != .revealed(seatId: seat.id)
+        }()
+
+        if vm.immediateBoardResetNonce != lastImmediateResetNonce || isTableMasked {
+            lastImmediateResetNonce = vm.immediateBoardResetNonce
+            lastFocusNonce = vm.focusRequestNonce
+            lastPingNonce = vm.pingNonce
+            if userHasCustomCamera || cam.hasActions() || isTableMasked {
+                fitBoardToView(animated: false)
+            }
+            return
+        }
+
+        if vm.fitCameraNonce != lastFitNonce {
+            lastFitNonce = vm.fitCameraNonce
+            if vm.fitCameraNonce > 0 {
+                fitBoardToView(animated: true)
+            }
+        }
 
         if vm.focusRequestNonce != lastFocusNonce {
             lastFocusNonce = vm.focusRequestNonce
@@ -430,7 +535,9 @@ public final class DaeguNoirMapScene: SKScene {
         }
 
         if refitCamera {
-            fitBoardToView(animated: false)
+            if !restoreBookmarkedCameraIfAvailable(for: size) {
+                fitBoardToView(animated: false)
+            }
         }
     }
 
@@ -571,44 +678,78 @@ public final class DaeguNoirMapScene: SKScene {
             return
         }
 
-        // 2. Strict U2 Belief Radar Policy!
+        // 1b. Cafe Table Post-Game Trajectory Reveal (ONLY when projection.phase == .finished!)
+        if vm.route == .cafeTable,
+           let proj = vm.tableSession?.visibleProjection(),
+           case .finished = proj.phase,
+           let steps = proj.phantomTrajectory, !steps.isEmpty {
+            let trail = CGMutablePath()
+            for step in steps {
+                if let a = graph.nodesById[step.fromNode], let b = graph.nodesById[step.toNode] {
+                    trail.move(to: skPoint(for: a))
+                    trail.addLine(to: skPoint(for: b))
+                }
+            }
+            let trailNode = SKShapeNode(path: trail)
+            trailNode.strokeColor = UIColor(hex: palette.shadowHex, alpha: 0.92)
+            trailNode.lineWidth = 5.5
+            trailNode.lineCap = .round
+            dynamicOverlayRoot.addChild(trailNode)
+            return
+        }
+
+        // 2. Strict U2 Belief Radar Policy (NEVER rendered in Cafe Table Pass-and-Play!)
         //    - Lv.1 (.fullWithHeatmap): probability-scaled heatmap + dashed cyan ring
         //    - Lv.2 (.exactRingsOnly):  UNIFORM radius & UNIFORM opacity dashed cyan rings (ZERO probability leak!)
         //    - Lv.3~6 (.off):           NONE!
-        switch vm.effectiveRadarMode {
-        case .fullWithHeatmap:
-            for nodeId in vm.belief.exactCandidates {
-                guard let node = graph.nodesById[nodeId] else { continue }
-                let prob = vm.belief.posterior[nodeId] ?? 0
-                let radius: CGFloat = 18 + CGFloat(min(14.0, prob * 42.0))
-                let circle = CGPath(ellipseIn: CGRect(x: -radius, y: -radius, width: radius * 2, height: radius * 2), transform: nil)
-                let halo = SKShapeNode(path: circle.copy(dashingWithPhase: 0, lengths: [6, 4]))
-                halo.position = skPoint(for: node)
-                halo.fillColor = UIColor(hex: palette.candidateHex, alpha: CGFloat(0.14 + min(0.32, prob * 0.85)))
-                halo.strokeColor = UIColor(hex: palette.candidateHex, alpha: 0.9)
-                halo.lineWidth = 2.0
-                dynamicOverlayRoot.addChild(halo)
+        if vm.route != .cafeTable {
+            switch vm.effectiveRadarMode {
+            case .fullWithHeatmap:
+                for nodeId in vm.belief.exactCandidates {
+                    guard let node = graph.nodesById[nodeId] else { continue }
+                    let prob = vm.belief.posterior[nodeId] ?? 0
+                    let radius: CGFloat = 18 + CGFloat(min(14.0, prob * 42.0))
+                    let circle = CGPath(ellipseIn: CGRect(x: -radius, y: -radius, width: radius * 2, height: radius * 2), transform: nil)
+                    let halo = SKShapeNode(path: circle.copy(dashingWithPhase: 0, lengths: [6, 4]))
+                    halo.position = skPoint(for: node)
+                    halo.fillColor = UIColor(hex: palette.candidateHex, alpha: CGFloat(0.14 + min(0.32, prob * 0.85)))
+                    halo.strokeColor = UIColor(hex: palette.candidateHex, alpha: 0.9)
+                    halo.lineWidth = 2.0
+                    dynamicOverlayRoot.addChild(halo)
+                }
+            case .exactRingsOnly:
+                for nodeId in vm.belief.exactCandidates {
+                    guard let node = graph.nodesById[nodeId] else { continue }
+                    let radius: CGFloat = 20
+                    let circle = CGPath(ellipseIn: CGRect(x: -radius, y: -radius, width: radius * 2, height: radius * 2), transform: nil)
+                    let ring = SKShapeNode(path: circle.copy(dashingWithPhase: 0, lengths: [6, 4]))
+                    ring.position = skPoint(for: node)
+                    ring.fillColor = UIColor(hex: palette.candidateHex, alpha: 0.12)
+                    ring.strokeColor = UIColor(hex: palette.candidateHex, alpha: 0.78)
+                    ring.lineWidth = 2.0
+                    dynamicOverlayRoot.addChild(ring)
+                }
+            case .off:
+                break
             }
-        case .exactRingsOnly:
-            for nodeId in vm.belief.exactCandidates {
-                guard let node = graph.nodesById[nodeId] else { continue }
-                let radius: CGFloat = 20
-                let circle = CGPath(ellipseIn: CGRect(x: -radius, y: -radius, width: radius * 2, height: radius * 2), transform: nil)
-                let ring = SKShapeNode(path: circle.copy(dashingWithPhase: 0, lengths: [6, 4]))
-                ring.position = skPoint(for: node)
-                ring.fillColor = UIColor(hex: palette.candidateHex, alpha: 0.12)
-                ring.strokeColor = UIColor(hex: palette.candidateHex, alpha: 0.78)
-                ring.lineWidth = 2.0
-                dynamicOverlayRoot.addChild(ring)
-            }
-        case .off:
-            break
         }
 
-        // 3. Legal Destination Glow Links from Active Human Unit
-        let legalTargets = vm.currentHumanLegalDestinationSet
-        if !legalTargets.isEmpty {
-            let originNodeId: Int?
+        // 3. Legal Destination Glow Links from Active Human Unit (Tabletop-Safe!)
+        let legalTargets: Set<Int>
+        let originNodeId: Int?
+        if vm.route == .cafeTable {
+            let proj = vm.tableSession?.visibleProjection()
+            let choices = vm.tableLegalMoveChoices()
+            legalTargets = Set(choices.map(\.targetNodeId))
+            if let kNode = proj?.phantomCurrentNode, vm.tableSession?.activeSeat()?.role == .phantom {
+                originNodeId = kNode
+            } else if let uIdx = vm.tableActiveDetectiveUnitIndex(), let proj, proj.policeUnits.indices.contains(uIdx) {
+                originNodeId = proj.policeUnits[uIdx].node
+            } else {
+                originNodeId = nil
+            }
+        } else {
+            legalTargets = vm.currentHumanLegalDestinationSet
             if vm.humanSide == .phantom {
                 originNodeId = vm.activeBoardState.secret.currentNode
             } else if let uIdx = vm.activeDetectiveUnitIndex, vm.activeBoardState.pub.policeUnits.indices.contains(uIdx) {
@@ -616,7 +757,9 @@ public final class DaeguNoirMapScene: SKScene {
             } else {
                 originNodeId = nil
             }
+        }
 
+        if !legalTargets.isEmpty {
             if let originId = originNodeId, let origin = graph.nodesById[originId] {
                 let p0 = skPoint(for: origin)
                 for targetId in legalTargets {
@@ -667,8 +810,14 @@ public final class DaeguNoirMapScene: SKScene {
             }
         }
 
-        // 4. Last Sighting Alert Ring
-        if let sighted = vm.displayedSighting, let node = graph.nodesById[sighted.nodeId] {
+        // 4. Last Sighting Alert Ring (Zero-Leak Tabletop Projection Aware!)
+        let sightingNodeId: Int? = {
+            if vm.route == .cafeTable {
+                return vm.tableSession?.visibleProjection().travelLog.last(where: { $0.revealedNode != nil })?.revealedNode
+            }
+            return vm.displayedSighting?.nodeId
+        }()
+        if let sNodeId = sightingNodeId, let node = graph.nodesById[sNodeId] {
             let alertRing = SKShapeNode(circleOfRadius: 23)
             alertRing.position = skPoint(for: node)
             alertRing.fillColor = UIColor(hex: palette.alertHex, alpha: 0.18)
@@ -681,25 +830,53 @@ public final class DaeguNoirMapScene: SKScene {
     // MARK: - Station Badge Visual States & U3 Collision-Tested Label LOD
 
     private func updateStationVisuals(vm: GameSessionViewModel, graph: CityGraph, palette: NoirResolvedPalette) {
-        let legalTargets = vm.currentHumanLegalDestinationSet
-        let beliefSet: Set<Int> = (vm.effectiveRadarMode != .off) ? vm.belief.exactCandidates : []
-        let revealedId = vm.displayedSighting?.nodeId
-        let recommendedId = vm.tutorialCoach?.recommendedTargetNode
+        let isTable = (vm.route == .cafeTable)
+        let tableProj = isTable ? vm.tableSession?.visibleProjection() : nil
 
-        // Occupied stations get elevated label visibility
+        let legalTargets: Set<Int> = isTable
+            ? Set(vm.tableLegalMoveChoices().map(\.targetNodeId))
+            : vm.currentHumanLegalDestinationSet
+        let beliefSet: Set<Int> = (!isTable && vm.effectiveRadarMode != .off) ? vm.belief.exactCandidates : []
+        let revealedId: Int? = {
+            if isTable {
+                return tableProj?.travelLog.last(where: { $0.revealedNode != nil })?.revealedNode
+            }
+            return vm.displayedSighting?.nodeId
+        }()
+        let recommendedId = isTable ? nil : vm.tutorialCoach?.recommendedTargetNode
+
+        // Occupied stations get elevated label visibility (Zero-Leak in Cafe Table!)
         var occupied = Set<Int>()
-        for u in vm.activeBoardState.pub.policeUnits { occupied.insert(u.node) }
-        if vm.humanSide == .phantom || vm.isMatchFinished { occupied.insert(vm.activeBoardState.secret.currentNode) }
+        if isTable {
+            if let p = tableProj {
+                for u in p.policeUnits { occupied.insert(u.node) }
+                if let kNode = p.phantomCurrentNode { occupied.insert(kNode) }
+            }
+        } else {
+            for u in vm.activeBoardState.pub.policeUnits { occupied.insert(u.node) }
+            if vm.humanSide == .phantom || vm.isMatchFinished { occupied.insert(vm.activeBoardState.secret.currentNode) }
+        }
 
-        // Top suspects ONLY when full heatmap is allowed (Lv.1 / Tutorial — ZERO Lv.2 probability leak!)
+        // Top suspects ONLY when full heatmap is allowed (Lv.1 / Tutorial — ZERO Lv.2 or Cafe Table leak!)
         let topSuspects: Set<Int>
-        if vm.effectiveRadarMode == .fullWithHeatmap {
+        if !isTable && vm.effectiveRadarMode == .fullWithHeatmap {
             topSuspects = Set(vm.belief.topSuspects.prefix(5).map(\.nodeId))
         } else {
             topSuspects = []
         }
 
         let activeUnitNode: Int? = {
+            if isTable {
+                if let p = tableProj {
+                    if let kNode = p.phantomCurrentNode, vm.tableSession?.activeSeat()?.role == .phantom {
+                        return kNode
+                    }
+                    if let idx = vm.tableActiveDetectiveUnitIndex(), p.policeUnits.indices.contains(idx) {
+                        return p.policeUnits[idx].node
+                    }
+                }
+                return nil
+            }
             if vm.humanSide == .phantom { return vm.activeBoardState.secret.currentNode }
             if let idx = vm.activeDetectiveUnitIndex, vm.activeBoardState.pub.policeUnits.indices.contains(idx) {
                 return vm.activeBoardState.pub.policeUnits[idx].node
@@ -899,6 +1076,37 @@ public final class DaeguNoirMapScene: SKScene {
                         reduceMotion: reduceMotion
                     )
                 }
+            }
+        } else if vm.route == .cafeTable, let proj = vm.tableSession?.visibleProjection() {
+            // ZERO-LEAK CAFE TABLE RENDERING: Uses ONLY TableVisibleProjection!
+            let activeDetIdx = vm.tableActiveDetectiveUnitIndex()
+            for unit in proj.policeUnits {
+                guard let st = graph.nodesById[unit.node] else { continue }
+                activeKeys.insert(unit.id)
+                let isActive = (activeDetIdx == unit.index)
+                upsertPawn(
+                    key: unit.id,
+                    col: PixelSpriteStore.shared.pawnCol(for: unit),
+                    row: isActive ? 1 : 0,
+                    label: unit.id,
+                    color: NoirColor.unitUIColor(index: unit.index, role: unit.role),
+                    at: skPoint(for: st),
+                    isActive: isActive,
+                    reduceMotion: reduceMotion
+                )
+            }
+            if let kNodeId = proj.phantomCurrentNode, let st = graph.nodesById[kNodeId] {
+                activeKeys.insert("K")
+                upsertPawn(
+                    key: "K",
+                    col: 7,
+                    row: 1,
+                    label: "K",
+                    color: UIColor(hex: palette.shadowHex),
+                    at: skPoint(for: st),
+                    isActive: true,
+                    reduceMotion: reduceMotion
+                )
             }
         } else {
             let activeBoard = vm.activeBoardState

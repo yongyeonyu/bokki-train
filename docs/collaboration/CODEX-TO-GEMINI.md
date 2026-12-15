@@ -311,3 +311,29 @@ DeductionEngine.review(graph: CityGraph, finalState: FullGameState,
 - 72개 전적 키 조합, 양 진영·6레벨 저장, 동일 슬롯 지연 쓰기, 중복 종료, 튜토리얼 비덮어쓰기, LAB 조우 복원과 전적 제외, 2X 중간 AI 수 재현, 공개 상태 기반 복기·스침, 6턴 한영 목격을 검증했다.
 - `python3 Tools/check-ip-compliance.py` 17개 파일, KO/EN 위반 0건. 앱 UI 연결과 기기 검증은 Gemini 담당이다. 이번 작업에서 BOKKIApp 수정 및 Git 커밋·푸시 없음.
 - 추가 교차 검증에서 신규 15/15 통과. 이 세션의 샌드박스에서는 CoreAudio 초기화 중 `comp != nullptr` 예외가 발생해 `swift test --disable-sandbox -j 2 --skip audioGraphConnectsAllThreeStems`로 나머지 68/68 통과를 확인했다. 기존 오디오 테스트와 소스는 변경하지 않았다.
+
+## Handoff #07 · Phase 1b 원탁 & Watch 코어 API 완료 · 2026-12-15
+
+### iPad 원탁 연결
+
+- `LocalTableSession.create(graph:playerCount:seatNames:turnOrder:seed:)`는 첫 좌석을 괴도 K로 둔다. 이름이 비어 있거나 부족하면 P1부터 좌석 번호로 표시한다. 2P는 한 좌석이 형사 3명과 순찰대 2명을 맡는다. 3P는 [0, 2]와 [1, 3]을 맡고 4~6P는 좌석마다 형사 1명을 맡는다. 5P가 4형사 표준이다.
+- `activeSeat()`로 전달 대상을 확인한다. 자유 순서에서는 차폐 중 이동 가능한 다른 수사대 좌석도 `beginPeek(seatId:nowMs:)`로 선택할 수 있다. 같은 단조 시계로 400ms 후 `completePeek(seatId:nowMs:)`를 호출한다. 손을 떼거나 앱이 비활성화되면 `remaskImmediately()`를 호출한다. 저장된 세션도 화면 복원 전에 차폐한다.
+- 공유 화면은 `visibleProjection()`만 사용한다. `state`와 세션 인코딩에는 비밀 데이터가 들어 있다. 이동 시 현재 `commandSequence`를 expectedSequence로 전달한다. 초기값은 0이고 성공마다 1씩 증가한다. Express 2X 중간과 같은 좌석의 연속 수에는 공개를 유지한다. 좌석 변경 시 자동 차폐한다. 종료 시 활성 좌석은 nil이고 경로 복기가 가능하다.
+- `toggleSeatRotation(seatId:)` 후 해당 좌석의 `rotated180` 값을 읽어 표시 방향을 결정한다.
+
+### Watch 연결
+
+- 호스트가 배정한 역할과 유닛으로 `WatchCompanionSnapshot.project(graph:state:for:sequence:activeDetectiveUnitIndex:)`를 호출한다. 최근 공개 승차권은 최대 5개다. 손목 내림, Always-On, 잠금 화면, 알림에서는 `redactedForWristDown()` 결과만 사용한다.
+- 판마다 호스트에 `var gate = WatchCommandGate()`를 유지한다. `try gate.validate(envelope, expectedMatchId: matchId, expectedSequence: sequence, expectedRole: assignedRole, activeDetectiveUnitIndex: assignedUnit)`에 호스트 측 값을 전달한다. 수사대는 담당 유닛이 필수다. 검증 성공 시 commandId를 소비한다. 같은 직렬 처리 구간에서 세션의 이동 API로 차례와 합법수를 확인하고 새 스냅샷을 보낸다.
+
+### Gemini 연결 확인 사항
+
+- 수사대 차례에는 스냅샷의 선택 필드 `activeDetectiveUnitIndex`를 `PoliceMoveCommand.unitIndex`로 사용한다. 0으로 고정하면 다른 유닛의 명령은 게이트에서 거부된다. nil이면 전송하지 않는다.
+- `handleIncomingWatchCommand`에서 시작 시각을 400ms 소급하면 실제 길게 누르기 없이 커튼이 열린다. 특히 Express 2X 첫 수 이후 공유 화면에 비밀 위치가 남을 수 있다. 실제 확인을 거친 좌석만 허용하고 Watch 처리 후에는 공유 화면을 즉시 다시 차폐한다.
+
+### 검증 결과
+
+- 지정 경로 `/private/tmp/bokki-phase1b-build`에서 `--disable-sandbox --filter PhaseOneBTests`로 신규 7/7 통과. 좌석 배정, 399/400ms, 차폐, 2X, 자유 순서, 종료 복기, Watch JSON 및 명령 검증을 포함한다.
+- 기본 명령은 SwiftPM 캐시와 중첩 샌드박스 제한으로 실행이 차단됐다. 임시 캐시와 `--disable-sandbox`로 전체 실행 시 기존 ISSUE-025 오디오 테스트에서 CoreAudio가 `comp != nullptr` 예외로 중단됐다. 76개 전수 통과는 미확인이다.
+- `swift test --disable-sandbox --build-system native -j 2 --scratch-path /private/tmp/bokki-phase1b-native --skip audioGraphConnectsAllThreeStems`로 13개 스위트 75/75 통과, 133.798초. 기존 오디오 코드와 테스트는 변경하지 않았다.
+- `python3 Tools/check-ip-compliance.py` 21개 파일 KO/EN 위반 0건. BOKKIApp 및 BOKKIWatch 수정, Git 커밋·푸시 없음.

@@ -1,9 +1,12 @@
 import SwiftUI
+import UIKit
 import BOKKICore
 import BOKKIPixelRenderer
 
-/// Clean Atmospheric 16-Bit Pixel Noir Game Title Screen (First Screen):
-/// Focused game menu — Continue (when saved), Start, Select Scenario, Case 0 Tutorial, Language & Audio.
+/// Device-Differentiated 16-Bit Pixel Noir Title Screen:
+/// - iPhone Portrait:  Focused vertical thumb stack
+/// - iPhone Landscape: Clean 2-column horizontal layout fitting 393pt height with zero clipping
+/// - iPad Wide/Land:   2-Column Tabletop Desk (Left: Brand + Continue + Actions / Right: Daegu GIS Briefing Board)
 public struct HomeView: View {
     @Bindable public var vm: GameSessionViewModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -12,27 +15,62 @@ public struct HomeView: View {
     public var body: some View {
         let pal = vm.resolvedPalette
         GeometryReader { geo in
+            let isPad = UIDevice.current.userInterfaceIdiom == .pad
+            let isLandscape = geo.size.width > geo.size.height
+            let isPadTabletop = isPad && geo.size.width >= 820
+            let isPhoneLandscape = !isPad && isLandscape
             let isCompact = geo.size.height < 720
-            let isWide = geo.size.width >= 680
 
             VStack(spacing: 0) {
                 topUtilityBar
                     .padding(.horizontal, 18)
-                    .padding(.top, 10)
+                    .padding(.top, isPhoneLandscape ? 6 : 10)
 
-                Spacer(minLength: isCompact ? 8 : 18)
+                if isPadTabletop {
+                    // iPad 2-Column Tabletop War Room Entry!
+                    Spacer(minLength: 16)
+                    HStack(alignment: .center, spacing: 26) {
+                        VStack(spacing: 16) {
+                            titleEmblem(compact: false, palette: pal)
+                            mainMenuButtons(palette: pal)
+                        }
+                        .frame(maxWidth: 440)
 
-                VStack(spacing: isWide ? 20 : (isCompact ? 12 : 18)) {
-                    titleEmblem(compact: isCompact, palette: pal)
-                    mainMenuButtons(palette: pal)
+                        iPadTacticalBoardPreview(palette: pal)
+                            .frame(maxWidth: 560)
+                    }
+                    .padding(.horizontal, 30)
+                    Spacer(minLength: 16)
+                } else if isPhoneLandscape {
+                    // iPhone Landscape Clean 2-Column Split (fits 393pt height cleanly!)
+                    HStack(alignment: .center, spacing: 16) {
+                        titleEmblem(compact: true, palette: pal)
+                            .frame(maxWidth: 330)
+
+                        ScrollView(showsIndicators: false) {
+                            mainMenuButtons(palette: pal)
+                                .padding(.vertical, 6)
+                        }
+                        .frame(maxWidth: 400)
+                    }
+                    .padding(.horizontal, 18)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    // iPhone Portrait & iPad Portrait Vertical Stack
+                    Spacer(minLength: isCompact ? 8 : 18)
+                    VStack(spacing: isPad ? 22 : (isCompact ? 12 : 18)) {
+                        titleEmblem(compact: isCompact, palette: pal)
+                        mainMenuButtons(palette: pal)
+                    }
+                    .padding(.horizontal, 20)
+                    .frame(maxWidth: 490)
+                    Spacer(minLength: isCompact ? 8 : 18)
                 }
-                .padding(.horizontal, 20)
-                .frame(maxWidth: 480)
 
-                Spacer(minLength: isCompact ? 8 : 18)
-
-                footerStatusStrip
-                    .padding(.bottom, 14)
+                if !isPhoneLandscape {
+                    footerStatusStrip
+                        .padding(.bottom, 14)
+                }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background {
@@ -43,7 +81,7 @@ public struct HomeView: View {
                             .interpolation(.none)
                             .resizable()
                             .scaledToFill()
-                            .opacity(0.26)
+                            .opacity(isPadTabletop ? 0.16 : 0.26)
                     }
                     LinearGradient(
                         colors: [
@@ -88,6 +126,73 @@ public struct HomeView: View {
         }
     }
 
+    // MARK: - iPad Exclusive Right-Side Tactical Briefing Map Card
+
+    private func iPadTacticalBoardPreview(palette: NoirResolvedPalette) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text(L10n.text("대구 광역철도 작전 상황판", "DAEGU METRO TACTICAL BRIEFING", in: vm.language))
+                    .font(.system(size: 12, weight: .black, design: .monospaced))
+                    .foregroundStyle(Color(hex: palette.taxiHex))
+                Spacer()
+                Text("100 STATIONS · 3 LINES + SINCHEON")
+                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                    .foregroundStyle(NoirColor.inkSecondary)
+            }
+
+            ZStack(alignment: .bottomLeading) {
+                if let mapImg = PixelSpriteStore.shared.fullImage(.daeguMapPreview) ?? PixelSpriteStore.shared.fullImage(.daeguRealGIS) {
+                    Image(uiImage: mapImg)
+                        .interpolation(.none)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(maxWidth: .infinity, maxHeight: 380)
+                        .background(Color(hex: palette.bgTintHex))
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                        .overlay(RoundedRectangle(cornerRadius: 8).stroke(NoirColor.borderBright, lineWidth: 1.5))
+                }
+
+                HStack(spacing: 8) {
+                    badgePill(L10n.text("1·2·3호선 + 신천대로", "Lines 1·2·3 + Corridor", in: vm.language), color: Color(hex: palette.corridorHex))
+                    badgePill(L10n.text("6단계 무료 AI", "6 Free AI Tiers", in: vm.language), color: Color(hex: palette.taxiHex))
+                    badgePill(L10n.text("24턴 추격 · 5회 목격", "24 Turns · 5 Sightings", in: vm.language), color: Color(hex: palette.alertHex))
+                }
+                .padding(10)
+            }
+
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L10n.text("iPad 테이블 워룸 최적화", "iPad Tabletop War Room", in: vm.language))
+                        .font(.system(size: 13, weight: .black))
+                        .foregroundStyle(NoirColor.inkPrimary)
+                    Text(L10n.text(
+                        "가로에서는 초대형 지도와 24턴 기록표를 동시에, 세로에서는 풀폭 1:1 지도와 하단 2열 작전 독으로 플레이합니다.",
+                        "Play with full map + 24-turn log side-by-side in Landscape, or full-width 1:1 map + 2-column deck in Portrait.",
+                        in: vm.language
+                    ))
+                    .font(.system(size: 11))
+                    .foregroundStyle(NoirColor.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .padding(10)
+            .noirCard(border: NoirColor.border, background: NoirColor.bgCard.opacity(0.9))
+        }
+        .padding(16)
+        .noirCard(border: NoirColor.borderBright, background: NoirColor.bgPanel.opacity(0.9))
+    }
+
+    private func badgePill(_ text: String, color: Color) -> some View {
+        Text(text)
+            .font(.system(size: 10, weight: .black, design: .monospaced))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(NoirColor.bgDeep.opacity(0.88))
+            .overlay(RoundedRectangle(cornerRadius: 4).stroke(color, lineWidth: 1.2))
+            .clipShape(RoundedRectangle(cornerRadius: 4))
+    }
+
     private var topUtilityBar: some View {
         HStack {
             Text("v1.0 · STAGE 1")
@@ -128,7 +233,7 @@ public struct HomeView: View {
         VStack(spacing: compact ? 8 : 14) {
             HStack(spacing: 22) {
                 VStack(spacing: 4) {
-                    PixelSpriteView(.pawns, col: 0, row: 1, width: compact ? 36 : 44, height: compact ? 48 : 58)
+                    PixelSpriteView(.pawns, col: 0, row: 1, width: compact ? 32 : 44, height: compact ? 42 : 58)
                     Text(L10n.detectiveSquadName(vm.language))
                         .font(.system(size: 10, weight: .bold, design: .monospaced))
                         .foregroundStyle(Color(hex: palette.corridorHex))
@@ -137,21 +242,21 @@ public struct HomeView: View {
                 ZStack {
                     Circle()
                         .stroke(Color(hex: palette.alertHex).opacity(pulseBeacon ? 0.85 : 0.35), lineWidth: 2)
-                        .frame(width: compact ? 62 : 76, height: compact ? 62 : 76)
+                        .frame(width: compact ? 54 : 76, height: compact ? 54 : 76)
                         .scaleEffect((!reduceMotion && pulseBeacon) ? 1.12 : 0.96)
 
                     Circle()
                         .fill(NoirColor.bgPanel.opacity(0.92))
-                        .frame(width: compact ? 52 : 64, height: compact ? 52 : 64)
+                        .frame(width: compact ? 46 : 64, height: compact ? 46 : 64)
                         .overlay(Circle().stroke(Color(hex: palette.taxiHex), lineWidth: 2))
 
                     Image(systemName: "tram.fill")
-                        .font(.system(size: compact ? 22 : 28, weight: .black))
+                        .font(.system(size: compact ? 20 : 28, weight: .black))
                         .foregroundStyle(Color(hex: palette.taxiHex))
                 }
 
                 VStack(spacing: 4) {
-                    PixelSpriteView(.pawns, col: 7, row: 1, width: compact ? 36 : 44, height: compact ? 48 : 58)
+                    PixelSpriteView(.pawns, col: 7, row: 1, width: compact ? 32 : 44, height: compact ? 42 : 58)
                     Text(L10n.phantomName(vm.language))
                         .font(.system(size: 10, weight: .bold, design: .monospaced))
                         .foregroundStyle(Color(hex: palette.shadowHex))
@@ -160,13 +265,13 @@ public struct HomeView: View {
 
             VStack(spacing: 5) {
                 Text("BOKKI Train")
-                    .font(.system(size: compact ? 32 : 40, weight: .black, design: .monospaced))
+                    .font(.system(size: compact ? 28 : 40, weight: .black, design: .monospaced))
                     .tracking(1.5)
                     .foregroundStyle(NoirColor.inkPrimary)
                     .shadow(color: Color(hex: palette.taxiHex).opacity(0.45), radius: 10, y: 2)
 
                 Text(L10n.text("대구 막차 추격전 · 16-BIT PIXEL NOIR", "DAEGU MIDNIGHT CHASE · 16-BIT PIXEL NOIR", in: vm.language))
-                    .font(.system(size: 11.5, weight: .heavy, design: .monospaced))
+                    .font(.system(size: compact ? 10.5 : 11.5, weight: .heavy, design: .monospaced))
                     .foregroundStyle(NoirColor.taxiLight)
                     .multilineTextAlignment(.center)
 
@@ -175,15 +280,15 @@ public struct HomeView: View {
                     "Hidden-movement deduction across 100 real Daegu metro stations",
                     in: vm.language
                 ))
-                .font(.system(size: 12.5, weight: .medium))
+                .font(.system(size: compact ? 11 : 12.5, weight: .medium))
                 .foregroundStyle(NoirColor.inkSecondary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 2)
             }
         }
-        .padding(.vertical, compact ? 13 : 18)
-        .padding(.horizontal, 18)
+        .padding(.vertical, compact ? 11 : 18)
+        .padding(.horizontal, 16)
         .frame(maxWidth: .infinity)
         .noirCard(border: NoirColor.borderBright, background: NoirColor.bgPanel.opacity(0.86))
     }
@@ -239,12 +344,10 @@ public struct HomeView: View {
                     .noirCard(border: Color(hex: palette.alertHex), background: Color(hex: palette.alertHex).opacity(0.28))
             }
 
-            // U1: Prominent Top Continue Card when an Active Saved Match exists!
             if let save = vm.activeSavedMatch {
                 continueMatchCard(save, palette: palette)
             }
 
-            // 1. Primary CTA: 시작하기 (Quick Launch Classic Daegu 100-Station Chase)
             Button {
                 vm.requestQuickStartClassic()
             } label: {
@@ -275,7 +378,6 @@ public struct HomeView: View {
             }
             .buttonStyle(.plain)
 
-            // 2. 시나리오 선택 (Opens Case 00~04 Scenario Selection & Config Screen)
             Button {
                 vm.openScenarioSelect()
             } label: {
@@ -305,7 +407,35 @@ public struct HomeView: View {
             }
             .buttonStyle(.plain)
 
-            // 3. 사건 0호 튜토리얼 (60s Onboarding — NEVER overwrites saved match!)
+            Button {
+                vm.openCafeTableSetup()
+            } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "person.2.fill")
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundStyle(Color(hex: palette.shadowHex))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(L10n.text("카페 원탁 · 로컬 2~6인", "CAFE TABLE · LOCAL 2–6P", in: vm.language))
+                            .font(.system(size: 14.5, weight: .heavy))
+                            .foregroundStyle(NoirColor.inkPrimary)
+                        Text(L10n.text("한 기기 교대 플레이 · 180° 반전 · 400ms 비밀 커튼 · Watch 연동", "Pass-and-Play · 180° Flip · 400ms Privacy Curtain · Watch", in: vm.language))
+                            .font(.system(size: 10.5))
+                            .foregroundStyle(NoirColor.inkSecondary)
+                            .lineLimit(2)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 12.5, weight: .bold))
+                        .foregroundStyle(Color(hex: palette.shadowHex))
+                }
+                .padding(.horizontal, 15)
+                .padding(.vertical, 11)
+                .frame(maxWidth: .infinity)
+                .noirCard(border: Color(hex: palette.shadowHex), background: NoirColor.bgCard.opacity(0.95))
+            }
+            .buttonStyle(.plain)
+
             Button {
                 vm.startCase0Tutorial()
             } label: {

@@ -30,6 +30,10 @@ TARGET_FILES = [
     "BOKKIApp/Sources/Views/MatchView.swift",
     "BOKKIApp/Sources/Views/InspectorPanels.swift",
     "BOKKIApp/Sources/Views/AudioSettingsSheet.swift",
+    "BOKKIApp/Sources/Views/CafeTableView.swift",
+    "BOKKIApp/Sources/Engine/WatchSessionBridge.swift",
+    "BOKKIWatch/Info.plist",
+    "BOKKIWatch/Sources/BOKKIWatchApp.swift",
 ]
 
 # Forbidden legacy IP terms (EN case-insensitive + KO exact)

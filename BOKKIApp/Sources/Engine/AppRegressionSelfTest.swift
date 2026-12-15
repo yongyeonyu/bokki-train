@@ -1,5 +1,7 @@
 #if DEBUG
 import Foundation
+import SwiftUI
+import SpriteKit
 import BOKKICityData
 import BOKKICore
 import BOKKIAI
@@ -219,6 +221,226 @@ public enum AppRegressionSelfTest {
             vm2.resumeActiveSavedMatch()
             let ok = (vm2.state.pub.matchId == savedId && vm2.state.pub.slot == savedSlot && vm2.humanSide == .phantom && savedSlot == 1)
             results.append(.init(id: "U1_SaveReloadResumeRoundTrip", passed: ok, detail: "idMatch=\(vm2.state.pub.matchId == savedId) slot=\(vm2.state.pub.slot)"))
+        }
+
+        // 8. P1B-1: Cafe Table 400ms Hold-to-Peek, Zero-Leak Masked Projection & Background Remask!
+        do {
+            let graph = try! CityGraph.loadBundledDaegu()
+            var session = try! LocalTableSession.create(graph: graph, playerCount: 4, seatNames: ["K", "D1", "D2", "D3"], turnOrder: .fixed1983, seed: 2026)
+            let seat0 = session.activeSeat()!.id
+            let maskedNil = (session.visibleProjection().phantomCurrentNode == nil && session.visibleProjection().phantomWallet == nil)
+            try! session.beginPeek(seatId: seat0, nowMs: 1000)
+            let rejected399: Bool = {
+                do { try session.completePeek(seatId: seat0, nowMs: 1399); return false }
+                catch TableSessionError.peekDurationTooShort { return true }
+                catch { return false }
+            }()
+            try! session.completePeek(seatId: seat0, nowMs: 1400)
+            let revealedHasNode = (session.visibleProjection().phantomCurrentNode != nil)
+            session.remaskImmediately()
+            let remaskedNil = (session.visibleProjection().phantomCurrentNode == nil)
+            let ok = maskedNil && rejected399 && revealedHasNode && remaskedNil
+            results.append(.init(id: "P1B-1_CafeTableCurtain400msAndRemask", passed: ok, detail: "masked=\(maskedNil) rej399=\(rejected399) rev=\(revealedHasNode) remask=\(remaskedNil)"))
+        }
+
+        // 9. P1B-2: Cafe Table 180° Flip + Auto-Mask on Seat Handoff (Detective NEVER sees Phantom secret!)
+        do {
+            let graph = try! CityGraph.loadBundledDaegu()
+            var session = try! LocalTableSession.create(graph: graph, playerCount: 2, seatNames: ["K", "Det"], turnOrder: .fixed1983, seed: 2027)
+            let kSeat = session.activeSeat()!.id
+            session.toggleSeatRotation(seatId: kSeat)
+            let flipped = session.activeSeat()?.rotated180 == true
+            try! session.beginPeek(seatId: kSeat, nowMs: 1000)
+            try! session.completePeek(seatId: kSeat, nowMs: 1450)
+            let kMove = Classic1983RuleSet.legalMrXMoves(graph: graph, state: session.state).first(where: { !$0.activateDoubleMove })!
+            try! session.applyPhantomMove(graph: graph, command: kMove, seatId: kSeat, expectedSequence: session.commandSequence)
+            let handedOffMasked: Bool = {
+                if case .maskedHandoff(let next) = session.curtain { return next != kSeat }
+                return false
+            }()
+            let detSeat = session.activeSeat()!.id
+            try! session.beginPeek(seatId: detSeat, nowMs: 2000)
+            try! session.completePeek(seatId: detSeat, nowMs: 2500)
+            let detNeverSeesK = (session.visibleProjection().phantomCurrentNode == nil && session.visibleProjection().phantomTrajectory == nil)
+            let ok = flipped && handedOffMasked && detNeverSeesK
+            results.append(.init(id: "P1B-2_CafeTable180FlipAndZeroLeakHandoff", passed: ok, detail: "flipped=\(flipped) maskedHandoff=\(handedOffMasked) detZeroLeak=\(detNeverSeesK)"))
+        }
+
+        // 10. P1B-3: Apple Watch Snapshot Zero-Leak Role Isolation + Wrist-Down Redaction!
+        do {
+            let graph = try! CityGraph.loadBundledDaegu()
+            let st = try! Classic1983RuleSet.newGame(graph: graph, config: .competitiveFourDetective(seed: 2028))
+            let detSnap = WatchCompanionSnapshot.project(graph: graph, state: st, for: .detective, sequence: 1, activeDetectiveUnitIndex: 0)
+            let kSnap = WatchCompanionSnapshot.project(graph: graph, state: st, for: .phantom, sequence: 1, activeDetectiveUnitIndex: nil)
+            let redacted = kSnap.redactedForWristDown()
+            let detNoSecret = (detSnap.secretCurrentNode == nil && detSnap.secretStationNameKo == nil && !detSnap.allowLockScreenOrNotificationSecret)
+            let kHasSecret = (kSnap.secretCurrentNode == st.secret.currentNode && !kSnap.legalOptions.isEmpty && !kSnap.allowLockScreenOrNotificationSecret)
+            let wristScrubbed = (redacted.secretCurrentNode == nil && redacted.secretStationNameKo == nil && redacted.legalOptions.isEmpty)
+            let ok = detNoSecret && kHasSecret && wristScrubbed
+            results.append(.init(id: "P1B-3_WatchRoleIsolationAndWristRedaction", passed: ok, detail: "detNoSecret=\(detNoSecret) kHasSecret=\(kHasSecret) wristScrubbed=\(wristScrubbed)"))
+        }
+
+        // 11. P0-01: Cafe Table Secret Camera Reset on Remask & Seat Handoff (Zero Camera Leakage!)
+        do {
+            let dir = root.appendingPathComponent("p0_01_cam", isDirectory: true)
+            let vm = GameSessionViewModel(storeDirectory: dir)
+            vm.tablePlayerCount = 2
+            vm.startCafeTableSession()
+            let skView = SKView(frame: CGRect(x: 0, y: 0, width: 800, height: 800))
+            let scene = DaeguNoirMapScene(size: CGSize(width: 800, height: 800))
+            skView.presentScene(scene)
+            scene.sync(from: vm)
+            let overviewCenter = scene.currentCameraCenter
+            let overviewScale = scene.currentCameraScale
+
+            // Reveal Phantom K seat and simulate zooming onto secret position
+            let kSeat = vm.tableSession!.activeSeat()!.id
+            vm.tableBeginPeek(seatId: kSeat)
+            try? await Task.sleep(for: .milliseconds(430))
+            vm.tableCompletePeek(seatId: kSeat)
+            scene.sync(from: vm)
+            scene.panCamera(screenDelta: CGPoint(x: 120, y: -90))
+            scene.setCameraScale(0.55, snapInteger: false)
+            let movedOffOverview = hypot(scene.currentCameraCenter.x - overviewCenter.x, scene.currentCameraCenter.y - overviewCenter.y) > 10
+
+            // Remask immediately -> camera MUST snap back to exact overview with no secret bookmark!
+            vm.tableRemaskImmediately()
+            scene.sync(from: vm)
+            let resetDist = hypot(scene.currentCameraCenter.x - overviewCenter.x, scene.currentCameraCenter.y - overviewCenter.y)
+            let scaleDiff = abs(scene.currentCameraScale - overviewScale)
+            let remaskResetOK = (resetDist < 1.0 && scaleDiff < 0.02 && vm.focusRequestNodeId == nil && vm.savedMapCamera == nil)
+
+            // Now reveal, execute a non-2X Phantom move -> handoff MUST also remask & snap camera back to overview!
+            vm.tableBeginPeek(seatId: kSeat)
+            try? await Task.sleep(for: .milliseconds(430))
+            vm.tableCompletePeek(seatId: kSeat)
+            scene.sync(from: vm)
+            scene.panCamera(screenDelta: CGPoint(x: -110, y: 80))
+            let kChoice = vm.tableLegalMoveChoices().first(where: { $0.phantomCommand?.activateDoubleMove == false })!
+            vm.commitTableMoveChoice(kChoice)
+            scene.sync(from: vm)
+            let handoffDist = hypot(scene.currentCameraCenter.x - overviewCenter.x, scene.currentCameraCenter.y - overviewCenter.y)
+            let handoffResetOK = (handoffDist < 1.0 && vm.focusRequestNodeId == nil && vm.savedMapCamera == nil)
+
+            let ok = movedOffOverview && remaskResetOK && handoffResetOK
+            results.append(.init(id: "P0-01_TableCameraResetOnRemaskAndHandoff", passed: ok, detail: "moved=\(movedOffOverview) remaskOK=\(remaskResetOK) handoffOK=\(handoffResetOK)"))
+        }
+
+        // 12. P1-01: Solo -> Cafe Table Journal Isolation (Cafe Table NEVER corrupts Solo save or blocks subsequent Solo start!)
+        do {
+            let dir = root.appendingPathComponent("p1_01_iso", isDirectory: true)
+            let vm = GameSessionViewModel(storeDirectory: dir)
+            vm.selectScenario(.classicDaegu4D)
+            vm.selectDifficulty(.rookie)
+            vm.humanSide = .phantom
+            vm.startClassicOrExperimentalMatch(replacingConfirmedMatchID: nil)
+            await vm.waitForPendingPersistence()
+            let soloId = vm.activeSavedMatch?.state.pub.matchId ?? ""
+
+            vm.tablePlayerCount = 2
+            vm.startCafeTableSession()
+            await vm.waitForPendingPersistence()
+            // Simulate finished tabletop state and verify refreshDerivedState NEVER triggers solo finish persistence!
+            if var ts = vm.tableSession {
+                var finishedState = ts.state
+                finishedState.pub.phase = .finished(winner: .detectivesCaptured)
+                vm.state = finishedState
+                vm.refreshDerivedState()
+                await vm.waitForPendingPersistence()
+                _ = ts
+            }
+            let store = LocalMatchStore(directory: dir)
+            let diskAfterTable = try? await store.loadActive()?.state.pub.matchId
+            let soloPreserved = !soloId.isEmpty && diskAfterTable == soloId
+            let noBlockedFinish = !vm.hasPendingFailedFinish
+            vm.exitCafeTableToHome()
+            vm.startClassicOrExperimentalMatch(replacingConfirmedMatchID: soloId)
+            let canStartSoloAgain = (vm.route == .match && vm.state.pub.matchId != soloId)
+            let ok = soloPreserved && noBlockedFinish && canStartSoloAgain
+            results.append(.init(id: "P1-01_SoloToCafeTableJournalIsolation", passed: ok, detail: "soloPreserved=\(soloPreserved) noBlockedFinish=\(noBlockedFinish) canStartAgain=\(canStartSoloAgain)"))
+        }
+
+        // 13. P1-02 & P1-03: Watch Initial Broadcast on Solo Entry + Host Ack Rejection on Masked Curtain & Immediate Remask on Accepted Move!
+        do {
+            let dir = root.appendingPathComponent("p1_02_03_watch", isDirectory: true)
+            let vm = GameSessionViewModel(storeDirectory: dir)
+            WatchSessionBridge.shared.broadcast(snapshot: WatchCompanionSnapshot.project(
+                graph: Case0TutorialScenario.makeGraph(),
+                state: Case0TutorialScenario.makeInitialState(graph: Case0TutorialScenario.makeGraph()),
+                for: .spectator,
+                sequence: 9999,
+                activeDetectiveUnitIndex: nil
+            ))
+            vm.selectScenario(.classicDaegu4D)
+            vm.selectDifficulty(.rookie)
+            vm.humanSide = .phantom
+            vm.startClassicOrExperimentalMatch(replacingConfirmedMatchID: nil)
+            let initialSyncFired = (WatchSessionBridge.shared.lastBroadcastSequence == vm.matchRevision)
+
+            // Cafe Table Watch command MUST be rejected with accepted == false while curtain is masked!
+            vm.tablePlayerCount = 2
+            vm.watchRoleBinding = .phantom
+            vm.startCafeTableSession()
+            let session0 = vm.tableSession!
+            let legalMove = Classic1983RuleSet.legalMrXMoves(graph: vm.graph, state: session0.state).first(where: { !$0.activateDoubleMove })!
+            let envMasked = WatchCommandEnvelope(matchId: session0.state.pub.matchId, sequence: session0.commandSequence, commandId: "cmd-masked-1", role: .phantom, phantomMove: legalMove)
+            let maskedAck = vm.handleIncomingWatchCommand(envMasked)
+            let maskedRejected = (!maskedAck.accepted && vm.tableSession?.commandSequence == 0)
+
+            // Reveal Phantom seat legitimately -> Watch command succeeds, immediately remasks & resets camera!
+            let kSeat = session0.activeSeat()!.id
+            vm.tableBeginPeek(seatId: kSeat)
+            try? await Task.sleep(for: .milliseconds(430))
+            vm.tableCompletePeek(seatId: kSeat)
+            let resetNonceBefore = vm.immediateBoardResetNonce
+            let envRevealed = WatchCommandEnvelope(matchId: session0.state.pub.matchId, sequence: session0.commandSequence, commandId: "cmd-revealed-2", role: .phantom, phantomMove: legalMove)
+            let revealedAck = vm.handleIncomingWatchCommand(envRevealed)
+            let remaskedAfterWatch: Bool = {
+                guard let cur = vm.tableSession?.curtain else { return false }
+                if case .maskedHandoff = cur { return true }
+                return false
+            }()
+            let cameraResetAfterWatch = (vm.immediateBoardResetNonce > resetNonceBefore)
+            let ok = initialSyncFired && maskedRejected && revealedAck.accepted && remaskedAfterWatch && cameraResetAfterWatch
+            results.append(.init(id: "P1-02_03_WatchInitialSyncAndCurtainAck", passed: ok, detail: "initSync=\(initialSyncFired) maskedRej=\(maskedRejected) revAcc=\(revealedAck.accepted) remask=\(remaskedAfterWatch) camReset=\(cameraResetAfterWatch)"))
+        }
+
+        // 14. P1-04: Camera Bookmark Preserved Across SKView/Scene Recreation + All 5 MatchLayout Modes Verified!
+        do {
+            let dir = root.appendingPathComponent("p1_04_cam_layout", isDirectory: true)
+            let vm = GameSessionViewModel(storeDirectory: dir)
+            vm.selectScenario(.classicDaegu4D)
+            vm.selectDifficulty(.rookie)
+            vm.humanSide = .phantom
+            vm.startClassicOrExperimentalMatch(replacingConfirmedMatchID: nil)
+
+            let view1 = SKView(frame: CGRect(x: 0, y: 0, width: 393, height: 600))
+            let scene1 = DaeguNoirMapScene(size: CGSize(width: 393, height: 600))
+            view1.presentScene(scene1)
+            scene1.sync(from: vm)
+            scene1.panCamera(screenDelta: CGPoint(x: 95, y: -70))
+            scene1.setCameraScale(0.68, snapInteger: false)
+            let savedCenter = scene1.currentCameraCenter
+            let hasBookmark = (vm.savedMapCamera != nil)
+
+            // Recreate brand-new SKView + DaeguNoirMapScene at rotated landscape dimensions!
+            let view2 = SKView(frame: CGRect(x: 0, y: 0, width: 520, height: 393))
+            let scene2 = DaeguNoirMapScene(size: CGSize(width: 520, height: 393))
+            view2.presentScene(scene2)
+            scene2.sync(from: vm)
+            let restoredDist = hypot(scene2.currentCameraCenter.x - savedCenter.x, scene2.currentCameraCenter.y - savedCenter.y)
+            let cameraPreserved = hasBookmark && (restoredDist < 1.5)
+
+            // Verify all 5 adaptive MatchLayout modes deterministically!
+            let mPhoneP = MatchView.resolveLayout(size: CGSize(width: 393, height: 852), isPad: false, horizontalSizeClass: .compact, verticalSizeClass: .regular) == .phonePortrait
+            let mPhoneL = MatchView.resolveLayout(size: CGSize(width: 852, height: 393), isPad: false, horizontalSizeClass: .regular, verticalSizeClass: .compact) == .phoneLandscape
+            let mPadL   = MatchView.resolveLayout(size: CGSize(width: 1376, height: 1032), isPad: true, horizontalSizeClass: .regular, verticalSizeClass: .regular) == .padLandscape
+            let mPadP   = MatchView.resolveLayout(size: CGSize(width: 1032, height: 1376), isPad: true, horizontalSizeClass: .regular, verticalSizeClass: .regular) == .padPortrait
+            let mComp   = MatchView.resolveLayout(size: CGSize(width: 480, height: 1032), isPad: true, horizontalSizeClass: .compact, verticalSizeClass: .regular) == .compactWindow
+            let allFiveModes = mPhoneP && mPhoneL && mPadL && mPadP && mComp
+
+            let ok = cameraPreserved && allFiveModes
+            results.append(.init(id: "P1-04_CameraRecreationAndFiveLayoutModes", passed: ok, detail: "camPreserved=\(cameraPreserved) dist=\(String(format: "%.2f", restoredDist)) all5Modes=\(allFiveModes)"))
         }
 
         let passedCount = results.filter(\.passed).count

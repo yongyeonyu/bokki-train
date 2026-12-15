@@ -18,12 +18,46 @@
 		B00100090000000000000001 /* AudioSettingsSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00100090000000000000001 /* AudioSettingsSheet.swift */; };
 		B00100120000000000000001 /* ScenarioSelectView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00100120000000000000001 /* ScenarioSelectView.swift */; };
 		B00100130000000000000001 /* AppRegressionSelfTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00100130000000000000001 /* AppRegressionSelfTest.swift */; };
+		B00100140000000000000001 /* WatchSessionBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00100140000000000000001 /* WatchSessionBridge.swift */; };
+		B00100150000000000000001 /* CafeTableView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00100150000000000000001 /* CafeTableView.swift */; };
+		B00200010000000000000001 /* BOKKIWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00200010000000000000001 /* BOKKIWatchApp.swift */; };
+		B00200020000000000000001 /* BOKKIWatch Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F00200030000000000000001 /* BOKKIWatch Assets.xcassets */; };
+		B00200030000000000000001 /* BOKKIWatch PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = F00200040000000000000001 /* BOKKIWatch PrivacyInfo.xcprivacy */; };
+		B00200200000000000000001 /* BOKKICore in Frameworks */ = {isa = PBXBuildFile; productRef = P00100030000000000000001 /* BOKKICore */; };
+		B00200210000000000000001 /* BOKKICityData in Frameworks */ = {isa = PBXBuildFile; productRef = P00100040000000000000001 /* BOKKICityData */; };
 		B00100100000000000000001 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F00100100000000000000001 /* Assets.xcassets */; };
+		B00100160000000000000001 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = F00100160000000000000001 /* PrivacyInfo.xcprivacy */; };
+		B00100170000000000000001 /* BOKKIWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = A00200010000000000000001 /* BOKKIWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		B00100200000000000000001 /* BOKKIKit in Frameworks */ = {isa = PBXBuildFile; productRef = P00100020000000000000001 /* BOKKIKit */; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		CP0100010000000000000001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = PRJ000010000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = T00200010000000000000001;
+			remoteInfo = BOKKIWatch;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		CF0100010000000000000001 /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				B00100170000000000000001 /* BOKKIWatch.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
 		A00100010000000000000001 /* BOKKI Train.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "BOKKI Train.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		A00200010000000000000001 /* BOKKIWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "BOKKIWatch.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		F00100010000000000000001 /* BOKKIApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BOKKIApp.swift; sourceTree = "<group>"; };
 		F00100020000000000000001 /* PixelNoirTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PixelNoirTheme.swift; sourceTree = "<group>"; };
 		F00100030000000000000001 /* L10n.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = L10n.swift; sourceTree = "<group>"; };
@@ -35,8 +69,15 @@
 		F00100090000000000000001 /* AudioSettingsSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioSettingsSheet.swift; sourceTree = "<group>"; };
 		F00100120000000000000001 /* ScenarioSelectView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScenarioSelectView.swift; sourceTree = "<group>"; };
 		F00100130000000000000001 /* AppRegressionSelfTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppRegressionSelfTest.swift; sourceTree = "<group>"; };
+		F00100140000000000000001 /* WatchSessionBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchSessionBridge.swift; sourceTree = "<group>"; };
+		F00100150000000000000001 /* CafeTableView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CafeTableView.swift; sourceTree = "<group>"; };
+		F00200010000000000000001 /* BOKKIWatchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "../BOKKIWatch/Sources/BOKKIWatchApp.swift"; sourceTree = "<group>"; };
+		F00200020000000000000001 /* BOKKIWatch Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "../BOKKIWatch/Info.plist"; sourceTree = "<group>"; };
+		F00200030000000000000001 /* BOKKIWatch Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "../BOKKIWatch/Assets.xcassets"; sourceTree = "<group>"; };
+		F00200040000000000000001 /* BOKKIWatch PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = "../BOKKIWatch/PrivacyInfo.xcprivacy"; sourceTree = "<group>"; };
 		F00100100000000000000001 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		F00100110000000000000001 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		F00100160000000000000001 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -48,6 +89,15 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		D00200010000000000000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B00200200000000000000001 /* BOKKICore in Frameworks */,
+				B00200210000000000000001 /* BOKKICityData in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -55,10 +105,23 @@
 			isa = PBXGroup;
 			children = (
 				G00100010000000000000001 /* Sources */,
+				G00200010000000000000001 /* BOKKIWatch */,
 				F00100100000000000000001 /* Assets.xcassets */,
 				F00100110000000000000001 /* Info.plist */,
+				F00100160000000000000001 /* PrivacyInfo.xcprivacy */,
 				G00100990000000000000001 /* Products */,
 			);
+			sourceTree = "<group>";
+		};
+		G00200010000000000000001 /* BOKKIWatch */ = {
+			isa = PBXGroup;
+			children = (
+				F00200010000000000000001 /* BOKKIWatchApp.swift */,
+				F00200020000000000000001 /* BOKKIWatch Info.plist */,
+				F00200030000000000000001 /* BOKKIWatch Assets.xcassets */,
+				F00200040000000000000001 /* BOKKIWatch PrivacyInfo.xcprivacy */,
+			);
+			name = BOKKIWatch;
 			sourceTree = "<group>";
 		};
 		G00100010000000000000001 /* Sources */ = {
@@ -87,6 +150,7 @@
 			children = (
 				F00100040000000000000001 /* GameSessionViewModel.swift */,
 				F00100130000000000000001 /* AppRegressionSelfTest.swift */,
+				F00100140000000000000001 /* WatchSessionBridge.swift */,
 			);
 			path = Engine;
 			sourceTree = "<group>";
@@ -107,6 +171,7 @@
 				F00100070000000000000001 /* MatchView.swift */,
 				F00100080000000000000001 /* InspectorPanels.swift */,
 				F00100090000000000000001 /* AudioSettingsSheet.swift */,
+				F00100150000000000000001 /* CafeTableView.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -115,6 +180,7 @@
 			isa = PBXGroup;
 			children = (
 				A00100010000000000000001 /* BOKKI Train.app */,
+				A00200010000000000000001 /* BOKKIWatch.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -129,10 +195,12 @@
 				S00100010000000000000001 /* Sources */,
 				D00100010000000000000001 /* Frameworks */,
 				R00100010000000000000001 /* Resources */,
+				CF0100010000000000000001 /* Embed Watch Content */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				TD0100010000000000000001 /* PBXTargetDependency */,
 			);
 			name = "BOKKI Train";
 			packageProductDependencies = (
@@ -140,6 +208,27 @@
 			);
 			productName = "BOKKI Train";
 			productReference = A00100010000000000000001 /* BOKKI Train.app */;
+			productType = "com.apple.product-type.application";
+		};
+		T00200010000000000000001 /* BOKKIWatch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C00200010000000000000001 /* Build configuration list for PBXNativeTarget "BOKKIWatch" */;
+			buildPhases = (
+				S00200010000000000000001 /* Sources */,
+				D00200010000000000000001 /* Frameworks */,
+				R00200010000000000000001 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = BOKKIWatch;
+			packageProductDependencies = (
+				P00100030000000000000001 /* BOKKICore */,
+				P00100040000000000000001 /* BOKKICityData */,
+			);
+			productName = BOKKIWatch;
+			productReference = A00200010000000000000001 /* BOKKIWatch.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -153,6 +242,9 @@
 				LastUpgradeCheck = 1600;
 				TargetAttributes = {
 					T00100010000000000000001 = {
+						CreatedOnToolsVersion = 16.0;
+					};
+					T00200010000000000000001 = {
 						CreatedOnToolsVersion = 16.0;
 					};
 				};
@@ -175,6 +267,7 @@
 			projectRoot = "";
 			targets = (
 				T00100010000000000000001 /* BOKKIApp */,
+				T00200010000000000000001 /* BOKKIWatch */,
 			);
 		};
 /* End PBXProject section */
@@ -185,10 +278,28 @@
 			buildActionMask = 2147483647;
 			files = (
 				B00100100000000000000001 /* Assets.xcassets in Resources */,
+				B00100160000000000000001 /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		R00200010000000000000001 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B00200020000000000000001 /* BOKKIWatch Assets.xcassets in Resources */,
+				B00200030000000000000001 /* BOKKIWatch PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		TD0100010000000000000001 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = T00200010000000000000001 /* BOKKIWatch */;
+			targetProxy = CP0100010000000000000001 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin PBXSourcesBuildPhase section */
 		S00100010000000000000001 /* Sources */ = {
@@ -200,12 +311,22 @@
 				B00100030000000000000001 /* L10n.swift in Sources */,
 				B00100040000000000000001 /* GameSessionViewModel.swift in Sources */,
 				B00100130000000000000001 /* AppRegressionSelfTest.swift in Sources */,
+				B00100140000000000000001 /* WatchSessionBridge.swift in Sources */,
 				B00100050000000000000001 /* DaeguNoirMapScene.swift in Sources */,
 				B00100060000000000000001 /* HomeView.swift in Sources */,
 				B00100120000000000000001 /* ScenarioSelectView.swift in Sources */,
 				B00100070000000000000001 /* MatchView.swift in Sources */,
 				B00100080000000000000001 /* InspectorPanels.swift in Sources */,
 				B00100090000000000000001 /* AudioSettingsSheet.swift in Sources */,
+				B00100150000000000000001 /* CafeTableView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		S00200010000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B00200010000000000000001 /* BOKKIWatchApp.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -259,6 +380,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1000;
+				DEVELOPMENT_TEAM = 4FWG8XXYM7;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
@@ -267,7 +389,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.bokkitrain.app;
+				PRODUCT_BUNDLE_IDENTIFIER = com.bokki.train;
 				PRODUCT_MODULE_NAME = BOKKIApp;
 				PRODUCT_NAME = "BOKKI Train";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -286,6 +408,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1000;
+				DEVELOPMENT_TEAM = 4FWG8XXYM7;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
@@ -294,7 +417,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.bokkitrain.app;
+				PRODUCT_BUNDLE_IDENTIFIER = com.bokki.train;
 				PRODUCT_MODULE_NAME = BOKKIApp;
 				PRODUCT_NAME = "BOKKI Train";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -303,6 +426,60 @@
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		BC0300010000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1000;
+				DEVELOPMENT_TEAM = 4FWG8XXYM7;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = "../BOKKIWatch/Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.bokki.train.watchkitapp;
+				PRODUCT_MODULE_NAME = BOKKIWatch;
+				PRODUCT_NAME = BOKKIWatch;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Debug;
+		};
+		BC0300020000000000000001 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1000;
+				DEVELOPMENT_TEAM = 4FWG8XXYM7;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = "../BOKKIWatch/Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.bokki.train.watchkitapp;
+				PRODUCT_MODULE_NAME = BOKKIWatch;
+				PRODUCT_NAME = BOKKIWatch;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
 			};
 			name = Release;
 		};
@@ -327,6 +504,15 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		C00200010000000000000001 /* Build configuration list for PBXNativeTarget "BOKKIWatch" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				BC0300010000000000000001 /* Debug */,
+				BC0300020000000000000001 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
@@ -341,6 +527,16 @@
 			isa = XCSwiftPackageProductDependency;
 			package = P00100010000000000000001 /* XCLocalSwiftPackageReference "../Packages/BOKKIKit" */;
 			productName = BOKKIKit;
+		};
+		P00100030000000000000001 /* BOKKICore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = P00100010000000000000001 /* XCLocalSwiftPackageReference "../Packages/BOKKIKit" */;
+			productName = BOKKICore;
+		};
+		P00100040000000000000001 /* BOKKICityData */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = P00100010000000000000001 /* XCLocalSwiftPackageReference "../Packages/BOKKIKit" */;
+			productName = BOKKICityData;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

@@ -185,7 +185,14 @@ public struct SquadWalletsPanel: View {
 
 public struct TransitLogPanel: View {
     public let vm: GameSessionViewModel
+    public var columnsCount: Int = 4
     public let onTapFocus: (() -> Void)?
+
+    public init(vm: GameSessionViewModel, columnsCount: Int = 4, onTapFocus: (() -> Void)? = nil) {
+        self.vm = vm
+        self.columnsCount = columnsCount
+        self.onTapFocus = onTapFocus
+    }
 
     public var body: some View {
         let pal = vm.resolvedPalette
@@ -202,11 +209,16 @@ public struct TransitLogPanel: View {
                     .foregroundStyle(NoirColor.inkSecondary)
             }
 
-            let columns = Array(repeating: GridItem(.flexible(), spacing: 6), count: 4)
+            let tableProj = (vm.route == .cafeTable) ? vm.tableSession?.visibleProjection() : nil
+            let maxSlots = max(1, tableProj?.maxSlots ?? vm.activeBoardState.pub.maxSlots)
+            let logEntries = tableProj?.travelLog ?? vm.activeBoardState.pub.travelLog
+            let revealSlots = tableProj?.revealSlots ?? vm.activeBoardState.pub.revealSlots
+
+            let columns = Array(repeating: GridItem(.flexible(), spacing: 5), count: max(3, columnsCount))
             LazyVGrid(columns: columns, spacing: 6) {
-                ForEach(1...vm.activeBoardState.pub.maxSlots, id: \.self) { slot in
-                    let entry = vm.activeBoardState.pub.travelLog.first(where: { $0.slot == slot })
-                    let isRevealSlot = vm.activeBoardState.pub.revealSlots.contains(slot)
+                ForEach(1...maxSlots, id: \.self) { slot in
+                    let entry = logEntries.first(where: { $0.slot == slot })
+                    let isRevealSlot = revealSlots.contains(slot)
                     let revealedNode = entry?.revealedNode
 
                     if let nid = revealedNode {

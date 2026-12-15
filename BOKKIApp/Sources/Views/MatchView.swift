@@ -1,36 +1,88 @@
 import SwiftUI
+import UIKit
 import BOKKICityData
 import BOKKICore
 
+/// 5-Mode Adaptive Layout Resolver (Gemini × Codex Agreed Spec):
+/// - `phonePortrait`:  One-handed thumb play (default iPhone)
+/// - `phoneLandscape`: Two-handed 3-column panorama (Left Info · Center Full-Height Map · Right Actions)
+/// - `padLandscape`:   Flagship Tabletop War Room (Left 68% Map · Right 32% Persistent Inspector)
+/// - `padPortrait`:    Full-width 1:1 Large Map (2.16x area!) + Bottom 2-Column Command Deck (6x4 24-Slot Log)
+/// - `compactWindow`:  Narrow iPad Split View / Slide Over adaptive mobile stack
+public enum MatchLayout: Equatable, Sendable {
+    case phonePortrait
+    case phoneLandscape
+    case padLandscape
+    case padPortrait
+    case compactWindow
+}
+
 public struct MatchView: View {
     @Bindable public var vm: GameSessionViewModel
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @State private var showMobileLogSheet: Bool = false
 
     public var body: some View {
         let pal = vm.resolvedPalette
         GeometryReader { geo in
-            let isWideIPad = geo.size.width >= 679
+            let layout = resolveLayout(geo.size)
 
             ZStack {
                 Color(hex: pal.bgTintHex).ignoresSafeArea()
 
-                if isWideIPad {
-                    // iPad 68% SpriteKit Pixel Noir Map + 32% Persistent Inspector
+                switch layout {
+                case .padLandscape:
+                    // Flagship Tabletop War Room: Left Expansive Map + Right Persistent Inspector (320~430pt)
+                    let inspectorWidth = min(430, max(320, geo.size.width * 0.32))
                     HStack(spacing: 0) {
-                        mapStage(palette: pal)
-                            .frame(width: geo.size.width * 0.68)
+                        mapStage(palette: pal, compactOverlay: false)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
 
                         Divider().overlay(NoirColor.borderBright)
 
                         inspectorSidebar(palette: pal)
-                            .frame(width: geo.size.width * 0.32)
+                            .frame(width: inspectorWidth)
                             .background(NoirColor.bgPanel)
                     }
-                } else {
-                    // iPhone Fullscreen Map + Slim Top HUD + Recent-5 Strip + Bottom Thumb Dock
+
+                case .padPortrait:
+                    // Adaptive iPad Portrait: Top Full-Width 1:1 Large Map (2.16x area!) + Bottom 2-Column Command Deck
+                    let deckHeight = min(390, max(310, geo.size.height * 0.30))
+                    VStack(spacing: 0) {
+                        iPadPortraitTopBar(palette: pal)
+                        mapStage(palette: pal, compactOverlay: false)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        Divider().overlay(NoirColor.borderBright)
+                        iPadPortraitBottomDeck(palette: pal)
+                            .frame(height: deckHeight)
+                            .background(NoirColor.bgPanel)
+                    }
+
+                case .phoneLandscape:
+                    // Dedicated Two-Handed iPhone Landscape: Left Info Rail · Center Full-Height Map · Right Action Rail
+                    HStack(spacing: 0) {
+                        phoneLandscapeLeftRail(palette: pal)
+                            .frame(width: min(168, max(136, geo.size.width * 0.20)))
+                            .background(NoirColor.bgPanel)
+
+                        Divider().overlay(NoirColor.borderBright)
+
+                        mapStage(palette: pal, compactOverlay: true)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+                        Divider().overlay(NoirColor.borderBright)
+
+                        phoneLandscapeRightRail(palette: pal)
+                            .frame(width: min(192, max(158, geo.size.width * 0.23)))
+                            .background(NoirColor.bgPanel)
+                    }
+
+                case .phonePortrait, .compactWindow:
+                    // One-Handed iPhone Portrait & Narrow iPad Split View
                     VStack(spacing: 0) {
                         slimTopHUD(palette: pal)
-                        mapStage(palette: pal)
+                        mapStage(palette: pal, compactOverlay: false)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                         if !vm.isInMicroEncounter {
                             recentTransitStrip(palette: pal)
@@ -46,7 +98,7 @@ public struct MatchView: View {
                             if !isViewingPastReplayFrame {
                                 SquadWalletsPanel(vm: vm)
                             }
-                            TransitLogPanel(vm: vm) {
+                            TransitLogPanel(vm: vm, columnsCount: 4) {
                                 showMobileLogSheet = false
                             }
                         }
@@ -101,22 +153,59 @@ public struct MatchView: View {
         }
     }
 
+    public func resolveLayout(_ size: CGSize) -> MatchLayout {
+        Self.resolveLayout(
+            size: size,
+            isPad: UIDevice.current.userInterfaceIdiom == .pad,
+            horizontalSizeClass: horizontalSizeClass,
+            verticalSizeClass: verticalSizeClass
+        )
+    }
+
+    public static func resolveLayout(
+        size: CGSize,
+        isPad: Bool,
+        horizontalSizeClass: UserInterfaceSizeClass?,
+        verticalSizeClass: UserInterfaceSizeClass?
+    ) -> MatchLayout {
+        let width = size.width
+        let height = max(1, size.height)
+        let ratio = width / height
+
+        if !isPad {
+            return ratio > 1.05 ? .phoneLandscape : .phonePortrait
+        }
+
+        guard horizontalSizeClass == .regular,
+              verticalSizeClass != .compact,
+              width >= 700,
+              height >= 650 else {
+            return .compactWindow
+        }
+
+        if ratio >= 1.08 && width >= 900 {
+            return .padLandscape
+        }
+        if height >= 850 && ratio < 1.08 {
+            return .padPortrait
+        }
+        return .compactWindow
+    }
+
     private var isViewingPastReplayFrame: Bool {
         vm.isViewingPastReplayFrame
     }
 
     // MARK: - Map Stage with Floating Banners & U3 Inline 44pt Ring Picker
 
-    private func mapStage(palette: NoirResolvedPalette) -> some View {
+    private func mapStage(palette: NoirResolvedPalette, compactOverlay: Bool) -> some View {
         GeometryReader { stageGeo in
             ZStack(alignment: .top) {
                 DaeguNoirMapView(viewModel: vm)
-                    .ignoresSafeArea(edges: .horizontal)
 
                 // U3: 44pt+ Inline Multi-Transport Ring Picker positioned near tapped station!
                 if vm.showInlineRingPicker && !vm.pendingTransportChoices.isEmpty {
                     Color.black.opacity(0.28)
-                        .ignoresSafeArea()
                         .onTapGesture {
                             vm.dismissTransientPickers()
                         }
@@ -124,25 +213,25 @@ public struct MatchView: View {
                     inlineTransportRingOverlay(in: stageGeo.size, palette: palette)
                 }
 
-                VStack(spacing: 7) {
+                VStack(spacing: compactOverlay ? 4 : 7) {
                     // Top floating badges
-                    HStack(spacing: 7) {
+                    HStack(spacing: 6) {
                         if vm.isInMicroEncounter {
                             Label(
-                                L10n.text("⚡ 조우 미니 추격전 진행 중", "⚡ MICRO ENCOUNTER ACTIVE", in: vm.language),
+                                L10n.text("⚡ 조우 미니 추격전", "⚡ MICRO ENCOUNTER", in: vm.language),
                                 systemImage: "exclamationmark.triangle.fill"
                             )
-                            .font(.system(size: 11, weight: .black))
+                            .font(.system(size: compactOverlay ? 10 : 11, weight: .black))
                             .foregroundStyle(NoirColor.bgDeep)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 5)
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 4)
                             .background(Color(hex: palette.legalHex))
                             .clipShape(Capsule())
                         } else if vm.isExperimentalCustomMatch {
                             Text(L10n.text("🧪 실험 모드 (전적 제외)", "🧪 LAB (UNRANKED)", in: vm.language))
-                                .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                .font(.system(size: 9.5, weight: .bold, design: .monospaced))
                                 .foregroundStyle(Color(hex: palette.shadowHex))
-                                .padding(.horizontal, 8)
+                                .padding(.horizontal, 7)
                                 .padding(.vertical, 4)
                                 .noirCard(border: Color(hex: palette.shadowHex), background: NoirColor.bgDeep.opacity(0.9))
                         }
@@ -152,18 +241,19 @@ public struct MatchView: View {
                             Button {
                                 vm.focusOnStation(sighted.nodeId, withPing: true)
                             } label: {
-                                HStack(spacing: 5) {
+                                HStack(spacing: 4) {
                                     Image(systemName: "scope")
                                     Text(L10n.text(
                                         "목격 \(sighted.slot)턴 · #\(sighted.nodeId) \(stName)",
                                         "Sighted T\(sighted.slot) · #\(sighted.nodeId) \(stName)",
                                         in: vm.language
                                     ))
+                                    .lineLimit(1)
                                 }
-                                .font(.system(size: 11, weight: .bold))
+                                .font(.system(size: compactOverlay ? 10 : 11, weight: .bold))
                                 .foregroundStyle(.white)
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 6)
+                                .padding(.horizontal, 9)
+                                .padding(.vertical, 5)
                                 .background(Color(hex: palette.alertHex).opacity(0.94))
                                 .clipShape(Capsule())
                             }
@@ -173,19 +263,32 @@ public struct MatchView: View {
                         Spacer()
 
                         if vm.isAIThinking {
-                            HStack(spacing: 6) {
-                                ProgressView().tint(Color(hex: palette.taxiHex)).scaleEffect(0.75)
+                            HStack(spacing: 5) {
+                                ProgressView().tint(Color(hex: palette.taxiHex)).scaleEffect(0.7)
                                 Text(L10n.text("추리 중...", "Thinking...", in: vm.language))
-                                    .font(.system(size: 11, weight: .bold, design: .monospaced))
+                                    .font(.system(size: 10.5, weight: .bold, design: .monospaced))
                                     .foregroundStyle(NoirColor.taxiLight)
                             }
-                            .padding(.horizontal, 10)
+                            .padding(.horizontal, 9)
                             .padding(.vertical, 5)
                             .noirCard(border: Color(hex: palette.taxiHex), background: NoirColor.bgDeep.opacity(0.9))
                         }
+
+                        // 1-Tap Reset Camera to Full Board Fit
+                        Button {
+                            vm.requestFitBoardToView()
+                        } label: {
+                            Image(systemName: "arrow.up.left.and.arrow.down.right")
+                                .font(.system(size: 11, weight: .bold))
+                                .foregroundStyle(NoirColor.inkSecondary)
+                                .padding(7)
+                                .noirCard(border: NoirColor.border, background: NoirColor.bgDeep.opacity(0.86))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(L10n.text("지도 전체 보기", "Fit Full Map", in: vm.language))
                     }
-                    .padding(.horizontal, 10)
-                    .padding(.top, 8)
+                    .padding(.horizontal, 8)
+                    .padding(.top, compactOverlay ? 5 : 8)
 
                     // P0-B: Persistence Failure Explicit Recovery Banner!
                     if let persistErr = vm.persistenceErrorMessage {
@@ -209,9 +312,9 @@ public struct MatchView: View {
                                 .clipShape(RoundedRectangle(cornerRadius: 5))
                             }
                         }
-                        .padding(10)
+                        .padding(9)
                         .noirCard(border: Color(hex: palette.alertHex), background: NoirColor.bgDeep.opacity(0.95))
-                        .padding(.horizontal, 10)
+                        .padding(.horizontal, 8)
                     }
 
                     // P0-3: AI Stalled Recovery Banner
@@ -231,27 +334,28 @@ public struct MatchView: View {
                             .background(Color(hex: palette.taxiHex))
                             .clipShape(RoundedRectangle(cornerRadius: 5))
                         }
-                        .padding(10)
+                        .padding(9)
                         .noirCard(border: Color(hex: palette.alertHex), background: NoirColor.bgDeep.opacity(0.95))
-                        .padding(.horizontal, 10)
+                        .padding(.horizontal, 8)
                     } else if let coach = vm.tutorialCoach {
                         TutorialCoachCard(vm: vm, coach: coach)
-                            .padding(.horizontal, 10)
+                            .padding(.horizontal, 8)
                     } else if let banner = vm.statusBannerText {
                         Text(banner)
-                            .font(.system(size: 12, weight: .semibold))
+                            .font(.system(size: compactOverlay ? 10.5 : 12, weight: .semibold))
                             .foregroundStyle(NoirColor.inkPrimary)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 6)
-                            .noirCard(border: NoirColor.borderBright, background: NoirColor.bgDeep.opacity(0.9))
+                            .lineLimit(compactOverlay ? 1 : 2)
                             .padding(.horizontal, 10)
+                            .padding(.vertical, compactOverlay ? 4 : 6)
+                            .noirCard(border: NoirColor.borderBright, background: NoirColor.bgDeep.opacity(0.9))
+                            .padding(.horizontal, 8)
                     }
 
                     Spacer()
 
                     if vm.isMatchFinished {
                         PostGameReplayCard(vm: vm)
-                            .padding(10)
+                            .padding(compactOverlay ? 6 : 10)
                     }
                 }
             }
@@ -315,7 +419,391 @@ public struct MatchView: View {
         .position(x: clampedX, y: clampedY)
     }
 
-    // MARK: - U4 Persistent Recent 4~5-Slot Transit Strip (iPhone Both Sides!)
+    // MARK: - Dedicated iPhone Landscape Rails (Left Info · Right Actions)
+
+    private func phoneLandscapeLeftRail(palette: NoirResolvedPalette) -> some View {
+        VStack(spacing: 7) {
+            HStack(spacing: 6) {
+                Button {
+                    vm.returnToHome()
+                } label: {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(NoirColor.inkPrimary)
+                        .frame(width: 34, height: 34)
+                        .noirCard(border: NoirColor.border, background: NoirColor.bgCard)
+                }
+                .buttonStyle(.plain)
+
+                Spacer()
+
+                if vm.humanSide == .detectives && vm.isRadarAllowedByDifficulty {
+                    Button {
+                        vm.userRadarEnabled.toggle()
+                    } label: {
+                        Image(systemName: vm.userRadarEnabled ? "dot.radiowaves.left.and.right" : "eye.slash")
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(vm.userRadarEnabled ? Color(hex: palette.corridorHex) : NoirColor.inkSecondary)
+                            .frame(width: 34, height: 34)
+                            .noirCard(border: vm.userRadarEnabled ? Color(hex: palette.corridorHex) : NoirColor.border, background: NoirColor.bgCard)
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                Button {
+                    vm.showAudioSheet = true
+                } label: {
+                    Image(systemName: "slider.horizontal.3")
+                        .font(.system(size: 12))
+                        .foregroundStyle(NoirColor.taxiLight)
+                        .frame(width: 34, height: 34)
+                        .noirCard(border: NoirColor.border, background: NoirColor.bgCard)
+                }
+                .buttonStyle(.plain)
+            }
+
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 5) {
+                    Text("SLOT \(vm.displayedSlot)/\(vm.activeBoardState.pub.maxSlots)")
+                        .font(.system(size: 12, weight: .black, design: .monospaced))
+                        .foregroundStyle(Color(hex: palette.taxiHex))
+                    if vm.shouldShowCandidateCountHUD {
+                        Text("|B|\(vm.belief.exactCandidates.count)")
+                            .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                            .foregroundStyle(Color(hex: palette.corridorHex))
+                    }
+                }
+                Text(nextRevealLabel)
+                    .font(.system(size: 9.5, weight: .semibold))
+                    .foregroundStyle(NoirColor.inkSecondary)
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(7)
+            .noirCard(border: NoirColor.border, background: NoirColor.bgCard)
+
+            // Recent Transit Log Mini List (Vertical)
+            let recent = Array(vm.activeBoardState.pub.travelLog.suffix(4))
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text(L10n.text("최근 기록", "RECENT", in: vm.language))
+                        .font(.system(size: 9.5, weight: .black, design: .monospaced))
+                        .foregroundStyle(NoirColor.inkSecondary)
+                    Spacer()
+                    Button(L10n.text("전체", "All", in: vm.language)) {
+                        showMobileLogSheet = true
+                    }
+                    .font(.system(size: 9.5, weight: .black))
+                    .foregroundStyle(NoirColor.taxiLight)
+                }
+                if recent.isEmpty {
+                    Text(L10n.text("대기 중", "Waiting", in: vm.language))
+                        .font(.system(size: 9.5, design: .monospaced))
+                        .foregroundStyle(NoirColor.inkSecondary)
+                } else {
+                    ForEach(recent, id: \.slot) { entry in
+                        let stepTag: String? = entry.isDoubleMoveStep.map { $0 == 1 ? "2X①" : "2X②" }
+                        if let nid = entry.revealedNode {
+                            Button {
+                                vm.focusOnStation(nid, withPing: true)
+                            } label: {
+                                HStack(spacing: 4) {
+                                    Text("T\(entry.slot)")
+                                    Text(ticketEmoji(entry.publicTicket))
+                                    Text("#\(nid)").fontWeight(.black)
+                                    if let stepTag { Text(stepTag).foregroundStyle(Color(hex: palette.legalHex)) }
+                                    Spacer()
+                                }
+                                .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 4)
+                                .background(Color(hex: palette.alertHex))
+                                .clipShape(RoundedRectangle(cornerRadius: 4))
+                            }
+                            .buttonStyle(.plain)
+                        } else {
+                            HStack(spacing: 4) {
+                                Text("T\(entry.slot)").foregroundStyle(NoirColor.inkSecondary)
+                                Text(ticketEmoji(entry.publicTicket))
+                                Text(entry.publicTicket.label(in: vm.language))
+                                    .foregroundStyle(palette.ticketColor(entry.publicTicket))
+                                    .lineLimit(1)
+                                if let stepTag { Text(stepTag).foregroundStyle(Color(hex: palette.legalHex)) }
+                                Spacer()
+                            }
+                            .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 4)
+                            .noirCard(border: palette.ticketColor(entry.publicTicket).opacity(0.55), background: NoirColor.bgCard)
+                        }
+                    }
+                }
+            }
+
+            Spacer(minLength: 2)
+
+            if vm.humanSide == .detectives && !isViewingPastReplayFrame {
+                compactVerticalChalkBar(palette: palette)
+            }
+        }
+        .padding(8)
+    }
+
+    private func compactVerticalChalkBar(palette: NoirResolvedPalette) -> some View {
+        VStack(spacing: 4) {
+            HStack(spacing: 4) {
+                compactChalkChip(.suspect, icon: "?", caption: L10n.text("후보", "Sus", in: vm.language), color: Color(hex: palette.legalHex))
+                compactChalkChip(.eliminated, icon: "✕", caption: L10n.text("소거", "Out", in: vm.language), color: NoirColor.inkSecondary)
+                compactChalkChip(.watchRoute, icon: "◎", caption: L10n.text("경계", "Pin", in: vm.language), color: Color(hex: palette.corridorHex))
+            }
+            if vm.sketchMode != nil {
+                Button(L10n.text("이동 복귀", "Move Mode", in: vm.language)) {
+                    vm.sketchMode = nil
+                }
+                .font(.system(size: 9.5, weight: .black))
+                .foregroundStyle(NoirColor.bgDeep)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 4)
+                .background(Color(hex: palette.legalHex))
+                .clipShape(RoundedRectangle(cornerRadius: 4))
+            }
+        }
+    }
+
+    private func compactChalkChip(_ mark: SketchMark, icon: String, caption: String, color: Color) -> some View {
+        let active = vm.sketchMode == mark
+        return Button {
+            vm.sketchMode = active ? nil : mark
+        } label: {
+            VStack(spacing: 1) {
+                Text(icon)
+                    .font(.system(size: 11, weight: .black, design: .monospaced))
+                Text(caption)
+                    .font(.system(size: 8.5, weight: .bold))
+            }
+            .foregroundStyle(active ? NoirColor.bgDeep : color)
+            .frame(maxWidth: .infinity, minHeight: 34)
+            .background(active ? color : NoirColor.bgCard)
+            .overlay(RoundedRectangle(cornerRadius: 4).stroke(color.opacity(0.8), lineWidth: 1))
+            .clipShape(RoundedRectangle(cornerRadius: 4))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func phoneLandscapeRightRail(palette: NoirResolvedPalette) -> some View {
+        VStack(spacing: 7) {
+            if isViewingPastReplayFrame {
+                Text(L10n.text("리플레이 T\(vm.displayedSlot) 관전 중", "Replay T\(vm.displayedSlot)", in: vm.language))
+                    .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                    .foregroundStyle(Color(hex: palette.shadowHex))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(8)
+                    .noirCard(border: Color(hex: palette.shadowHex).opacity(0.6), background: NoirColor.bgCard)
+                Spacer()
+            } else if vm.humanSide == .phantom {
+                ScrollView {
+                    PhantomControlPanel(vm: vm, onOpenAccessibleMoves: nil)
+                }
+            } else {
+                if let flex = vm.flexibleTurnCounts {
+                    Text(L10n.text("가능 \(flex.movable) / 미이동 \(flex.unmoved)", "Move \(flex.movable)/\(flex.unmoved)", in: vm.language))
+                        .font(.system(size: 9.5, weight: .black, design: .monospaced))
+                        .foregroundStyle(Color(hex: palette.legalHex))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                ScrollView(showsIndicators: false) {
+                    VStack(spacing: 5) {
+                        ForEach(vm.activeBoardState.pub.policeUnits) { unit in
+                            let status = vm.unitTurnStatus(for: unit.index)
+                            let isSelected = (status == .active)
+                            let lowSub = vm.shouldShowSubwayWarning && unit.role == .detective && unit.wallet.subway <= 1
+                            Button {
+                                vm.selectOrFocusPoliceUnit(unit)
+                            } label: {
+                                HStack(spacing: 5) {
+                                    PixelSpriteView(.pawns, col: PixelSpriteStore.shared.pawnCol(for: unit), row: isSelected ? 1 : 0, width: 15, height: 20)
+                                    VStack(alignment: .leading, spacing: 1) {
+                                        HStack(spacing: 3) {
+                                            Text("\(unit.id) #\(unit.node)")
+                                                .font(.system(size: 10.5, weight: .black, design: .monospaced))
+                                                .foregroundStyle(NoirColor.inkPrimary)
+                                            unitStatusBadge(status, palette: palette)
+                                            if lowSub {
+                                                Text("⚠️S\(unit.wallet.subway)")
+                                                    .font(.system(size: 8.5, weight: .black, design: .monospaced))
+                                                    .foregroundStyle(Color(hex: palette.alertHex))
+                                            }
+                                        }
+                                        if unit.role == .bobby {
+                                            Text(vm.state.pub.patrolVariant?.restrictsSubway == true ? "∞ 🚕🚌 · No Sub" : "∞ ALL")
+                                                .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                                                .foregroundStyle(NoirColor.inkSecondary)
+                                        } else {
+                                            Text("🚕\(unit.wallet.taxi) 🚌\(unit.wallet.bus) 🚇\(unit.wallet.subway)")
+                                                .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
+                                                .foregroundStyle(NoirColor.inkSecondary)
+                                        }
+                                    }
+                                    Spacer(minLength: 0)
+                                }
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 5)
+                                .opacity(status == .completed ? 0.62 : 1.0)
+                                .noirCard(
+                                    border: isSelected ? Color(hex: palette.legalHex) : (lowSub ? Color(hex: palette.alertHex) : NoirColor.border),
+                                    background: isSelected ? Color(hex: palette.legalHex).opacity(0.16) : NoirColor.bgCard
+                                )
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+            }
+
+            if vm.isHumanTurn {
+                Button {
+                    vm.showAccessibleMoveList = true
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "arrow.triangle.turn.up.right.diamond.fill")
+                        Text(L10n.text("이동목록 (\(vm.currentHumanLegalDestinationSet.count))", "Moves (\(vm.currentHumanLegalDestinationSet.count))", in: vm.language))
+                            .font(.system(size: 11.5, weight: .black))
+                    }
+                    .foregroundStyle(NoirColor.bgDeep)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .background(Color(hex: palette.legalHex))
+                    .clipShape(RoundedRectangle(cornerRadius: 7))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(8)
+    }
+
+    // MARK: - Adaptive iPad Portrait Top Bar & Bottom 2-Column Command Deck (2.16x Larger Map!)
+
+    private func iPadPortraitTopBar(palette: NoirResolvedPalette) -> some View {
+        HStack(spacing: 10) {
+            Button {
+                vm.returnToHome()
+            } label: {
+                Label(L10n.text("홈", "Home", in: vm.language), systemImage: "chevron.left")
+                    .font(.system(size: 12.5, weight: .bold))
+                    .foregroundStyle(NoirColor.inkPrimary)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 7)
+                    .noirCard(border: NoirColor.border, background: NoirColor.bgCard)
+            }
+
+            Text("SLOT \(vm.displayedSlot) / \(vm.activeBoardState.pub.maxSlots)")
+                .font(.system(size: 14, weight: .black, design: .monospaced))
+                .foregroundStyle(Color(hex: palette.taxiHex))
+
+            Text(nextRevealLabel)
+                .font(.system(size: 11.5, weight: .semibold))
+                .foregroundStyle(NoirColor.inkSecondary)
+
+            if vm.shouldShowEntropyHUD {
+                Text("· |B| \(vm.belief.exactCandidates.count) · \(String(format: "%.2f", vm.belief.entropyBits))b")
+                    .font(.system(size: 11.5, weight: .bold, design: .monospaced))
+                    .foregroundStyle(Color(hex: palette.corridorHex))
+            } else if vm.shouldShowCandidateCountHUD {
+                Text(L10n.text("· 후보 \(vm.belief.exactCandidates.count)곳", "· |B| \(vm.belief.exactCandidates.count)", in: vm.language))
+                    .font(.system(size: 11.5, weight: .bold, design: .monospaced))
+                    .foregroundStyle(Color(hex: palette.corridorHex))
+            }
+
+            Spacer()
+
+            if vm.isHumanTurn {
+                Button {
+                    vm.showAccessibleMoveList = true
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: "arrow.triangle.turn.up.right.diamond.fill")
+                        Text(L10n.text("이동목록 (\(vm.currentHumanLegalDestinationSet.count))", "Moves (\(vm.currentHumanLegalDestinationSet.count))", in: vm.language))
+                            .font(.system(size: 11.5, weight: .black))
+                    }
+                    .foregroundStyle(Color(hex: palette.legalHex))
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 7)
+                    .noirCard(border: Color(hex: palette.legalHex).opacity(0.8), background: NoirColor.bgCard)
+                }
+                .buttonStyle(.plain)
+            }
+
+            if vm.humanSide == .detectives && vm.isRadarAllowedByDifficulty {
+                HStack(spacing: 5) {
+                    Text(L10n.text("레이더", "Radar", in: vm.language))
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(NoirColor.inkSecondary)
+                    Toggle(L10n.text("레이더", "Radar", in: vm.language), isOn: $vm.userRadarEnabled)
+                        .labelsHidden()
+                        .tint(Color(hex: palette.corridorHex))
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .noirCard(border: NoirColor.border, background: NoirColor.bgCard)
+            }
+
+            Button {
+                vm.showAudioSheet = true
+            } label: {
+                Image(systemName: "slider.horizontal.3")
+                    .font(.system(size: 13))
+                    .foregroundStyle(NoirColor.taxiLight)
+                    .padding(8)
+                    .noirCard(border: NoirColor.border, background: NoirColor.bgCard)
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .background(NoirColor.bgPanel)
+        .overlay(alignment: .bottom) { Divider().overlay(NoirColor.borderBright) }
+    }
+
+    private func iPadPortraitBottomDeck(palette: NoirResolvedPalette) -> some View {
+        HStack(spacing: 0) {
+            // Left Deck (45%): Controls + Squad Wallets
+            ScrollView {
+                VStack(spacing: 9) {
+                    if isViewingPastReplayFrame {
+                        Text(L10n.text(
+                            "리플레이 과거 프레임 (T\(vm.displayedSlot)) 확인 중 — 종료 시점 위치·지갑 숨김",
+                            "Viewing Replay Frame T\(vm.displayedSlot) — final positions & wallets hidden",
+                            in: vm.language
+                        ))
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(Color(hex: palette.shadowHex))
+                        .padding(10)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .noirCard(border: Color(hex: palette.shadowHex).opacity(0.6), background: NoirColor.bgCard)
+                    } else {
+                        if vm.humanSide == .phantom {
+                            PhantomControlPanel(vm: vm, onOpenAccessibleMoves: nil)
+                        } else {
+                            SketchpadToolbar(vm: vm)
+                        }
+                        SquadWalletsPanel(vm: vm)
+                    }
+                }
+                .padding(10)
+            }
+            .frame(maxWidth: .infinity)
+
+            Divider().overlay(NoirColor.borderBright)
+
+            // Right Deck (55%): 6x4 Full 24-Slot Transit Log visible at a single glance!
+            ScrollView {
+                TransitLogPanel(vm: vm, columnsCount: 6, onTapFocus: nil)
+                    .padding(10)
+            }
+            .frame(maxWidth: .infinity)
+        }
+    }
+
+    // MARK: - U4 Persistent Recent 4~5-Slot Transit Strip (iPhone Portrait Both Sides!)
 
     private func recentTransitStrip(palette: NoirResolvedPalette) -> some View {
         let log = vm.activeBoardState.pub.travelLog
@@ -488,7 +976,7 @@ public struct MatchView: View {
                     vm.showAccessibleMoveList = true
                 })
             } else {
-                HStack(spacing: 7) {
+                HStack(spacing: 6) {
                     activeDetectiveMiniStrip(palette: palette)
 
                     if vm.isHumanTurn {
@@ -502,7 +990,7 @@ public struct MatchView: View {
                                     .font(.system(size: 9.5, weight: .bold))
                             }
                             .foregroundStyle(Color(hex: palette.legalHex))
-                            .padding(.horizontal, 9)
+                            .padding(.horizontal, 8)
                             .frame(minHeight: 44)
                             .noirCard(border: Color(hex: palette.legalHex).opacity(0.8), background: NoirColor.bgCard)
                         }
@@ -513,15 +1001,16 @@ public struct MatchView: View {
                 SketchpadToolbar(vm: vm)
             }
         }
-        .padding(.horizontal, 10)
+        .padding(.horizontal, 9)
         .padding(.vertical, 7)
         .background(NoirColor.bgPanel)
         .overlay(alignment: .top) { Divider().overlay(NoirColor.borderBright) }
     }
 
     private func activeDetectiveMiniStrip(palette: NoirResolvedPalette) -> some View {
+        // Compact sizing so all 4 detectives remain cleanly scannable on 393pt iPhone width!
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
+            HStack(spacing: 4) {
                 ForEach(vm.activeBoardState.pub.policeUnits) { unit in
                     let status = vm.unitTurnStatus(for: unit.index)
                     let isSelected = (status == .active)
@@ -530,34 +1019,34 @@ public struct MatchView: View {
                     Button {
                         vm.selectOrFocusPoliceUnit(unit)
                     } label: {
-                        HStack(spacing: 5) {
-                            PixelSpriteView(.pawns, col: PixelSpriteStore.shared.pawnCol(for: unit), row: isSelected ? 1 : 0, width: 16, height: 22)
+                        HStack(spacing: 3) {
+                            PixelSpriteView(.pawns, col: PixelSpriteStore.shared.pawnCol(for: unit), row: isSelected ? 1 : 0, width: 13, height: 18)
                             VStack(alignment: .leading, spacing: 1) {
-                                HStack(spacing: 3) {
-                                    Text("\(unit.id) #\(unit.node)")
-                                        .font(.system(size: 11, weight: .black, design: .monospaced))
+                                HStack(spacing: 2) {
+                                    Text("\(unit.id)#\(unit.node)")
+                                        .font(.system(size: 9.5, weight: .black, design: .monospaced))
                                         .foregroundStyle(NoirColor.inkPrimary)
                                     unitStatusBadge(status, palette: palette)
                                     if lowSub {
                                         Text("⚠️S\(unit.wallet.subway)")
-                                            .font(.system(size: 9, weight: .black, design: .monospaced))
+                                            .font(.system(size: 8.5, weight: .black, design: .monospaced))
                                             .foregroundStyle(Color(hex: palette.alertHex))
                                     }
                                 }
                                 if unit.role == .bobby {
                                     Text(vm.state.pub.patrolVariant?.restrictsSubway == true
-                                         ? L10n.text("∞ 🚕🚌 · 🚇금지", "∞ 🚕🚌 · No Sub", in: vm.language)
-                                         : "∞ ALL")
-                                        .font(.system(size: 9, weight: .bold, design: .monospaced))
+                                         ? L10n.text("∞택버·🚇X", "∞TB·NoS", in: vm.language)
+                                         : "∞ALL")
+                                        .font(.system(size: 8, weight: .bold, design: .monospaced))
                                         .foregroundStyle(NoirColor.inkSecondary)
                                 } else {
-                                    Text("🚕\(unit.wallet.taxi) 🚌\(unit.wallet.bus) 🚇\(unit.wallet.subway)")
-                                        .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                                    Text("🚕\(unit.wallet.taxi)🚌\(unit.wallet.bus)🚇\(unit.wallet.subway)")
+                                        .font(.system(size: 8, weight: .semibold, design: .monospaced))
                                         .foregroundStyle(NoirColor.inkSecondary)
                                 }
                             }
                         }
-                        .padding(.horizontal, 8)
+                        .padding(.horizontal, 5)
                         .padding(.vertical, 5)
                         .opacity(status == .completed ? 0.62 : 1.0)
                         .noirCard(
@@ -576,25 +1065,25 @@ public struct MatchView: View {
         switch status {
         case .active:
             Text("●")
-                .font(.system(size: 8.5, weight: .black))
+                .font(.system(size: 8, weight: .black))
                 .foregroundStyle(Color(hex: palette.legalHex))
         case .movable:
             Text("○")
-                .font(.system(size: 8.5, weight: .black))
+                .font(.system(size: 8, weight: .black))
                 .foregroundStyle(Color(hex: palette.corridorHex))
         case .completed:
             Text("✓")
-                .font(.system(size: 9, weight: .black))
+                .font(.system(size: 8.5, weight: .black))
                 .foregroundStyle(NoirColor.line2Green)
         case .blocked:
             Text("⛔")
-                .font(.system(size: 8.5))
+                .font(.system(size: 8))
         case .waiting:
             EmptyView()
         }
     }
 
-    // MARK: - iPad Persistent Right Inspector Sidebar
+    // MARK: - iPad Landscape Persistent Right Inspector Sidebar
 
     private func inspectorSidebar(palette: NoirResolvedPalette) -> some View {
         VStack(spacing: 0) {
@@ -629,7 +1118,6 @@ public struct MatchView: View {
 
             ScrollView {
                 VStack(spacing: 11) {
-                    // Header metrics (strict U2 radar gating!)
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(nextRevealLabel)
@@ -708,7 +1196,7 @@ public struct MatchView: View {
                         SquadWalletsPanel(vm: vm)
                     }
 
-                    TransitLogPanel(vm: vm, onTapFocus: nil)
+                    TransitLogPanel(vm: vm, columnsCount: 4, onTapFocus: nil)
                 }
                 .padding(12)
             }
