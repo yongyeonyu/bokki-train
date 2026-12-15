@@ -212,6 +212,18 @@ public final class GameSessionViewModel {
     public var route: ActiveRoute = .home
     public var language: BOKKILanguage = .systemDefault
     public var showAudioSheet: Bool = false
+    public var showHowToPlay: Bool = false
+    public var suppressAutoHowToPlay: Bool = false
+
+    public func openHowToPlay() {
+        showHowToPlay = true
+        BOKKIAudioEngine.shared.playSFX(.uiClick)
+    }
+
+    public func markHowToPlaySeen() {
+        UserDefaults.standard.set(true, forKey: "bokki_seen_howto_v1")
+        showHowToPlay = false
+    }
 
     // U8: 4-Mode LUT + Colorblind-Safe Priority Lock
     public var selectedLUT: PixelNoirPalette.LUTMode = .midnightRain
@@ -1159,6 +1171,9 @@ public final class GameSessionViewModel {
         route = .match
         broadcastWatchSnapshot()
         statusEvent = .case0Start
+        if !suppressAutoHowToPlay && !UserDefaults.standard.bool(forKey: "bokki_seen_howto_v1") {
+            showHowToPlay = true
+        }
         advanceAITurnsIfNeeded()
     }
 

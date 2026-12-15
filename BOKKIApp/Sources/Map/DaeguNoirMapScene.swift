@@ -823,6 +823,33 @@ public final class DaeguNoirMapScene: SKScene {
                         ])))
                     }
                     dynamicOverlayRoot.addChild(ring)
+
+                    // Crystal-clear floating "👆 탭!" / "👆 TAP!" callout on Tutorial recommended station!
+                    if isRec {
+                        let tagContainer = SKNode()
+                        tagContainer.position = CGPoint(x: p1.x, y: p1.y + 40)
+                        tagContainer.zPosition = 25
+                        let tagBg = SKShapeNode(rectOf: CGSize(width: 68, height: 22), cornerRadius: 7)
+                        tagBg.fillColor = UIColor(hex: palette.legalHex)
+                        tagBg.strokeColor = UIColor(hex: 0x070B14)
+                        tagBg.lineWidth = 2.0
+                        tagContainer.addChild(tagBg)
+
+                        let tagText = SKLabelNode(fontNamed: "AppleSDGothicNeo-Bold")
+                        tagText.text = vm.language == .ko ? "👆 여기 탭!" : "👆 TAP!"
+                        tagText.fontSize = 11.5
+                        tagText.fontColor = UIColor(hex: 0x070B14)
+                        tagText.verticalAlignmentMode = .center
+                        tagContainer.addChild(tagText)
+
+                        if !reduceMotion {
+                            tagContainer.run(.repeatForever(.sequence([
+                                .moveBy(x: 0, y: 6, duration: 0.45),
+                                .moveBy(x: 0, y: -6, duration: 0.45)
+                            ])))
+                        }
+                        dynamicOverlayRoot.addChild(tagContainer)
+                    }
                 }
 
                 // Lv.1 / Tutorial optional 2-hop reachability preview (subtle dotted amber)
@@ -1278,6 +1305,27 @@ public final class DaeguNoirMapScene: SKScene {
                     col: 7,
                     row: 0,
                     label: "K·T\(sighted.slot)",
+                    color: UIColor(hex: palette.alertHex),
+                    at: nudged,
+                    isActive: false,
+                    hasMoved: false,
+                    reduceMotion: reduceMotion
+                )
+            } else if vm.isTutorial,
+                      let originNode = activeBoard.pub.lastRevealedNode,
+                      activeBoard.pub.lastRevealedSlot == 0,
+                      let st = graph.nodesById[originNode] {
+                // Tutorial T0 Crime Scene Marker ("출발 K" at Banwoldang) so beginners clearly see where K fled from!
+                activeKeys.insert("K_SIGHT")
+                let pt = skPoint(for: st)
+                let nudged = occupiedNodeIds.contains(originNode) ? CGPoint(x: pt.x + 22, y: pt.y + 8) : pt
+                upsertPawn(
+                    key: "K_SIGHT",
+                    kind: .phantomGhost,
+                    stationId: originNode,
+                    col: 7,
+                    row: 0,
+                    label: vm.language == .ko ? "K출발" : "K-T0",
                     color: UIColor(hex: palette.alertHex),
                     at: nudged,
                     isActive: false,

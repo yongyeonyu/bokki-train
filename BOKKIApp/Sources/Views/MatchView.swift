@@ -196,6 +196,29 @@ public struct MatchView: View {
         vm.isViewingPastReplayFrame
     }
 
+    /// Clear 1-line "what do I tap right now?" guidance for real matches (zero confusion!).
+    private var liveActionHint: String? {
+        guard vm.isHumanTurn, !vm.isMatchFinished, !vm.isReplayMode else { return nil }
+        if vm.humanSide == .phantom {
+            let curId = vm.activeBoardState.secret.currentNode
+            let curNm = vm.activeBoardGraph.nodesById[curId]?.displayName(in: vm.language) ?? "#\(curId)"
+            return L10n.text(
+                "👉 내 차례 · 괴도 K(\(curNm))가 도주할 노란 역을 탭하세요",
+                "👉 Your turn · Tap a glowing yellow station to move Phantom K (\(curNm))",
+                in: vm.language
+            )
+        } else if let uIdx = vm.activeDetectiveUnitIndex, vm.activeBoardState.pub.policeUnits.indices.contains(uIdx) {
+            let u = vm.activeBoardState.pub.policeUnits[uIdx]
+            let uNm = vm.activeBoardGraph.nodesById[u.node]?.displayName(in: vm.language) ?? "#\(u.node)"
+            return L10n.text(
+                "👉 내 차례 · \(u.id)(\(uNm))이 이동할 노란 역을 탭하세요",
+                "👉 Your turn · Tap a glowing yellow station to move \(u.id) (\(uNm))",
+                in: vm.language
+            )
+        }
+        return nil
+    }
+
     // MARK: - Map Stage with Floating Banners & U3 Inline 44pt Ring Picker
 
     private func mapStage(palette: NoirResolvedPalette, compactOverlay: Bool) -> some View {
@@ -341,17 +364,32 @@ public struct MatchView: View {
                         TutorialCoachCard(vm: vm, coach: coach)
                             .padding(.horizontal, 8)
                     } else if let banner = vm.statusBannerText {
-                        Text(banner)
-                            .font(.system(size: compactOverlay ? 10.5 : 12, weight: .semibold))
-                            .foregroundStyle(NoirColor.inkPrimary)
-                            .lineLimit(compactOverlay ? 1 : 2)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, compactOverlay ? 4 : 6)
-                            .noirCard(border: NoirColor.borderBright, background: NoirColor.bgDeep.opacity(0.9))
-                            .padding(.horizontal, 8)
+                        VStack(spacing: 3) {
+                            Text(banner)
+                                .font(.system(size: compactOverlay ? 10.5 : 11.5, weight: .semibold))
+                                .foregroundStyle(NoirColor.inkPrimary)
+                                .lineLimit(compactOverlay ? 1 : 2)
+                            if let hint = liveActionHint {
+                                Text(hint)
+                                    .font(.system(size: compactOverlay ? 10 : 11, weight: .black))
+                                    .foregroundStyle(Color(hex: palette.legalHex))
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.85)
+                            }
+                        }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, compactOverlay ? 4 : 6)
+                        .noirCard(border: vm.isHumanTurn ? Color(hex: palette.legalHex).opacity(0.85) : NoirColor.borderBright, background: NoirColor.bgDeep.opacity(0.92))
+                        .padding(.horizontal, 8)
                     }
 
                     Spacer()
+
+                    if !vm.isMatchFinished && !vm.isInMicroEncounter {
+                        RouteLegendBar(vm: vm, palette: palette)
+                            .padding(.horizontal, 8)
+                            .padding(.bottom, compactOverlay ? 4 : 6)
+                    }
 
                     if vm.isMatchFinished {
                         PostGameReplayCard(vm: vm)
@@ -437,7 +475,7 @@ public struct MatchView: View {
 
                 Spacer()
 
-                if vm.humanSide == .detectives && vm.isRadarAllowedByDifficulty {
+                if vm.humanSide == .detectives && vm.isRadarAllowedByDifficulty && !vm.isTutorial {
                     Button {
                         vm.userRadarEnabled.toggle()
                     } label: {
@@ -449,6 +487,17 @@ public struct MatchView: View {
                     }
                     .buttonStyle(.plain)
                 }
+
+                Button {
+                    vm.openHowToPlay()
+                } label: {
+                    Image(systemName: "questionmark.circle")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(Color(hex: palette.legalHex))
+                        .frame(width: 34, height: 34)
+                        .noirCard(border: Color(hex: palette.legalHex).opacity(0.75), background: NoirColor.bgCard)
+                }
+                .buttonStyle(.plain)
 
                 Button {
                     vm.showAudioSheet = true
@@ -464,12 +513,12 @@ public struct MatchView: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 5) {
-                    Text("SLOT \(vm.displayedSlot)/\(vm.activeBoardState.pub.maxSlots)")
+                    Text(L10n.text("\(vm.displayedSlot)/\(vm.activeBoardState.pub.maxSlots)턴", "T\(vm.displayedSlot)/\(vm.activeBoardState.pub.maxSlots)", in: vm.language))
                         .font(.system(size: 12, weight: .black, design: .monospaced))
                         .foregroundStyle(Color(hex: palette.taxiHex))
                     if vm.shouldShowCandidateCountHUD {
-                        Text("|B|\(vm.belief.exactCandidates.count)")
-                            .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                        Text(L10n.text("후보 \(vm.belief.exactCandidates.count)곳", "\(vm.belief.exactCandidates.count) Spots", in: vm.language))
+                            .font(.system(size: 10, weight: .bold))
                             .foregroundStyle(Color(hex: palette.corridorHex))
                     }
                 }
@@ -707,7 +756,7 @@ public struct MatchView: View {
                     .noirCard(border: NoirColor.border, background: NoirColor.bgCard)
             }
 
-            Text("SLOT \(vm.displayedSlot) / \(vm.activeBoardState.pub.maxSlots)")
+            Text(L10n.text("\(vm.displayedSlot) / \(vm.activeBoardState.pub.maxSlots)턴", "TURN \(vm.displayedSlot) / \(vm.activeBoardState.pub.maxSlots)", in: vm.language))
                 .font(.system(size: 14, weight: .black, design: .monospaced))
                 .foregroundStyle(Color(hex: palette.taxiHex))
 
@@ -716,12 +765,12 @@ public struct MatchView: View {
                 .foregroundStyle(NoirColor.inkSecondary)
 
             if vm.shouldShowEntropyHUD {
-                Text("· |B| \(vm.belief.exactCandidates.count) · \(String(format: "%.2f", vm.belief.entropyBits))b")
-                    .font(.system(size: 11.5, weight: .bold, design: .monospaced))
+                Text(L10n.text("· 괴도 후보 \(vm.belief.exactCandidates.count)곳 · 불확실도 \(String(format: "%.1f", vm.belief.entropyBits))", "· \(vm.belief.exactCandidates.count) Spots · H \(String(format: "%.1f", vm.belief.entropyBits))b", in: vm.language))
+                    .font(.system(size: 11.5, weight: .bold))
                     .foregroundStyle(Color(hex: palette.corridorHex))
             } else if vm.shouldShowCandidateCountHUD {
-                Text(L10n.text("· 후보 \(vm.belief.exactCandidates.count)곳", "· |B| \(vm.belief.exactCandidates.count)", in: vm.language))
-                    .font(.system(size: 11.5, weight: .bold, design: .monospaced))
+                Text(L10n.text("· 괴도 후보 \(vm.belief.exactCandidates.count)곳", "· \(vm.belief.exactCandidates.count) Spots", in: vm.language))
+                    .font(.system(size: 11.5, weight: .bold))
                     .foregroundStyle(Color(hex: palette.corridorHex))
             }
 
@@ -744,7 +793,7 @@ public struct MatchView: View {
                 .buttonStyle(.plain)
             }
 
-            if vm.humanSide == .detectives && vm.isRadarAllowedByDifficulty {
+            if vm.humanSide == .detectives && vm.isRadarAllowedByDifficulty && !vm.isTutorial {
                 HStack(spacing: 5) {
                     Text(L10n.text("레이더", "Radar", in: vm.language))
                         .font(.system(size: 11, weight: .bold))
@@ -757,6 +806,21 @@ public struct MatchView: View {
                 .padding(.vertical, 4)
                 .noirCard(border: NoirColor.border, background: NoirColor.bgCard)
             }
+
+            Button {
+                vm.openHowToPlay()
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "questionmark.circle.fill")
+                    Text(L10n.text("규칙", "Rules", in: vm.language))
+                }
+                .font(.system(size: 11.5, weight: .black))
+                .foregroundStyle(Color(hex: palette.legalHex))
+                .padding(.horizontal, 9)
+                .padding(.vertical, 7)
+                .noirCard(border: Color(hex: palette.legalHex).opacity(0.75), background: NoirColor.bgCard)
+            }
+            .buttonStyle(.plain)
 
             Button {
                 vm.showAudioSheet = true
@@ -794,7 +858,9 @@ public struct MatchView: View {
                         if vm.humanSide == .phantom {
                             PhantomControlPanel(vm: vm, onOpenAccessibleMoves: nil)
                         } else {
-                            SketchpadToolbar(vm: vm)
+                            if !vm.isTutorial {
+                    SketchpadToolbar(vm: vm)
+                }
                         }
                         SquadWalletsPanel(vm: vm)
                     }
@@ -918,17 +984,17 @@ public struct MatchView: View {
 
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 6) {
-                    Text("SLOT \(vm.displayedSlot)/\(vm.activeBoardState.pub.maxSlots)")
+                    Text(L10n.text("\(vm.displayedSlot)/\(vm.activeBoardState.pub.maxSlots)턴", "T\(vm.displayedSlot)/\(vm.activeBoardState.pub.maxSlots)", in: vm.language))
                         .font(.system(size: 13, weight: .black, design: .monospaced))
                         .foregroundStyle(Color(hex: palette.taxiHex))
                     if vm.shouldShowCandidateCountHUD {
-                        Text("|B| \(vm.belief.exactCandidates.count)")
-                            .font(.system(size: 11, weight: .bold, design: .monospaced))
+                        Text(L10n.text("후보 \(vm.belief.exactCandidates.count)곳", "\(vm.belief.exactCandidates.count) Spots", in: vm.language))
+                            .font(.system(size: 11, weight: .bold))
                             .foregroundStyle(Color(hex: palette.corridorHex))
                     }
                     if let flex = vm.flexibleTurnCounts, vm.humanSide == .detectives {
-                        Text(L10n.text("가능 \(flex.movable)/\(flex.unmoved)", "Move \(flex.movable)/\(flex.unmoved)", in: vm.language))
-                            .font(.system(size: 9.5, weight: .black, design: .monospaced))
+                        Text(L10n.text("이동 \(flex.movable)/\(flex.unmoved)", "Move \(flex.movable)/\(flex.unmoved)", in: vm.language))
+                            .font(.system(size: 9.5, weight: .black))
                             .foregroundStyle(Color(hex: palette.legalHex))
                             .padding(.horizontal, 5)
                             .padding(.vertical, 1)
@@ -942,7 +1008,7 @@ public struct MatchView: View {
 
             Spacer()
 
-            if vm.humanSide == .detectives && vm.isRadarAllowedByDifficulty {
+            if vm.humanSide == .detectives && vm.isRadarAllowedByDifficulty && !vm.isTutorial {
                 Button {
                     vm.userRadarEnabled.toggle()
                 } label: {
@@ -954,6 +1020,21 @@ public struct MatchView: View {
                 }
                 .accessibilityLabel(L10n.text("추리 레이더 토글", "Toggle Deduction Radar", in: vm.language))
             }
+
+            Button {
+                vm.openHowToPlay()
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "questionmark.circle.fill")
+                    Text(L10n.text("규칙", "Rules", in: vm.language))
+                }
+                .font(.system(size: 11.5, weight: .black))
+                .foregroundStyle(Color(hex: palette.legalHex))
+                .padding(.horizontal, 9)
+                .padding(.vertical, 7)
+                .noirCard(border: Color(hex: palette.legalHex).opacity(0.75), background: NoirColor.bgCard)
+            }
+            .buttonStyle(.plain)
 
             Button {
                 vm.showAudioSheet = true
@@ -1011,7 +1092,9 @@ public struct MatchView: View {
                         .accessibilityLabel(L10n.text("가능한 목적지 목록 열기", "Open Accessible Move List", in: vm.language))
                     }
                 }
-                SketchpadToolbar(vm: vm)
+                if !vm.isTutorial {
+                    SketchpadToolbar(vm: vm)
+                }
             }
         }
         .padding(.horizontal, 9)
@@ -1122,10 +1205,21 @@ public struct MatchView: View {
                         .noirCard(border: NoirColor.border, background: NoirColor.bgCard)
                 }
                 Spacer()
-                Text("SLOT \(vm.displayedSlot) / \(vm.activeBoardState.pub.maxSlots)")
+                Text(L10n.text("\(vm.displayedSlot) / \(vm.activeBoardState.pub.maxSlots)턴", "TURN \(vm.displayedSlot) / \(vm.activeBoardState.pub.maxSlots)", in: vm.language))
                     .font(.system(size: 14, weight: .black, design: .monospaced))
                     .foregroundStyle(Color(hex: palette.taxiHex))
                 Spacer()
+                Button {
+                    vm.openHowToPlay()
+                } label: {
+                    Image(systemName: "questionmark.circle")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(Color(hex: palette.legalHex))
+                        .frame(width: 34, height: 34)
+                        .noirCard(border: Color(hex: palette.legalHex).opacity(0.75), background: NoirColor.bgCard)
+                }
+                .buttonStyle(.plain)
+
                 Button {
                     vm.showAudioSheet = true
                 } label: {
@@ -1170,7 +1264,7 @@ public struct MatchView: View {
                             }
                         }
                         Spacer()
-                        if vm.humanSide == .detectives && vm.isRadarAllowedByDifficulty {
+                        if vm.humanSide == .detectives && vm.isRadarAllowedByDifficulty && !vm.isTutorial {
                             Toggle(L10n.text("레이더", "Radar", in: vm.language), isOn: $vm.userRadarEnabled)
                                 .labelsHidden()
                                 .tint(Color(hex: palette.corridorHex))
@@ -1214,7 +1308,9 @@ public struct MatchView: View {
                         if vm.humanSide == .phantom {
                             PhantomControlPanel(vm: vm, onOpenAccessibleMoves: nil)
                         } else {
-                            SketchpadToolbar(vm: vm)
+                            if !vm.isTutorial {
+                    SketchpadToolbar(vm: vm)
+                }
                         }
                         SquadWalletsPanel(vm: vm)
                     }

@@ -42,6 +42,9 @@ struct BOKKIApp: App {
             .sheet(isPresented: $session.showAudioSheet) {
                 AudioSettingsSheet(vm: session)
             }
+            .sheet(isPresented: $session.showHowToPlay) {
+                HowToPlaySheet(vm: session)
+            }
             .sheet(isPresented: $session.showCafeTableSetup) {
                 CafeTableSetupSheet(vm: session)
             }
@@ -59,6 +62,9 @@ struct BOKKIApp: App {
                 WatchSessionBridge.shared.activate()
                 #if DEBUG
                 let args = ProcessInfo.processInfo.arguments
+                if args.contains(where: { $0.hasPrefix("--autostart-") || $0 == "--run-app-selftest" }) {
+                    session.suppressAutoHowToPlay = true
+                }
                 if args.contains("--force-landscape") {
                     DebugOrientationAppDelegate.forcedMask = .landscapeRight
                     applyDebugOrientation(.landscapeRight)

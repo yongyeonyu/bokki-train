@@ -205,6 +205,21 @@ public struct HomeView: View {
             Spacer()
 
             Button {
+                vm.openHowToPlay()
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "questionmark.circle.fill")
+                    Text(L10n.text("게임 방법", "How to Play", in: vm.language))
+                }
+                .font(.system(size: 11.5, weight: .black))
+                .foregroundStyle(NoirColor.accentGold)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 7)
+                .noirCard(border: NoirColor.accentGold.opacity(0.8), background: NoirColor.bgCard.opacity(0.92))
+            }
+            .accessibilityLabel(L10n.text("30초 게임 방법 열기", "Open 30-second How to Play guide", in: vm.language))
+
+            Button {
                 vm.toggleLanguage()
             } label: {
                 Text(vm.language.displayBadge)
@@ -443,10 +458,10 @@ public struct HomeView: View {
                     PixelSpriteView(.portraits, col: 1, row: 0, width: 32, height: 32)
                         .clipShape(RoundedRectangle(cornerRadius: 4))
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(L10n.text("튜토리얼 · 사건 0호", "TUTORIAL · CASE 0", in: vm.language))
-                            .font(.system(size: 14, weight: .bold))
+                        Text(L10n.text("튜토리얼 · 사건 0호 (처음이라면 여기서 시작!)", "TUTORIAL · CASE 0 (START HERE!)", in: vm.language))
+                            .font(.system(size: 13.5, weight: .black))
                             .foregroundStyle(Color(hex: palette.legalHex))
-                        Text(L10n.text("처음이라면 약 60초 반월당 가이드 검거 체험", "First time? ~60s Banwoldang guided arrest", in: vm.language))
+                        Text(L10n.text("30초 규칙 안내 + 3턴 실습으로 반월당 괴도 K 직접 검거하기", "30s visual guide + 3-turn hands-on arrest around Banwoldang", in: vm.language))
                             .font(.system(size: 11))
                             .foregroundStyle(NoirColor.inkSecondary)
                             .lineLimit(2)

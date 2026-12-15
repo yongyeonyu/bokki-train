@@ -18,11 +18,22 @@ public struct TutorialCoachCard: View {
                 .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color(hex: pal.legalHex), lineWidth: 1.5))
 
             VStack(alignment: .leading, spacing: 3) {
-                HStack {
+                HStack(spacing: 8) {
                     Text(coach.badgeKo)
                         .font(.system(size: 11, weight: .black, design: .monospaced))
                         .foregroundStyle(Color(hex: pal.legalHex))
                     Spacer()
+                    Button {
+                        vm.openHowToPlay()
+                    } label: {
+                        Text(L10n.text("? 규칙", "? Rules", in: vm.language))
+                            .font(.system(size: 10, weight: .black))
+                            .foregroundStyle(Color(hex: pal.corridorHex))
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .noirCard(border: Color(hex: pal.corridorHex).opacity(0.75), background: NoirColor.bgCard)
+                    }
+                    .buttonStyle(.plain)
                     Button(L10n.text("건너뛰기", "Skip", in: vm.language)) {
                         vm.returnToHome()
                     }
@@ -891,6 +902,359 @@ public struct PostGameReplayCard: View {
         case .good: return NoirColor.inkSecondary
         case .inaccuracy: return Color(hex: palette.taxiHex)
         case .blunder: return Color(hex: palette.alertHex)
+        }
+    }
+}
+
+// MARK: - Slim Map Route Legend Bar (Tap to Open 30-Second Visual Guide!)
+
+public struct RouteLegendBar: View {
+    public let vm: GameSessionViewModel
+    public let palette: NoirResolvedPalette
+
+    public var body: some View {
+        Button {
+            vm.openHowToPlay()
+        } label: {
+            HStack(spacing: 10) {
+                legendItem(color: Color(hex: palette.taxiHex), dashed: false, thick: false, label: L10n.text("🚕택시", "🚕Taxi", in: vm.language))
+                legendItem(color: Color(hex: palette.busHex), dashed: true, thick: false, label: L10n.text("🚌버스", "🚌Bus", in: vm.language))
+                legendItem(color: Color(hex: palette.line1Hex), dashed: false, thick: true, label: L10n.text("🚇지하철", "🚇Subway", in: vm.language))
+                if !vm.isTutorial {
+                    legendItem(color: Color(hex: palette.corridorHex), dashed: true, thick: true, label: L10n.text("🌊신천", "🌊Corridor", in: vm.language))
+                }
+                Spacer(minLength: 4)
+                HStack(spacing: 3) {
+                    Image(systemName: "questionmark.circle.fill")
+                    Text(L10n.text("규칙", "Rules", in: vm.language))
+                }
+                .font(.system(size: 9.5, weight: .black))
+                .foregroundStyle(Color(hex: palette.legalHex))
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background(NoirColor.bgDeep.opacity(0.92))
+            .overlay(RoundedRectangle(cornerRadius: 6).stroke(NoirColor.borderBright, lineWidth: 1))
+            .clipShape(RoundedRectangle(cornerRadius: 6))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(L10n.text("노선 범례 및 게임 방법 열기", "Open route legend and how to play", in: vm.language))
+    }
+
+    private func legendItem(color: Color, dashed: Bool, thick: Bool, label: String) -> some View {
+        HStack(spacing: 4) {
+            if dashed {
+                HStack(spacing: 2) {
+                    Capsule().fill(color).frame(width: 6, height: thick ? 3.5 : 2.5)
+                    Capsule().fill(color).frame(width: 6, height: thick ? 3.5 : 2.5)
+                }
+            } else {
+                Capsule().fill(color).frame(width: 14, height: thick ? 4.0 : 2.2)
+            }
+            Text(label)
+                .font(.system(size: 9.5, weight: .bold))
+                .foregroundStyle(NoirColor.inkPrimary)
+        }
+    }
+}
+
+// MARK: - 30-Second Visual Illustrated How-To-Play Guide (3 Steps, Zero Jargon!)
+
+public struct HowToPlaySheet: View {
+    @Bindable public var vm: GameSessionViewModel
+    @State private var page: Int = 0
+
+    public var body: some View {
+        let pal = vm.resolvedPalette
+        let lang = vm.language
+        NavigationStack {
+            VStack(spacing: 0) {
+                // Step Progress Dots
+                HStack(spacing: 8) {
+                    ForEach(0..<3, id: \.self) { idx in
+                        Capsule()
+                            .fill(idx == page ? Color(hex: pal.legalHex) : NoirColor.borderBright)
+                            .frame(width: idx == page ? 34 : 12, height: 6)
+                            .animation(.easeInOut(duration: 0.2), value: page)
+                    }
+                }
+                .padding(.top, 10)
+                .padding(.bottom, 6)
+
+                TabView(selection: $page) {
+                    page1Goal(palette: pal, lang: lang).tag(0)
+                    page2LinesAndControls(palette: pal, lang: lang).tag(1)
+                    page3CluesAndSightings(palette: pal, lang: lang).tag(2)
+                }
+                .tabViewStyle(.page(indexDisplayMode: .never))
+
+                // Bottom Navigation Controls
+                HStack(spacing: 10) {
+                    if page > 0 {
+                        Button {
+                            withAnimation { page -= 1 }
+                        } label: {
+                            Text(L10n.text("이전", "Back", in: lang))
+                                .font(.system(size: 14, weight: .bold))
+                                .foregroundStyle(NoirColor.inkPrimary)
+                                .frame(minWidth: 84, minHeight: 48)
+                                .noirCard(border: NoirColor.borderBright, background: NoirColor.bgCard)
+                        }
+                        .buttonStyle(.plain)
+                    }
+
+                    Button {
+                        if page < 2 {
+                            withAnimation { page += 1 }
+                        } else {
+                            vm.markHowToPlaySeen()
+                        }
+                    } label: {
+                        Text(page < 2
+                             ? L10n.text("다음 (\(page + 1)/3) →", "Next (\(page + 1)/3) →", in: lang)
+                             : L10n.text("이해했어요! 바로 플레이", "Got it! Let's Play", in: lang))
+                            .font(.system(size: 15, weight: .black))
+                            .foregroundStyle(NoirColor.bgDeep)
+                            .frame(maxWidth: .infinity, minHeight: 48)
+                            .background(page < 2 ? Color(hex: pal.taxiHex) : Color(hex: pal.legalHex))
+                            .clipShape(RoundedRectangle(cornerRadius: 8))
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+                .background(NoirColor.bgPanel)
+                .overlay(alignment: .top) { Divider().overlay(NoirColor.borderBright) }
+            }
+            .background(Color(hex: pal.bgTintHex))
+            .navigationTitle(L10n.text("30초 게임 방법", "30-Second How to Play", in: lang))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(L10n.text("닫기", "Close", in: lang)) {
+                        vm.markHowToPlaySeen()
+                    }
+                    .font(.system(size: 13, weight: .bold))
+                }
+            }
+        }
+        .preferredColorScheme(.dark)
+    }
+
+    private func page1Goal(palette: NoirResolvedPalette, lang: BOKKILanguage) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                Text(L10n.text("1. 목표 — 보이지 않는 괴도 K를 잡아라!", "1. Goal — Catch Invisible Phantom K!", in: lang))
+                    .font(.system(size: 18, weight: .black))
+                    .foregroundStyle(Color(hex: palette.legalHex))
+
+                // Visual Character Face-off Card
+                HStack(spacing: 16) {
+                    VStack(spacing: 6) {
+                        ZStack {
+                            Circle()
+                                .fill(Color(hex: 0xF43F5E).opacity(0.28))
+                                .overlay(Circle().stroke(.white, lineWidth: 2))
+                            PixelSpriteView(.pawns, col: 0, row: 1, width: 34, height: 44)
+                        }
+                        .frame(width: 54, height: 54)
+                        Text(L10n.text("형사 팀 (4~5명)", "Detectives (4–5)", in: lang))
+                            .font(.system(size: 12, weight: .black))
+                            .foregroundStyle(NoirColor.inkPrimary)
+                        Text(L10n.text("원형 핀", "Circle Pins", in: lang))
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(NoirColor.inkSecondary)
+                    }
+                    .frame(maxWidth: .infinity)
+
+                    Text("VS")
+                        .font(.system(size: 18, weight: .black, design: .monospaced))
+                        .foregroundStyle(Color(hex: palette.taxiHex))
+
+                    VStack(spacing: 6) {
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 10)
+                                .fill(Color(hex: 0x3B0764))
+                                .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color(hex: 0xF0ABFC), lineWidth: 2.2))
+                            PixelSpriteView(.pawns, col: 7, row: 1, width: 34, height: 44)
+                        }
+                        .frame(width: 54, height: 54)
+                        Text(L10n.text("괴도 K (1명)", "Phantom K (1)", in: lang))
+                            .font(.system(size: 12, weight: .black))
+                            .foregroundStyle(Color(hex: 0xF0ABFC))
+                        Text(L10n.text("다이아 핀 (숨음!)", "Diamond (Hidden!)", in: lang))
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(NoirColor.inkSecondary)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .padding(14)
+                .noirCard(border: NoirColor.borderBright, background: NoirColor.bgCard)
+
+                guideBullet(
+                    emoji: "👻",
+                    title: L10n.text("괴도 K는 평소 지도에서 안 보입니다", "Phantom K stays invisible on the map", in: lang),
+                    detail: L10n.text(
+                        "보이지 않는 술래잡기 추리 게임입니다. 괴도가 뭘 타고 이동했는지 단서만 보고 어디 숨었는지 추적하세요!",
+                        "It's a hidden-movement chase! Deduce where Phantom K is hiding purely from the transit tickets he leaves behind.",
+                        in: lang
+                    ),
+                    border: Color(hex: 0xF0ABFC)
+                )
+
+                guideBullet(
+                    emoji: "🚨",
+                    title: L10n.text("형사 승리: 24턴 안에 같은 역으로 들어가기!", "Detectives Win: Land on Phantom K's station!", in: lang),
+                    detail: L10n.text(
+                        "형사 한 명이라도 괴도 K가 숨어 있는 역에 도착하면 즉시 체포하며 승리합니다! (24턴을 버티면 괴도 K 승리)",
+                        "Move any detective onto Phantom K's exact station within 24 turns for an instant arrest! (Survive 24 turns = Phantom K wins)",
+                        in: lang
+                    ),
+                    border: Color(hex: palette.legalHex)
+                )
+            }
+            .padding(16)
+        }
+    }
+
+    private func page2LinesAndControls(palette: NoirResolvedPalette, lang: BOKKILanguage) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                Text(L10n.text("2. 선 색깔 = 교통수단 & 이동 조작", "2. Line Colors = Transit & Controls", in: lang))
+                    .font(.system(size: 18, weight: .black))
+                    .foregroundStyle(Color(hex: palette.legalHex))
+
+                VStack(spacing: 10) {
+                    routeRow(color: Color(hex: palette.taxiHex), dashed: false, thick: false,
+                             title: L10n.text("🚕 택시 (얇은 노란 실선)", "🚕 Taxi (Thin Yellow Line)", in: lang),
+                             desc: L10n.text("가까운 옆 역으로 1칸 이동 (가장 기본 이동)", "Short 1-hop street move (most common)", in: lang))
+                    routeRow(color: Color(hex: palette.busHex), dashed: true, thick: false,
+                             title: L10n.text("🚌 버스 (청록 점선)", "🚌 Bus (Teal Dashed Line)", in: lang),
+                             desc: L10n.text("중거리 핵심 정류장을 빠르게 점프", "Medium-range hop across arterial stops", in: lang))
+                    routeRow(color: Color(hex: palette.line1Hex), dashed: false, thick: true,
+                             title: L10n.text("🚇 지하철 (굵은 빨강·초록·노랑 선)", "🚇 Subway (Thick Red/Green/Gold)", in: lang),
+                             desc: L10n.text("1·2·3호선 장거리 고속 이동! (티켓이 귀하니 아껴 쓰세요)", "Fast long-range metro lines! (Limited tickets)", in: lang))
+                    routeRow(color: Color(hex: palette.corridorHex), dashed: true, thick: true,
+                             title: L10n.text("🌊 신천대로 (파란 네온 점선)", "🌊 Sincheon Corridor (Neon Blue)", in: lang),
+                             desc: L10n.text("괴도 K만 🖤암행 패스로 탈 수 있는 전용 도주로!", "Phantom K exclusive express escape route (Shadow Pass)", in: lang))
+                }
+                .padding(12)
+                .noirCard(border: NoirColor.borderBright, background: NoirColor.bgCard)
+
+                guideBullet(
+                    emoji: "👆",
+                    title: L10n.text("조작 방법: 노란 원으로 빛나는 역을 탭!", "How to Move: Tap a Glowing Yellow Station!", in: lang),
+                    detail: L10n.text(
+                        "머리 위 ▼ 표시가 뜬 내 차례 캐릭터에서 갈 수 있는 역들이 노란 원으로 빛납니다. 원하는 역을 탭하면 이동! (하단 [이동목록] 버튼으로도 선택 가능)",
+                        "Reachable stops from your active unit (marked ▼) glow yellow. Tap one to move — or tap [Moves] at the bottom for a list!",
+                        in: lang
+                    ),
+                    border: Color(hex: palette.legalHex)
+                )
+
+                guideBullet(
+                    emoji: "🎫",
+                    title: L10n.text("중요 규칙: 형사가 쓴 티켓은 괴도 K에게 갑니다!", "Key Rule: Tickets You Spend Go to Phantom K!", in: lang),
+                    detail: L10n.text(
+                        "형사가 🚇지하철을 함부로 쓰면 괴도 K에게 지하철 티켓이 늘어나 더 멀리 도망칩니다.",
+                        "Every ticket a detective spends is handed directly to Phantom K's wallet.",
+                        in: lang
+                    ),
+                    border: Color(hex: palette.taxiHex)
+                )
+            }
+            .padding(16)
+        }
+    }
+
+    private func page3CluesAndSightings(palette: NoirResolvedPalette, lang: BOKKILanguage) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                Text(L10n.text("3. 단서로 숨은 괴도 K 위치 찾기!", "3. Track Phantom K Using Clues!", in: lang))
+                    .font(.system(size: 18, weight: .black))
+                    .foregroundStyle(Color(hex: palette.legalHex))
+
+                guideBullet(
+                    emoji: "📋",
+                    title: L10n.text("매 턴 공개: 하단 [최근] 티켓 기록", "Every Turn: Public Ticket Log at Bottom", in: lang),
+                    detail: L10n.text(
+                        "괴도 K가 이동할 때마다 '택시·버스·지하철' 중 뭘 탔는지 기록됩니다. 예를 들어 🚇지하철을 탔다면 지하철역이 없는 곳엔 절대 있을 수 없죠!",
+                        "Each turn reveals which ticket K used. If K rode the 🚇 Subway, every non-subway station is ruled out!",
+                        in: lang
+                    ),
+                    border: Color(hex: palette.corridorHex)
+                )
+
+                guideBullet(
+                    emoji: "📍",
+                    title: L10n.text("목격 턴 (3 · 8 · 13 · 18 · 24턴) = 위치 공개!", "Sighting Turns (3 · 8 · 13 · 18 · 24) = Reveal!", in: lang),
+                    detail: L10n.text(
+                        "이 5번의 턴에는 괴도 K의 실제 역이 빨갛게 공개됩니다! 상단 빨간 [목격] 배지나 기록표를 탭하면 지도가 바로 그 역으로 이동합니다.",
+                        "On these 5 turns, Phantom K's exact station flashes crimson! Tap the red sighting badge anytime to focus the map.",
+                        in: lang
+                    ),
+                    border: Color(hex: palette.alertHex)
+                )
+
+                guideBullet(
+                    emoji: "🎩",
+                    title: L10n.text("괴도 K의 특수 카드 2종", "Phantom K's 2 Special Cards", in: lang),
+                    detail: L10n.text(
+                        "• 🖤 암행 패스: 뭘 탔는지 숨기고 이동 (택시·버스·지하철·신천대로 모두 가능)\n• ⚡ 급행 2연속: 한 턴에 두 역을 연속으로 이동해 포위망 돌파!",
+                        "• 🖤 Shadow Pass: Hide transport type (works on any route + corridor)\n• ⚡ Express 2X: Move twice in a single turn to break encirclement!",
+                        in: lang
+                    ),
+                    border: Color(hex: 0xF0ABFC)
+                )
+            }
+            .padding(16)
+        }
+    }
+
+    private func guideBullet(emoji: String, title: String, detail: String, border: Color) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Text(emoji)
+                .font(.system(size: 22))
+                .frame(width: 30)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title)
+                    .font(.system(size: 13.5, weight: .black))
+                    .foregroundStyle(NoirColor.inkPrimary)
+                Text(detail)
+                    .font(.system(size: 12))
+                    .foregroundStyle(NoirColor.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .noirCard(border: border.opacity(0.8), background: NoirColor.bgCard)
+    }
+
+    private func routeRow(color: Color, dashed: Bool, thick: Bool, title: String, desc: String) -> some View {
+        HStack(spacing: 10) {
+            Group {
+                if dashed {
+                    HStack(spacing: 3) {
+                        Capsule().fill(color).frame(width: 11, height: thick ? 5 : 3.5)
+                        Capsule().fill(color).frame(width: 11, height: thick ? 5 : 3.5)
+                    }
+                } else {
+                    Capsule().fill(color).frame(width: 26, height: thick ? 5.5 : 3.0)
+                }
+            }
+            .frame(width: 30)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.system(size: 12.5, weight: .black))
+                    .foregroundStyle(NoirColor.inkPrimary)
+                Text(desc)
+                    .font(.system(size: 11))
+                    .foregroundStyle(NoirColor.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
         }
     }
 }

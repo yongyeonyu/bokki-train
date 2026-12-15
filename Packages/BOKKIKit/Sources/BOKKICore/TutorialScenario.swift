@@ -275,10 +275,10 @@ public enum Case0TutorialScenario {
             if let rec = legal.first(where: { $0.toNode == 6 }) {
                 return TutorialCoachPrompt(
                     stepNumber: 1,
-                    badgeKo: isEn ? "STEP 1/3 · ROUTES & MOVEMENT" : "STEP 1/3 · 색깔 노선 & 이동",
+                    badgeKo: isEn ? "STEP 1/3 · ROUTES & FIRST MOVE" : "STEP 1/3 · 노선 & 첫 이동",
                     headlineKo: isEn
-                        ? "From \(formatStation(5)), K could take a taxi to \(formatStation(3)), \(formatStation(8)), or \(formatStation(10)). Tap yellow-marked \(formatStation(6)) for D1."
-                        : "\(formatStation(5))에서 택시로 갈 수 있는 곳은 \(formatStation(3))·\(formatStation(8))·\(formatStation(10))입니다. 노란 추천 역 \(formatStation(6))으로 D1을 옮겨 보세요.",
+                        ? "Phantom K took a 🚕 taxi (thin yellow line) from \(formatStation(5)) to \(formatStation(3)), \(formatStation(8)), or \(formatStation(10)). Tap glowing \(formatStation(6)) to move D1!"
+                        : "괴도 K가 \(formatStation(5))에서 🚕택시(노란 실선)를 타고 \(formatStation(3))·\(formatStation(8))·\(formatStation(10)) 중 한 곳으로 숨었어요! 빛나는 \(formatStation(6))을 탭해 D1을 옮겨 보세요.",
                     recommendedUnitIndex: 0,
                     recommendedTargetNode: rec.toNode,
                     recommendedTransport: rec.transport
@@ -288,10 +288,10 @@ public enum Case0TutorialScenario {
             if let rec = legal.first(where: { $0.toNode == 9 }) {
                 return TutorialCoachPrompt(
                     stepNumber: 1,
-                    badgeKo: isEn ? "STEP 1/3 · TEAMWORK & TICKETS" : "STEP 1/3 · 두 형사 협동",
+                    badgeKo: isEn ? "STEP 1/3 · SECOND DETECTIVE" : "STEP 1/3 · D2 형사 협동 이동",
                     headlineKo: isEn
-                        ? "Nice! (Tickets you spend go to Phantom K.) Now move D2 to \(formatStation(9)) to lock down Line 1."
-                        : "좋아요! (형사가 쓴 티켓은 괴도 K에게 넘어갑니다) 이제 D2로 \(formatStation(9))을(를) 눌러 중앙 1호선을 확보하세요.",
+                        ? "Nice! Now it's D2's turn (tickets you use go to K). Tap glowing \(formatStation(9)) to guard Line 1."
+                        : "잘했어요! 이제 D2 차례입니다(형사가 쓴 티켓은 괴도 K에게 넘어가요). 빛나는 \(formatStation(9))을 탭해 1호선 길목을 막으세요!",
                     recommendedUnitIndex: 1,
                     recommendedTargetNode: rec.toNode,
                     recommendedTransport: rec.transport
@@ -302,10 +302,10 @@ public enum Case0TutorialScenario {
             if let rec = legal.first(where: { $0.toNode == 2 }) {
                 return TutorialCoachPrompt(
                     stepNumber: 2,
-                    badgeKo: isEn ? "STEP 2/3 · TICKET DEDUCTION!" : "STEP 2/3 · 티켓 단서 추리!",
+                    badgeKo: isEn ? "STEP 2/3 · SUBWAY DEDUCTION!" : "STEP 2/3 · 🚇 지하철 단서 추리!",
                     headlineKo: isEn
-                        ? "No subway at \(formatStation(8)) or \(formatStation(10)) — only \(formatStation(3)) remains! K is now at \(formatStation(1)) or \(formatStation(5)). Move D1 to \(formatStation(2))."
-                        : "지하철이 없는 \(formatStation(8))·\(formatStation(10))은 빠지고 출발 후보는 \(formatStation(3))만 남아요. 지금 후보는 \(formatStation(1))·\(formatStation(5))입니다. D1을 \(formatStation(2))으로 옮기세요.",
+                        ? "K took a 🚇 subway (thick red line)! \(formatStation(8)) & \(formatStation(10)) have no subway, so K left \(formatStation(3)) and is now at \(formatStation(1)) or \(formatStation(5)). Tap \(formatStation(2)) for D1!"
+                        : "괴도 K가 🚇지하철(굵은 빨간 선)을 탔어요! 지하철이 없는 \(formatStation(8))·\(formatStation(10))은 탈락 → \(formatStation(3))에서 출발해 지금 \(formatStation(1))·\(formatStation(5)) 둘 중 한 곳입니다! D1을 \(formatStation(2))으로 탭하세요.",
                     recommendedUnitIndex: 0,
                     recommendedTargetNode: rec.toNode,
                     recommendedTransport: rec.transport
@@ -315,10 +315,10 @@ public enum Case0TutorialScenario {
             if let rec = legal.first(where: { $0.toNode == 5 && $0.transport == .subway }) ?? legal.first(where: { $0.toNode == 5 }) {
                 return TutorialCoachPrompt(
                     stepNumber: 2,
-                    badgeKo: isEn ? "STEP 2/3 · ELIMINATE & LOCK!" : "STEP 2/3 · 후보 직접 소거!",
+                    badgeKo: isEn ? "STEP 2/3 · CHECK & ELIMINATE!" : "STEP 2/3 · 후보 직접 확인!",
                     headlineKo: isEn
-                        ? "Check \(formatStation(5)) with D2. If K is absent, only \(formatStation(1)) remains."
-                        : "D2로 \(formatStation(5))에 가 보세요. 검거하지 못하면 \(formatStation(1))만 남아요.",
+                        ? "Tap \(formatStation(5)) with D2 to check it! If K isn't there, K must be hiding at \(formatStation(1))."
+                        : "D2로 \(formatStation(5))을 탭해 수색하세요! 거기 없으면 괴도 K는 100% \(formatStation(1))에 숨어 있는 겁니다!",
                     recommendedUnitIndex: 1,
                     recommendedTargetNode: rec.toNode,
                     recommendedTransport: rec.transport
