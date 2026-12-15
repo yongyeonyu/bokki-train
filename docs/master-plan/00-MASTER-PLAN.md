@@ -17,6 +17,7 @@
 > - **[13-IP-COMPLIANCE-AND-TERMINOLOGY-CLEANUP.md](./13-IP-COMPLIANCE-AND-TERMINOLOGY-CLEANUP.md)** — 🛡️ **IP 컴플라이언스 & 독자 브랜드·용어 일괄 클린업 기준서** (상표/트레이드 드레스 리스크 0% 치환표 & App Store 5.2.1 제출 게이트)
 > - **[14-ULTIMATE-EXPERIENCE-APP-AND-AI-MAXIMIZATION.md](./14-ULTIMATE-EXPERIENCE-APP-AND-AI-MAXIMIZATION.md)** — 🔥 **궁극의 4대 기둥 게임 경험 설계서** (오리지널 순수 감성 × 극한·변칙 × iOS 앱 초격차 6대 기능 × 멀티 AI 극대화 7대 킬러 아이디어)
 > - **[15-APPLE-WATCH-AND-EXPERT-AUDIT-FIXES.md](./15-APPLE-WATCH-AND-EXPERT-AUDIT-FIXES.md)** — ⌚ **전문가 4인 전수 감사 수정록 · 신규 4단계 출시 순서(`무료→무료+IAP→유료 앱→월정액`) · Apple Watch 연계 아키텍처**
+> - **[16-REALTIME-AGENT-AND-DAEGU-DEPTH.md](./16-REALTIME-AGENT-AND-DAEGU-DEPTH.md)** — ⚡ **실시간감 설계(LLM 지연 덮기 5법) · BYO-A 보안·정보 창 원칙 · 대구 지형 규칙(모노레일/지하상가/골목/개방공간/산) · 하이라키 확대 구조 · 마케팅 순서** (2026-12-15 대표 논의 정리)
 > - **[../AI-HANDOFF-MASTER-SPEC-FOR-EXTERNAL-REVIEW.md](../AI-HANDOFF-MASTER-SPEC-FOR-EXTERNAL-REVIEW.md)** — 📋 **외부 AI 교차 검증용 초상세 통합 개발 명세서 + 페이즈별 구현 단계표**
 
 ---
