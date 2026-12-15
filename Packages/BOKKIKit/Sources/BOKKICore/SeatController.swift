@@ -12,19 +12,6 @@ public enum LLMProvider: String, Codable, Sendable, CaseIterable, Hashable {
 
 public enum AIExecutionTrack: String, Codable, Sendable, Hashable {
     case byok         // User's own API key in iOS Keychain -> ₩0 server cost, unlimited multi-seat
-    case managedCloud // One-tap Cloudflare AI Gateway proxy -> transparent per-seat credit cost
-}
-
-public enum ManagedModelTier: String, Codable, Sendable, Hashable {
-    case fast     // e.g. Gemini 2.5 Flash -> 1 credit per seat-match
-    case flagship // e.g. Gemini 2.5 Pro / Claude Sonnet -> 4 credits per seat-match
-
-    public var creditCostPerSeatMatch: Int {
-        switch self {
-        case .fast: return 1
-        case .flagship: return 4
-        }
-    }
 }
 
 public enum AITacticalMode: String, Codable, Sendable, Hashable {
@@ -38,7 +25,6 @@ public struct LLMAgentSeatConfig: Codable, Sendable, Equatable, Hashable {
     public let provider: LLMProvider
     public let modelId: String
     public let track: AIExecutionTrack
-    public let managedTier: ManagedModelTier
     public let tacticalMode: AITacticalMode
 
     public init(
@@ -47,7 +33,6 @@ public struct LLMAgentSeatConfig: Codable, Sendable, Equatable, Hashable {
         provider: LLMProvider,
         modelId: String,
         track: AIExecutionTrack,
-        managedTier: ManagedModelTier = .fast,
         tacticalMode: AITacticalMode = .pureLLMTelemetry
     ) {
         self.profileId = profileId
@@ -55,7 +40,6 @@ public struct LLMAgentSeatConfig: Codable, Sendable, Equatable, Hashable {
         self.provider = provider
         self.modelId = modelId
         self.track = track
-        self.managedTier = managedTier
         self.tacticalMode = tacticalMode
     }
 }
@@ -79,23 +63,6 @@ public struct ExternalAgentEndpoint: Codable, Sendable, Equatable, Hashable {
     }
 }
 
-/// Transparent pre-match credit quote displayed BEFORE starting a Managed Cloud AI match (`ISSUE-028`).
-public struct SeatCreditQuote: Sendable, Equatable {
-    public let fastManagedSeats: Int
-    public let flagshipManagedSeats: Int
-    public let byokSeats: Int
-    public let totalCredits: Int
-
-    public func localizedEstimate(in language: BOKKILanguage) -> String {
-        if totalCredits == 0 {
-            return language == .ko ? "관리형 크레딧 0 소모 (로컬/BYOK)" : "0 managed credits (Local/BYOK)"
-        }
-        return language == .ko
-            ? "예상 소모: Flash \(fastManagedSeats)석 + Pro \(flagshipManagedSeats)석 = \(totalCredits)크레딧"
-            : "Estimated cost: Flash \(fastManagedSeats) + Pro \(flagshipManagedSeats) = \(totalCredits) credits"
-    }
-}
-
 /// Unified controller plugged into EVERY seat (`Phantom K` and each police unit `D1..D4 / P1..P2`).
 /// Cleanly enforces the product boundary:
 /// - Free: `.human` + `.localAlgorithm(tier:)` (deterministic 6-tier offline `BOKKIAI` Lv.1~Lv.6 APEX)
@@ -103,12 +70,13 @@ public struct SeatCreditQuote: Sendable, Equatable {
 public enum SeatController: Codable, Sendable, Equatable, Hashable {
     case human(playerId: String)
     case localAlgorithm(tier: Int)
+    case mockDemo
     case llmAPI(config: LLMAgentSeatConfig)
     case externalAgent(endpoint: ExternalAgentEndpoint)
 
     public var isPaidAI: Bool {
         switch self {
-        case .human, .localAlgorithm: return false
+        case .human, .localAlgorithm, .mockDemo: return false
         case .llmAPI, .externalAgent: return true
         }
     }
@@ -126,14 +94,6 @@ public enum SeatController: Codable, Sendable, Equatable, Hashable {
         return nil
     }
 
-    public var managedCreditCost: Int {
-        switch self {
-        case .llmAPI(let cfg) where cfg.track == .managedCloud:
-            return cfg.managedTier.creditCostPerSeatMatch
-        default:
-            return 0
-        }
-    }
 }
 
 /// Complete seat roster for a match — supports:
@@ -157,37 +117,9 @@ public struct MatchSeatRoster: Codable, Sendable, Equatable {
         [fugitive] + policeSeats
     }
 
-    /// True if ANY seat connects to a real LLM API or external AI Agent (requires paid entitlement or trial credit).
+    /// True if ANY seat connects to a real LLM API or external AI Agent (requires paid entitlement).
     public var requiresPaidAIEntitlement: Bool {
         allSeats.contains(where: \.isPaidAI)
-    }
-
-    /// Transparent total managed cloud credits required for this roster (BYOK & local bots always cost 0).
-    public var managedCreditsRequired: Int {
-        allSeats.reduce(0) { $0 + $1.managedCreditCost }
-    }
-
-    /// Detailed pre-match per-seat credit quote (`ISSUE-028`).
-    public var creditQuote: SeatCreditQuote {
-        var fast = 0
-        var flagship = 0
-        var byok = 0
-        for seat in allSeats {
-            if case .llmAPI(let cfg) = seat {
-                switch cfg.track {
-                case .byok:
-                    byok += 1
-                case .managedCloud:
-                    if cfg.managedTier == .fast { fast += 1 } else { flagship += 1 }
-                }
-            }
-        }
-        return SeatCreditQuote(
-            fastManagedSeats: fast,
-            flagshipManagedSeats: flagship,
-            byokSeats: byok,
-            totalCredits: managedCreditsRequired
-        )
     }
 
     /// True when 0 human seats exist (AI vs AI Multi-Agent Spectator & Benchmark Showdown!).

@@ -1,0 +1,136 @@
+{
+  "id": "exp-01-sprint1-matrix-4d-120",
+  "isBaseline": false,
+  "createdAt": "2026-12-15T02:24:36.179Z",
+  "label": "EXP 01 · 4D 6×6 · 120g",
+  "mode": "matrix",
+  "preset": "4d",
+  "order": "fixed",
+  "games": 120,
+  "violations": 0,
+  "apexRows": [],
+  "matrix": [
+    {
+      "detLv": 1,
+      "wrByMrXLv": [
+        43.3,
+        9.2,
+        9.2,
+        10,
+        5.8,
+        4.2
+      ]
+    },
+    {
+      "detLv": 2,
+      "wrByMrXLv": [
+        90.8,
+        57.5,
+        35.8,
+        29.2,
+        23.3,
+        14.2
+      ]
+    },
+    {
+      "detLv": 3,
+      "wrByMrXLv": [
+        95,
+        65.8,
+        50.8,
+        45,
+        37.5,
+        24.2
+      ]
+    },
+    {
+      "detLv": 4,
+      "wrByMrXLv": [
+        95.8,
+        72.5,
+        54.2,
+        53.3,
+        40.8,
+        33.3
+      ]
+    },
+    {
+      "detLv": 5,
+      "wrByMrXLv": [
+        98.3,
+        79.2,
+        61.7,
+        48.3,
+        45,
+        27.5
+      ]
+    },
+    {
+      "detLv": 6,
+      "wrByMrXLv": [
+        98.3,
+        85.8,
+        80.8,
+        72.5,
+        59.2,
+        49.2
+      ]
+    }
+  ],
+  "diagonal": [
+    {
+      "lv": 1,
+      "detWR": 43.3,
+      "avgCap": 12.8,
+      "earlyLt8Pct": 5.8,
+      "nearMiss": 4.23,
+      "stuckAllPct": 0,
+      "stuckAnyPct": 59.2
+    },
+    {
+      "lv": 2,
+      "detWR": 57.5,
+      "avgCap": 13.6,
+      "earlyLt8Pct": 5,
+      "nearMiss": 6.55,
+      "stuckAllPct": 0,
+      "stuckAnyPct": 44.2
+    },
+    {
+      "lv": 3,
+      "detWR": 50.8,
+      "avgCap": 13.7,
+      "earlyLt8Pct": 6.7,
+      "nearMiss": 6.31,
+      "stuckAllPct": 0,
+      "stuckAnyPct": 50.8
+    },
+    {
+      "lv": 4,
+      "detWR": 53.3,
+      "avgCap": 12.9,
+      "earlyLt8Pct": 7.5,
+      "nearMiss": 4.97,
+      "stuckAllPct": 1.7,
+      "stuckAnyPct": 48.3
+    },
+    {
+      "lv": 5,
+      "detWR": 45,
+      "avgCap": 14.7,
+      "earlyLt8Pct": 3.3,
+      "nearMiss": 3.93,
+      "stuckAllPct": 2.5,
+      "stuckAnyPct": 60
+    },
+    {
+      "lv": 6,
+      "detWR": 49.2,
+      "avgCap": 14,
+      "earlyLt8Pct": 6.7,
+      "nearMiss": 4.56,
+      "stuckAllPct": 0.8,
+      "stuckAnyPct": 53.3
+    }
+  ]
+}

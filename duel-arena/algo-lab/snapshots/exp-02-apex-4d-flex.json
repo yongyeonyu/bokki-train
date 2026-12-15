@@ -1,0 +1,63 @@
+{
+  "id": "exp-02-apex-4d-flex",
+  "isBaseline": false,
+  "createdAt": "2026-12-15T02:40:32.088Z",
+  "label": "EXP 02 · 4D Free Coop · 120g",
+  "mode": "apex-bench",
+  "preset": "4d",
+  "order": "flex",
+  "games": 120,
+  "violations": 0,
+  "apexRows": [
+    {
+      "matchup": "Lv.5 Det vs Lv.5 MrX (Baseline)",
+      "detWR": 50.8,
+      "avgCap": 14.5,
+      "detMs": 0.09,
+      "mrxMs": 1.53,
+      "violations": 0
+    },
+    {
+      "matchup": "Lv.6 APEX Det vs Lv.5 MrX",
+      "detWR": 55.8,
+      "avgCap": 14.5,
+      "detMs": 0.12,
+      "mrxMs": 1.55,
+      "violations": 0
+    },
+    {
+      "matchup": "Lv.5 Det vs Lv.6 APEX MrX",
+      "detWR": 39.2,
+      "avgCap": 13.5,
+      "detMs": 0.08,
+      "mrxMs": 2.94,
+      "violations": 0
+    },
+    {
+      "matchup": "Lv.6 APEX Det vs Lv.6 APEX MrX",
+      "detWR": 45.8,
+      "avgCap": 14.6,
+      "detMs": 0.11,
+      "mrxMs": 2.87,
+      "violations": 0
+    },
+    {
+      "matchup": "Lv.6 APEX Det vs Lv.3 MrX",
+      "detWR": 75.8,
+      "avgCap": 14.9,
+      "detMs": 0.12,
+      "mrxMs": 0.09,
+      "violations": 0
+    },
+    {
+      "matchup": "Lv.3 Det vs Lv.6 APEX MrX",
+      "detWR": 30.8,
+      "avgCap": 13.7,
+      "detMs": 0.07,
+      "mrxMs": 3.01,
+      "violations": 0
+    }
+  ],
+  "matrix": [],
+  "diagonal": []
+}

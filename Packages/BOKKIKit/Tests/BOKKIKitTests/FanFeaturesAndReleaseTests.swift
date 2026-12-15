@@ -74,14 +74,14 @@ struct FanFeaturesAndReleaseTests {
         #expect(ReleasePhasePolicy.parseAcquisitionStatus("4000") == .verifiedBuild(4000, stage: .phase4Subscription))
 
         // Pending cold-boot flags retry cleanly instead of silently pretending verified!
-        let pending = ReleasePhasePolicy.resolve(context: UserPurchaseContext(originalBuildVersion: nil))
+        let pending = ReleasePhasePolicy.resolve(context: UserPurchaseContext(originalBuildVersion: nil, supporterEligibleBeforeCutoff: false))
         #expect(pending.requiresStoreVerificationRetry)
         #expect(!pending.isStage3PaidAppOwner)
 
         // Price-flip boundary rescue (`ISSUE-007`): build 2999 purchased PAID after price flip gets rescued via ledger override!
         let rescued2999 = ReleasePhasePolicy.resolve(context: UserPurchaseContext(
             originalBuildVersion: "2999",
-            verifiedPaidAppLedgerOverride: true
+            verifiedPaidAppLedgerOverride: true, supporterEligibleBeforeCutoff: false
         ))
         #expect(rescued2999.isStage3PaidAppOwner)
         #expect(rescued2999.permanentlyOwnedOfflineCityIds == ["kr-daegu", "kr-busan"])
@@ -91,7 +91,7 @@ struct FanFeaturesAndReleaseTests {
         // 2. Stage 2 Early Supporter (Build "2010") who bought Busan + BYOK -> Brain Lab FREE + 30d server pass
         let stage2Supporter = ReleasePhasePolicy.resolve(context: UserPurchaseContext(
             originalBuildVersion: "2010",
-            ownedNonConsumableSKUs: [ProductSKU.cityBusan, ProductSKU.aiBYOKConnector]
+            ownedNonConsumableSKUs: [ProductSKU.cityBusan, ProductSKU.aiBYOKConnector], supporterEligibleBeforeCutoff: true
         ))
         #expect(stage2Supporter.isEarlySupporter)
         #expect(stage2Supporter.permanentlyOwnedBrainLab)
@@ -100,7 +100,7 @@ struct FanFeaturesAndReleaseTests {
         // 3. Stage 2 Busan-Only buyer -> eligible for Brain Lab Upgrade (₩2,200), NOT early supporter (0 comp days!)
         let busanOnly = ReleasePhasePolicy.resolve(context: UserPurchaseContext(
             originalBuildVersion: "2050",
-            ownedNonConsumableSKUs: [ProductSKU.cityBusan]
+            ownedNonConsumableSKUs: [ProductSKU.cityBusan], supporterEligibleBeforeCutoff: false
         ))
         #expect(!busanOnly.permanentlyOwnedBrainLab)
         #expect(busanOnly.eligibleForBrainLabUpgradeDiscount)
@@ -109,7 +109,7 @@ struct FanFeaturesAndReleaseTests {
         // 4. ISSUE-008: Stage 4 (4000+) user restoring Busan + BrainLabUpgrade -> permanent Brain Lab, 0 rebuy CTA, 0 comp days!
         let stage4BrainUpgrade = ReleasePhasePolicy.resolve(context: UserPurchaseContext(
             originalBuildVersion: "4005",
-            ownedNonConsumableSKUs: [ProductSKU.cityBusan, ProductSKU.brainLabUpgrade]
+            ownedNonConsumableSKUs: [ProductSKU.cityBusan, ProductSKU.brainLabUpgrade], supporterEligibleBeforeCutoff: false
         ))
         #expect(stage4BrainUpgrade.permanentlyOwnedBrainLab)
         #expect(!stage4BrainUpgrade.eligibleForBrainLabUpgradeDiscount)
@@ -119,7 +119,7 @@ struct FanFeaturesAndReleaseTests {
         // 5. ISSUE-008: Stage 3 (3000) buyer restoring AllKoreaUpgrade -> ALL cities permanent, 0 rebuy CTA, 90d pass!
         let stage3AllKoreaUp = ReleasePhasePolicy.resolve(context: UserPurchaseContext(
             originalBuildVersion: "3000",
-            ownedNonConsumableSKUs: [ProductSKU.passAllKoreaUpgrade]
+            ownedNonConsumableSKUs: [ProductSKU.passAllKoreaUpgrade], supporterEligibleBeforeCutoff: false
         ))
         #expect(stage3AllKoreaUp.permanentlyOwnedOfflineCityIds == ProductSKU.allNationalCityIds)
         #expect(!stage3AllKoreaUp.eligibleForAllKoreaUpgradeDiscount)
@@ -128,7 +128,7 @@ struct FanFeaturesAndReleaseTests {
         // 6. ISSUE-027: Stage 4 Subscriber -> temporary subscription unlocks playable cities WITHOUT polluting permanent ownership!
         let stage4Sub = ReleasePhasePolicy.resolve(context: UserPurchaseContext(
             originalBuildVersion: "4000",
-            isOnlinePassActive: true
+            isOnlinePassActive: true, supporterEligibleBeforeCutoff: false
         ))
         #expect(stage4Sub.permanentlyOwnedOfflineCityIds == ["kr-daegu"])
         #expect(stage4Sub.unlockedOfflineCityIds == ProductSKU.allNationalCityIds)
@@ -139,7 +139,7 @@ struct FanFeaturesAndReleaseTests {
         // 7. ISSUE-027: Stage 4 late Busan-only buyer NEVER receives 30-day supporter bonus!
         let stage4LateBusan = ReleasePhasePolicy.resolve(context: UserPurchaseContext(
             originalBuildVersion: "4020",
-            ownedNonConsumableSKUs: [ProductSKU.cityBusan]
+            ownedNonConsumableSKUs: [ProductSKU.cityBusan], supporterEligibleBeforeCutoff: false
         ))
         #expect(stage4LateBusan.complimentaryOnlinePassDays == 0)
         #expect(!stage4LateBusan.isEarlySupporter)

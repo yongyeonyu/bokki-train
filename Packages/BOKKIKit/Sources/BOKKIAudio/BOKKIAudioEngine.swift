@@ -84,6 +84,7 @@ public final class BOKKIAudioEngine {
     private let musicSubmix = AVAudioMixerNode()
     private let curtainEQ = AVAudioUnitEQ(numberOfBands: 1)
     private let sfxPlayers: [AVAudioPlayerNode] = (0..<8).map { _ in AVAudioPlayerNode() }
+    private let sfxFormat = AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 2)!
 
     private var sfxBuffers: [BOKKISFX: AVAudioPCMBuffer] = [:]
     private var nextSFXChannel = 0
@@ -134,7 +135,7 @@ public final class BOKKIAudioEngine {
 
         for player in sfxPlayers {
             engine.attach(player)
-            engine.connect(player, to: mainMixer, format: nil)
+            engine.connect(player, to: mainMixer, format: sfxFormat)
         }
         applyMixLevels()
     }
@@ -254,9 +255,12 @@ public final class BOKKIAudioEngine {
     public func playSFX(_ sfx: BOKKISFX) {
         guard settings.sfxVolume > 0.001 else { return }
         if !isStarted { configureSessionAndStart() }
-        guard isStarted, let buffer = sfxBuffers[sfx] else { return }
+        guard isStarted, engine.isRunning, let buffer = sfxBuffers[sfx], buffer.frameLength > 0 else { return }
 
         let player = sfxPlayers[nextSFXChannel % sfxPlayers.count]
+        let outFmt = player.outputFormat(forBus: 0)
+        guard buffer.format.channelCount == outFmt.channelCount,
+              abs(buffer.format.sampleRate - outFmt.sampleRate) < 1.0 else { return }
         nextSFXChannel += 1
         player.stop()
         player.volume = settings.sfxVolume
@@ -276,16 +280,45 @@ public final class BOKKIAudioEngine {
     private func preloadCoreSFXAsync() {
         guard !isPreloadingSFX else { return }
         isPreloadingSFX = true
+        let targetFormat = sfxFormat
         Task.detached(priority: .utility) {
             var loaded: [BOKKISFX: AVAudioPCMBuffer] = [:]
             for sfx in BOKKISFX.allCases {
                 guard let url = sfx.resourceURL(),
                       let file = try? AVAudioFile(forReading: url),
-                      let buf = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)) else {
+                      let srcBuf = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)) else {
                     continue
                 }
-                try? file.read(into: buf)
-                loaded[sfx] = buf
+                do {
+                    try file.read(into: srcBuf)
+                } catch {
+                    continue
+                }
+                guard srcBuf.frameLength > 0 else { continue }
+                if srcBuf.format.channelCount == targetFormat.channelCount &&
+                    abs(srcBuf.format.sampleRate - targetFormat.sampleRate) < 1.0 &&
+                    srcBuf.format.commonFormat == targetFormat.commonFormat &&
+                    srcBuf.format.isInterleaved == targetFormat.isInterleaved {
+                    loaded[sfx] = srcBuf
+                } else if let converter = AVAudioConverter(from: srcBuf.format, to: targetFormat) {
+                    let ratio = targetFormat.sampleRate / max(1.0, srcBuf.format.sampleRate)
+                    let outCap = AVAudioFrameCount(ceil(Double(srcBuf.frameLength) * ratio)) + 64
+                    guard let outBuf = AVAudioPCMBuffer(pcmFormat: targetFormat, frameCapacity: outCap) else { continue }
+                    var didProvide = false
+                    var convErr: NSError?
+                    converter.convert(to: outBuf, error: &convErr) { _, outStatus in
+                        if didProvide {
+                            outStatus.pointee = .endOfStream
+                            return nil
+                        }
+                        didProvide = true
+                        outStatus.pointee = .haveData
+                        return srcBuf
+                    }
+                    if convErr == nil && outBuf.frameLength > 0 {
+                        loaded[sfx] = outBuf
+                    }
+                }
             }
             await MainActor.run { [loaded] in
                 for (k, v) in loaded { self.sfxBuffers[k] = v }

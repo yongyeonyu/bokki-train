@@ -19,6 +19,17 @@ TARGET_FILES = [
     "Packages/BOKKIKit/Sources/BOKKICore/AIStrategyMemory.swift",
     "preview/bokki-ui-ux-wireframe.html",
     "preview/bokki-train-playable.html",
+    "BOKKIApp/Info.plist",
+    "BOKKIApp/Sources/BOKKIApp.swift",
+    "BOKKIApp/Sources/Theme/PixelNoirTheme.swift",
+    "BOKKIApp/Sources/Theme/L10n.swift",
+    "BOKKIApp/Sources/Engine/GameSessionViewModel.swift",
+    "BOKKIApp/Sources/Map/DaeguNoirMapScene.swift",
+    "BOKKIApp/Sources/Views/HomeView.swift",
+    "BOKKIApp/Sources/Views/ScenarioSelectView.swift",
+    "BOKKIApp/Sources/Views/MatchView.swift",
+    "BOKKIApp/Sources/Views/InspectorPanels.swift",
+    "BOKKIApp/Sources/Views/AudioSettingsSheet.swift",
 ]
 
 # Forbidden legacy IP terms (EN case-insensitive + KO exact)

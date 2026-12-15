@@ -4,10 +4,11 @@ import BOKKICore
 import BOKKIDeduction
 import BOKKIAI
 
-/// BOKKI Train Live Playtest & 5x5 Difficulty Matrix Benchmark CLI (`bokki-playtest`)
+/// BOKKI Train Live Playtest & 6x6 Difficulty Matrix Benchmark CLI (`bokki-playtest`)
+/// Add --holdout to matrix or apex-bench for the independent 90000 + 41g series.
 /// Usage:
-///   bokki-playtest matrix [--games 40] [--preset 4d|5d|2p] [--order fixed|flex]
-///   bokki-playtest watch  [--det 3] [--mrx 3] [--seed 42] [--preset 4d|5d|2p]
+///   bokki-playtest matrix [--games 40] [--preset 4d|5d|2p|2p-b|2p-classic|2p-ab] [--order fixed|flex]
+///   bokki-playtest watch  [--det 3] [--mrx 3] [--seed 42] [--preset 4d|5d|2p|2p-b|2p-classic|2p-ab]
 @main
 struct BOKKIPlaytestCLI {
     static func main() throws {
@@ -28,7 +29,11 @@ struct BOKKIPlaytestCLI {
         let orderStr = argValue("--order", default: "fixed")
         let turnOrder: DetectiveTurnOrder = (orderStr == "flex") ? .freeCooperative : .fixed1983
 
+        let holdout = args.contains("--holdout")
+        if holdout && mode != "terrain-bench" { print("Independent seeds: 90000 + 41g") }
         switch mode {
+        case "terrain-bench":
+            try terrainBenchmark(base: graph, games: Int(argValue("--games",default:"120")) ?? 120, holdout:holdout, tier: Int(argValue("--det", default:"5")) ?? 5)
         case "watch":
             let detLv = DifficultyLevel(rawValue: Int(argValue("--det", default: "3")) ?? 3) ?? .chiefInspector
             let mrxLv = DifficultyLevel(rawValue: Int(argValue("--mrx", default: "3")) ?? 3) ?? .chiefInspector
@@ -37,11 +42,11 @@ struct BOKKIPlaytestCLI {
 
         case "apex-bench":
             let games = Int(argValue("--games", default: "60")) ?? 60
-            try runApexBenchmark(fast: fast, games: games, preset: preset, turnOrder: turnOrder)
+            try runApexBenchmark(fast: fast, games: games, preset: preset, turnOrder: turnOrder, holdout: holdout)
 
         default:
             let games = Int(argValue("--games", default: "40")) ?? 40
-            try runMatrix(fast: fast, gamesPerCell: games, preset: preset, turnOrder: turnOrder)
+            try runMatrix(fast: fast, gamesPerCell: games, preset: preset, turnOrder: turnOrder, holdout: holdout)
         }
     }
 
@@ -156,13 +161,11 @@ struct BOKKIPlaytestCLI {
 
             case .policeFlexibleTurn:
                 let movable = Classic1983RuleSet.movablePoliceUnitIndices(graph: fast.graph, state: state.pub)
-                guard let uIdx = movable.first else {
-                    fatalError("policeFlexibleTurn entered with 0 movable units")
-                }
                 let t0 = ContinuousClock.now
-                guard let mv = DetectiveAISolver.selectMove(fast: fast, publicState: state.pub, unitIndex: uIdx, profile: detProfile, rng: &rng) else {
-                    fatalError("No legal flexible move")
-                }
+                guard let mv = DetectiveAISolver.selectBestFlexibleMove(
+                    fast: fast, publicState: state.pub, movableIndices: movable, profile: detProfile, rng: &rng
+                ) else { fatalError("No legal flexible move") }
+                let uIdx = mv.unitIndex
                 let dt = t0.duration(to: .now)
                 stats.totalDetDecisionMs += Double(dt.components.seconds) * 1000.0 + Double(dt.components.attoseconds) / 1e15
                 stats.detDecisions += 1
@@ -200,6 +203,7 @@ struct BOKKIPlaytestCLI {
 
         if case .finished(let winner) = state.pub.phase {
             switch winner {
+            case .waypointMissed: stats.detWins += 1
             case .detectivesCaptured:
                 stats.detWins += 1
                 stats.captured += 1
@@ -218,7 +222,7 @@ struct BOKKIPlaytestCLI {
         }
     }
 
-    static func runApexBenchmark(fast: FastCityGraph, games: Int, preset: String, turnOrder: DetectiveTurnOrder) throws {
+    static func runApexBenchmark(fast: FastCityGraph, games: Int, preset: String, turnOrder: DetectiveTurnOrder, holdout: Bool) throws {
         print("==========================================================================")
         print("  BOKKI TRAIN — Lv.6 APEX vs Lv.5 GRANDMASTER BENCHMARK (\(games) games/matchup)")
         print("==========================================================================")
@@ -235,7 +239,7 @@ struct BOKKIPlaytestCLI {
             let dProf = DetectiveAIProfile.default(for: dLv)
             let xProf = MrXAIProfile.default(for: xLv)
             for g in 0..<games {
-                let cfg = try makeConfig(preset: preset, turnOrder: turnOrder, seed: UInt64(50_000 + g * 53))
+                let cfg = try makeConfig(preset: preset, turnOrder: turnOrder, seed: UInt64(holdout ? 90_000 + g * 41 : 50_000 + g * 53))
                 try simulateOneGame(fast: fast, detProfile: dProf, mrxProfile: xProf, config: cfg, stats: &st)
             }
             let wr = Double(st.detWins) / Double(max(1, st.games)) * 100.0
@@ -249,7 +253,7 @@ struct BOKKIPlaytestCLI {
         }
     }
 
-    static func runMatrix(fast: FastCityGraph, gamesPerCell: Int, preset: String, turnOrder: DetectiveTurnOrder) throws {
+    static func runMatrix(fast: FastCityGraph, gamesPerCell: Int, preset: String, turnOrder: DetectiveTurnOrder, holdout: Bool) throws {
         let levels = DifficultyLevel.allCases
         let n = levels.count
         print("==========================================================================")
@@ -269,7 +273,7 @@ struct BOKKIPlaytestCLI {
                 let xProf = MrXAIProfile.default(for: mrxLv)
                 for g in 0..<gamesPerCell {
                     // Identical seed across all 6x6 cells for unbiased pairwise tier comparison (`ISSUE-014`)!
-                    let seed = UInt64(10000 + g * 37)
+                    let seed = UInt64(holdout ? 90_000 + g * 41 : 10000 + g * 37)
                     let cfg = try makeConfig(preset: preset, turnOrder: turnOrder, seed: seed)
                     try simulateOneGame(fast: fast, detProfile: dProf, mrxProfile: xProf, config: cfg, stats: &st)
                 }
@@ -352,8 +356,11 @@ struct BOKKIPlaytestCLI {
                 print("        | \(unit.id) \(name(unit.node)) -> \(name(mv.toNode)) [\(mv.transport.rawValue)] (dToX=\(minD))\(closeTag)")
 
             case .policeFlexibleTurn:
-                let uIdx = Classic1983RuleSet.movablePoliceUnitIndices(graph: fast.graph, state: state.pub)[0]
-                let mv = DetectiveAISolver.selectMove(fast: fast, publicState: state.pub, unitIndex: uIdx, profile: dProf, rng: &rng)!
+                let movable = Classic1983RuleSet.movablePoliceUnitIndices(graph: fast.graph, state: state.pub)
+                guard let mv = DetectiveAISolver.selectBestFlexibleMove(
+                    fast: fast, publicState: state.pub, movableIndices: movable, profile: dProf, rng: &rng
+                ) else { fatalError("No legal flexible move") }
+                let uIdx = mv.unitIndex
                 let unit = state.pub.policeUnits[uIdx]
                 state = try Classic1983RuleSet.applyPoliceMove(graph: fast.graph, state: state, command: mv)
                 let minD = fast.policeDistance(mv.toNode, state.secret.currentNode)
@@ -366,5 +373,95 @@ struct BOKKIPlaytestCLI {
 
         let nms = DeductionEngine.detectNearMissMoments(graph: fast.graph, fullState: state)
         print("=== RESULT: \(state.pub.phase) at Slot \(state.pub.slot) | Near-Misses: \(nms.count) | Mr.X Wallet Left: T:\(state.pub.mrXWallet.taxi) B:\(state.pub.mrXWallet.bus) M:\(state.pub.mrXWallet.subway) Blk:\(state.pub.mrXWallet.black) 2x:\(state.pub.mrXWallet.doubleMove) ===")
+    }
+}
+
+extension BOKKIPlaytestCLI {
+    static func terrainBenchmark(base: CityGraph, games: Int, holdout: Bool, tier: Int) throws {
+        guard games > 0, let level = DifficultyLevel(rawValue:tier) else { throw RuleError.invalidPhase }
+        let detector = DetectiveAIProfile.default(for:level)
+        let phantom = MrXAIProfile.default(for:.grandmaster)
+        typealias Trial = (Int,Int,Int,TransportType,TransportType,Bool)
+        let trials: [Trial] = [
+            (13,4,1,.taxi,.bus,true), (9,4,1,.taxi,.bus,true), (13,3,1,.taxi,.bus,true),
+            (13,4,2,.taxi,.bus,true), (13,4,1,.subway,.bus,true), (13,4,1,.taxi,.subway,true),
+            (13,4,1,.taxi,.bus,false), (9,5,2,.subway,.subway,false)
+        ]
+        print("daeguCustom 4D fixed D\(tier) K5 n=\(games) | wins arrests meanArrest stuck missed surrounded encounters trails markets expressOpen cable underground earlyStuck")
+        for (night,limit,ice,tunnel,cable,expose) in trials {
+            let terrain = TerrainTrial(nightStart:night,mountainLimit:limit,iceDelay:ice,underground:tunnel,cable:cable,exposeExpress:expose)
+            let graph = try terrain.graph(from:base)
+            let fast = FastCityGraph(graph:graph)
+            let blocks = [0,1].map { FastCityGraph(graph:terrain.microGraph(zone:$0)) }
+            var captures = 0, stuck = 0, misses = 0, surrounded = 0, turns = 0, encounters = 0
+            var early = 0, trails = 0, markets = 0, express = 0, rides = 0, tunnels = 0
+            for g in 0..<games {
+                let seed = UInt64(holdout ? 190000+41*g : 130000+37*g)
+                let cfg = GameConfig.daeguCustom(terrain:terrain,seed:seed)
+                var state = try Classic1983RuleSet.newGame(graph:graph,config:cfg)
+                var rng = SeededGenerator(seed:seed &* 6364136223846793005 &+ 1442695040888963407)
+                func totals(_ pub: PublicGameState) -> [Int] {
+                    TicketType.allCases.map { Classic1983RuleSet.totalSystemTickets(state:pub,ticket:$0) }
+                        + [Classic1983RuleSet.totalSystemDoubleMoves(state:pub)]
+                }
+                let initial = totals(state.pub)
+                for _ in 0..<400 {
+                    if state.pub.isFinished && state.encounter == nil { break }
+                    let active = Classic1983RuleSet.scopedBoard(state)
+                    let board: FastCityGraph
+                    if case .micro(let parent,_,_,_) = state.activeScope { board = blocks[parent == 6 ? 0 : 1] }
+                    else { board = fast }
+                    let micro = state.encounter != nil
+                    if active.pub.phase == .mrXTurn && Classic1983RuleSet.legalMrXMoves(graph:board.graph,state:active).isEmpty {
+                        throw RuleError.illegalDestination
+                    }
+                    let source: Int
+                    let destination: Int
+                    switch active.pub.phase {
+                    case .mrXTurn,.mrXDoubleMoveSecondStep:
+                        guard let move = MrXAISolver.selectMove(fast:board,state:active,profile:phantom,rng:&rng) else {
+                            throw RuleError.invalidPhase
+                        }
+                        source = active.secret.currentNode
+                        destination = move.toNode
+                        if !micro && move.actualTransport == .corridor && [1,4,6].contains(source) { tunnels += 1 }
+                        if !micro && move.activateDoubleMove && [6,39,80].contains(destination) { express += 1 }
+                        state = try micro ? Classic1983RuleSet.applyEncounter(.phantom(move),state:state,macro:graph)
+                            : Classic1983RuleSet.applyMrXMove(graph:graph,state:state,command:move)
+                    case .policeTurn(let i):
+                        guard let move = DetectiveAISolver.selectMove(fast:board,publicState:active.pub,unitIndex:i,profile:detector,rng:&rng) else { throw RuleError.invalidPhase }
+                        source = active.pub.policeUnits[i].node
+                        destination = move.toNode
+                        state = try micro ? Classic1983RuleSet.applyEncounter(.police(move),state:state,macro:graph)
+                            : Classic1983RuleSet.applyPoliceMove(graph:graph,state:state,command:move)
+                    default: throw RuleError.invalidPhase
+                    }
+                    if !micro {
+                        if state.encounter != nil { encounters += 1 }
+                        if TerrainTrial.mountains.contains(destination) { trails += 1 }
+                        if destination == 112 { markets += 1 }
+                        let pair = Set([source,destination])
+                        if pair == [94,108] || pair == [98,102] { rides += 1 }
+                        if pair == [4,7] { tunnels += 1 }
+                    } else if Set([source,destination]) == [1,5] {
+                        if board.graph.pack.cityId == "dongseongro-8" { tunnels += 1 } else { rides += 1 }
+                    }
+                    precondition(totals(state.pub) == initial)
+                    if !state.pub.isFinished {
+                        let b = FastBeliefState.build(fast:fast,publicState:state.pub,evasionBeta:0.6)
+                        precondition(b.candidates.contains(state.secret.currentNode))
+                    }
+                }
+                guard case .finished(let winner) = state.pub.phase else { throw RuleError.invalidPhase }
+                switch winner {
+                case .detectivesCaptured: captures += 1; turns += state.pub.slot
+                case .detectivesSurroundedMrX: surrounded += 1
+                case .waypointMissed: misses += 1
+                case .mrXAllPoliceStuck: stuck += 1; if state.pub.slot < 24 { early += 1 }
+                case .mrXSurvived24Slots: break
+                }
+            }
+            print(terrain.key,captures+misses+surrounded,captures,String(format:"%.2f",Double(turns)/Double(max(1,captures))),stuck,misses,surrounded,encounters,trails,markets,express,rides,tunnels,early)
+        }
     }
 }

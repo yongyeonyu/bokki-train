@@ -146,8 +146,11 @@ public enum MrXAISolver {
         // (APEX also counter-simulates top 2x Double-Move pairs + checks Ply-3 escape survival!)
         if profile.lookaheadAgainstDet && state.pub.phase == .mrXTurn && scored.count > 1 {
             scored.sort { $0.1 > $1.1 }
-            let topK = min(profile.useApexDeepCounter ? 10 : 6, scored.count)
-            let simDetLevel: DifficultyLevel = profile.useApexDeepCounter
+            // Increase the counter-search budget by tier.
+            let width = profile.level == .superintendent ? 3 : (profile.useApexDeepCounter ? 10 : 6)
+            let topK = min(width, scored.count)
+            let patrolSearch = state.pub.patrolVariant != nil && profile.level >= .grandmaster
+            let simDetLevel: DifficultyLevel = patrolSearch ? profile.level : profile.useApexDeepCounter
                 ? .grandmaster
                 : (profile.level == .grandmaster ? .superintendent : .chiefInspector)
             let simDetProfile = DetectiveAIProfile.default(for: simDetLevel)
@@ -185,7 +188,7 @@ public enum MrXAISolver {
                 var simState = afterX
                 var simRng = SeededGenerator(seed: UInt64(state.pub.slot * 997 + candMove.toNode * 31 + 17))
                 var safety = 0
-                while !simState.pub.isFinished && safety < 8 {
+                while simState.encounter == nil && !simState.pub.isFinished && safety < 8 {
                     safety += 1
                     switch simState.pub.phase {
                     case .policeTurn(let uIdx):
@@ -196,8 +199,7 @@ public enum MrXAISolver {
                         }
                         simState = nextS
                     case .policeFlexibleTurn(let remaining):
-                        guard let uIdx = remaining.first,
-                              let pMv = DetectiveAISolver.selectMove(fast: fast, publicState: simState.pub, unitIndex: uIdx, profile: simDetProfile, rng: &simRng),
+                        guard let pMv = DetectiveAISolver.selectBestFlexibleMove(fast: fast, publicState: simState.pub, movableIndices: remaining, profile: simDetProfile, rng: &simRng),
                               let nextS = try? Classic1983RuleSet.applyPoliceMove(graph: fast.graph, state: simState, command: pMv) else {
                             safety = 99
                             continue
@@ -209,7 +211,7 @@ public enum MrXAISolver {
                 }
 
                 var counterDelta: Float = 0
-                if simState.pub.phase == .finished(winner: .detectivesCaptured) || simState.pub.phase == .finished(winner: .detectivesSurroundedMrX) {
+                if simState.pub.phase == .finished(winner: .waypointMissed) || simState.pub.phase == .finished(winner: .detectivesCaptured) || simState.pub.phase == .finished(winner: .detectivesSurroundedMrX) {
                     counterDelta = profile.useApexDeepCounter ? -90.0 : -45.0
                 } else if simState.pub.phase == .finished(winner: .mrXSurvived24Slots) || simState.pub.phase == .finished(winner: .mrXAllPoliceStuck) {
                     counterDelta = 90.0 // Simulated survival wins outright!
@@ -277,6 +279,7 @@ public enum MrXAISolver {
         isPartOfDoubleSecondStep: Bool
     ) -> Float {
         let toNode = move.toNode
+        let isReveal = isReveal || state.pub.terrain?.reveals(toNode,express:false) == true
         let (d1, d2) = fast.twoClosestPoliceDistances(from: toNode, to: policeNodes)
         let threats = countImmediatePoliceThreats(fast: fast, publicState: state.pub, node: toNode)
 
@@ -405,6 +408,25 @@ public enum MrXAISolver {
             }
         }
 
+        // Unlimited surface travel makes uncontested onward exits especially valuable.
+        if state.pub.patrolVariant != nil && profile.level >= .grandmaster && threats == 0 {
+            var free = 0
+            nextExitsMask.forEach { v in
+                if countImmediatePoliceThreats(fast: fast, publicState: state.pub, node: v) == 0 { free += 1 }
+            }
+            preRevealBonus += 6 * log2(Float(1 + free))
+        }
+        if let target = state.secret.waypoint, state.secret.waypointCleared == false,
+           threats == 0, safeExits > 0 {
+            // Prefer safe progress, never replace the selected move outside the solver.
+            if toNode == target {
+                preRevealBonus += 18
+            } else if nextSlot >= 8 && d1 > 2 {
+                let gain = fast.policeDistance(state.secret.currentNode,target) - fast.policeDistance(toNode,target)
+                let urgency = Float(nextSlot - 7) * 0.85
+                preRevealBonus += Float(max(-1,min(1,gain))) * urgency * (isReveal ? 0.5 : 1)
+            }
+        }
         _ = isPartOfDoubleSecondStep
         return profile.wSafety * safetyScore
             + profile.wMobility * mobilityScore

@@ -385,7 +385,8 @@
       <select id="selPreset" title="Rule Preset">
         <option value="4d">4D (4 Detectives)</option>
         <option value="5d">5D (5 Detectives)</option>
-        <option value="2p">2P (3D + 2 Patrols)</option>
+        <option value="2p">2P Patrol A (3D+2P · 🚇금지)</option>
+        <option value="2p-classic">2P Classic (3D+2P · 기존)</option>
       </select>
       <select id="selOrder" title="Turn Order">
         <option value="free">Free Coop</option>
@@ -567,12 +568,20 @@
           </div>
           <div class="row">
             <select id="labPreset">
-              <option value="4d">4D</option><option value="5d">5D</option><option value="2p">2P Patrol</option>
+              <option value="4d">4D</option>
+              <option value="5d">5D</option>
+              <option value="2p">2P A (순찰 🚇금지)</option>
+              <option value="2p-b">2P B (암행 5장)</option>
+              <option value="2p-classic">2P 기존</option>
             </select>
             <select id="labOrder">
               <option value="fixed">Fixed</option><option value="flex">Free Coop</option>
             </select>
             <button id="btnRunSwiftWatch" class="primary">▶ Swift 리플레이 불러오기</button>
+          </div>
+          <div class="row">
+            <button id="btnDiag1983" style="font-size:11px">🔍 1983 (F12·22·54)</button>
+            <button id="btnDiag10037" style="font-size:11px">🔍 10037 (F34·36·80)</button>
           </div>
           <div class="row" style="justify-content:space-between">
             <div class="row">
@@ -1118,7 +1127,9 @@
               : "";
           const ticketStr =
             u.role === "patrol"
-              ? "∞ Patrol (No Transfer)"
+              ? pub.patrolVariant === "surfaceOnly" || u.wallet.subway === 0
+                ? "∞ 🚕🚌 · <span style=\"color:#fbbf24\">🚇금지</span> (순찰대)"
+                : "∞ 🚕🚌🚇 Patrol (기존)"
               : `🚕${u.wallet.taxi} 🚌${u.wallet.bus} 🚇${u.wallet.subway}${subWarn}`;
           return `<div class="unit-box ${isMov ? "movable" : ""}" onclick="focusNode(${u.node})" style="cursor:pointer">
             <div class="unit-head">
@@ -1379,14 +1390,21 @@
         .map((u) => {
           const nm = nodesById.get(u.node)?.nameKo || `#${u.node}`;
           const sw = u.role === "detective" && u.wallet.subway <= 1 ? ` <b style="color:#f43f5e">⚠️S${u.wallet.subway}</b>` : "";
-          const ts = u.role === "patrol" ? "∞ Patrol" : `🚕${u.wallet.taxi} 🚌${u.wallet.bus} 🚇${u.wallet.subway}${sw}`;
+          const ts =
+            u.role === "patrol"
+              ? u.wallet.subway === 0
+                ? "∞ 🚕🚌 · <b style=\"color:#fbbf24\">🚇금지</b>"
+                : "∞ 🚕🚌🚇 Patrol"
+              : `🚕${u.wallet.taxi} 🚌${u.wallet.bus} 🚇${u.wallet.subway}${sw}`;
           return `<div class="unit-box"><div class="unit-head"><span><span class="dot" style="background:${u.color}"></span>${u.id}</span><span>#${u.node} ${nm}</span></div><div class="tickets">${ts}</div></div>`;
         })
         .join("");
       drawMap();
     }
 
-    document.getElementById("btnRunSwiftWatch").onclick = async () => {
+    document.getElementById("btnRunSwiftWatch").onclick = () => loadSwiftReplay();
+
+    async function loadSwiftReplay(jumpFrame = 0) {
       stopLabPlay();
       document.getElementById("labReplayResult").textContent = "실행 중...";
       try {
@@ -1397,7 +1415,7 @@
           order: document.getElementById("labOrder").value,
           seed: Number(document.getElementById("labSeed").value || 1983),
         });
-        labFrameIdx = 0;
+        labFrameIdx = Math.min(Math.max(0, jumpFrame), Math.max(0, swiftReplay.frames.length - 1));
         const winKo = {
           detectivesCaptured: "수사대 검거 승",
           detectivesSurroundedMrX: "수사대 포위 승",
@@ -1412,6 +1430,23 @@
         document.getElementById("labReplayResult").textContent = "오류";
         showToast(e.message);
       }
+    }
+
+    document.getElementById("btnDiag1983").onclick = () => {
+      document.getElementById("labDetLv").value = "5";
+      document.getElementById("labMrxLv").value = "5";
+      document.getElementById("labPreset").value = "4d";
+      document.getElementById("labOrder").value = "fixed";
+      document.getElementById("labSeed").value = "1983";
+      loadSwiftReplay(22);
+    };
+    document.getElementById("btnDiag10037").onclick = () => {
+      document.getElementById("labDetLv").value = "5";
+      document.getElementById("labMrxLv").value = "5";
+      document.getElementById("labPreset").value = "4d";
+      document.getElementById("labOrder").value = "fixed";
+      document.getElementById("labSeed").value = "10037";
+      loadSwiftReplay(34);
     };
 
     document.getElementById("labScrubber").oninput = (e) => {
@@ -1499,11 +1534,15 @@
         bSel.innerHTML = optHtml;
         cSel.innerHTML = optHtml;
         if (prevC && snaps.some((s) => s.id === prevC)) cSel.value = prevC;
-        else if (snaps.length >= 1) cSel.value = snaps[0].id;
+        else {
+          const latestExp = snaps.find((s) => !s.isBaseline && s.mode === "matrix" && s.games === 40) || snaps.find((s) => !s.isBaseline) || snaps[0];
+          if (latestExp) cSel.value = latestExp.id;
+        }
         if (prevB && snaps.some((s) => s.id === prevB)) bSel.value = prevB;
         else {
           const curComp = snaps.find((s) => s.id === cSel.value);
-          const matchingBase = snaps.find((s) => s.isBaseline && s.mode === curComp?.mode && s.preset === curComp?.preset);
+          const matchingBase = snaps.find((s) => s.isBaseline && s.mode === curComp?.mode && s.preset === curComp?.preset && s.order === curComp?.order)
+            || snaps.find((s) => s.isBaseline && s.mode === curComp?.mode && s.preset === curComp?.preset);
           if (matchingBase) bSel.value = matchingBase.id;
         }
         renderLabDiff();

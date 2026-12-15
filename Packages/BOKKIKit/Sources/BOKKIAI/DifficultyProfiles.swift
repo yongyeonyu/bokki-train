@@ -141,7 +141,7 @@ public struct DetectiveAIProfile: Sendable, Equatable {
         case .rookie:
             return .init(
                 level: .rookie, usesExactBelief: false, evasionBeta: 0.0,
-                jointCoordinationPasses: 0, lookaheadDepth: 1, softmaxTemp: 1.10,
+                jointCoordinationPasses: 0, lookaheadDepth: 1, softmaxTemp: 0.95,
                 wCapture: 4.0, wEIG: 0.0, wProximity: 0.85, wHub: 0.0, wCutSet: 0.0,
                 wClump: 0.05, wTicket: 0.55, earlySubwayMultiplier: 1.0,
                 hardStuckVeto: true, avoidRedundantSubway: true, useApexJointBeam: false
@@ -149,7 +149,7 @@ public struct DetectiveAIProfile: Sendable, Equatable {
         case .inspector:
             return .init(
                 level: .inspector, usesExactBelief: true, evasionBeta: 0.0,
-                jointCoordinationPasses: 1, lookaheadDepth: 1, softmaxTemp: 0.42,
+                jointCoordinationPasses: 1, lookaheadDepth: 1, softmaxTemp: 0.40,
                 wCapture: 8.5, wEIG: 0.65, wProximity: 1.35, wHub: 0.25, wCutSet: 0.30,
                 wClump: 0.35, wTicket: 0.65, earlySubwayMultiplier: 1.15,
                 hardStuckVeto: true, avoidRedundantSubway: true, useApexJointBeam: false
@@ -157,7 +157,7 @@ public struct DetectiveAIProfile: Sendable, Equatable {
         case .chiefInspector:
             return .init(
                 level: .chiefInspector, usesExactBelief: true, evasionBeta: 0.55,
-                jointCoordinationPasses: 2, lookaheadDepth: 1, softmaxTemp: 0.16,
+                jointCoordinationPasses: 2, lookaheadDepth: 1, softmaxTemp: 0.30,
                 wCapture: 13.0, wEIG: 1.85, wProximity: 1.60, wHub: 0.50, wCutSet: 0.90,
                 wClump: 0.55, wTicket: 0.88, earlySubwayMultiplier: 1.25,
                 hardStuckVeto: true, avoidRedundantSubway: true, useApexJointBeam: false
@@ -233,7 +233,7 @@ public struct MrXAIProfile: Sendable, Equatable {
         case .chiefInspector:
             return .init(
                 level: .chiefInspector, simulatesPublicBelief: true, lookaheadAgainstDet: false,
-                hmmBeta: 0.55, softmaxTemp: 0.48, nashDeltaWindow: nil,
+                hmmBeta: 0.55, softmaxTemp: 0.70, nashDeltaWindow: nil,
                 wSafety: 1.85, wMobility: 1.00, wEntropy: 1.05, wDeception: 0.45, wRevisit: 0.18,
                 baseBlackCost: 1.35, minBlackEntropyGain: 1.00,
                 baseDoubleMoveCost: 3.9, earlyDoubleMoveLockSlot: 6, lethalThreatThreshold: 0.38,
@@ -242,7 +242,7 @@ public struct MrXAIProfile: Sendable, Equatable {
         case .superintendent:
             return .init(
                 level: .superintendent, simulatesPublicBelief: true, lookaheadAgainstDet: true,
-                hmmBeta: 0.65, softmaxTemp: 0.38, nashDeltaWindow: nil,
+                hmmBeta: 0.65, softmaxTemp: 0.40, nashDeltaWindow: nil,
                 wSafety: 2.25, wMobility: 1.35, wEntropy: 1.40, wDeception: 1.05, wRevisit: 0.22,
                 baseBlackCost: 1.75, minBlackEntropyGain: 1.35,
                 baseDoubleMoveCost: 4.9, earlyDoubleMoveLockSlot: 7, lethalThreatThreshold: 0.32,
@@ -251,7 +251,7 @@ public struct MrXAIProfile: Sendable, Equatable {
         case .grandmaster:
             return .init(
                 level: .grandmaster, simulatesPublicBelief: true, lookaheadAgainstDet: true,
-                hmmBeta: 0.72, softmaxTemp: 0.05, nashDeltaWindow: 0.12,
+                hmmBeta: 0.72, softmaxTemp: 0.05, nashDeltaWindow: 0.24,
                 wSafety: 2.65, wMobility: 1.65, wEntropy: 1.75, wDeception: 1.55, wRevisit: 0.26,
                 baseBlackCost: 1.80, minBlackEntropyGain: 1.55,
                 baseDoubleMoveCost: 5.0, earlyDoubleMoveLockSlot: 7, lethalThreatThreshold: 0.28,

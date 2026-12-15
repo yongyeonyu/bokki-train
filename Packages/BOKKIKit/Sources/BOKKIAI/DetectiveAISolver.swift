@@ -40,7 +40,7 @@ public enum DetectiveAISolver {
                 unitIndex: unitIndex,
                 profile: profile
             ) {
-                return apexMove
+                return apexMove.move
             }
         }
 
@@ -81,7 +81,69 @@ public enum DetectiveAISolver {
             scored.append((cmd, s))
         }
 
+        // Mix only nearly equal GM choices. Leave clear winners and the shared game RNG untouched.
+        if profile.level == .grandmaster && publicState.slot >= 14 && publicState.patrolVariant == nil {
+            let best = scored.map(\.1).max() ?? 0
+            let close = scored.filter { best - $0.1 <= 0.07 }
+            var tieRNG = rng
+            return pickWithTemperature(scored: close, temperature: 0.05, rng: &tieRNG)
+        }
         return pickWithTemperature(scored: scored, temperature: profile.softmaxTemp, rng: &rng)
+    }
+
+    /// Compare legal first actions across the entire unmoved squad. APEX proposes
+    /// one beam winner per anchor. Other levels share one coordinated formation.
+    public static func selectBestFlexibleMove(
+        fast: FastCityGraph,
+        publicState: PublicGameState,
+        movableIndices: [Int],
+        profile: DetectiveAIProfile,
+        rng: inout SeededGenerator
+    ) -> PoliceMoveCommand? {
+        guard case .policeFlexibleTurn(let remaining) = publicState.phase else { return nil }
+        let ready = Set(movableIndices).intersection(remaining).sorted()
+        let belief = FastBeliefState.build(fast: fast, publicState: publicState, evasionBeta: profile.evasionBeta)
+        let planned = profile.jointCoordinationPasses > 0 && !profile.useApexJointBeam
+            ? coordinateSquadTargets(fast: fast, publicState: publicState, belief: belief, profile: profile)
+            : publicState.policeUnits.map(\.node)
+        var choices: [(PoliceMoveCommand, Float)] = []
+        for i in ready {
+            let moves = Classic1983RuleSet.legalPoliceMoves(graph: fast.graph, state: publicState, unitIndex: i)
+            guard !moves.isEmpty else { continue }
+            // Check the full legal list before beam pruning or ticket penalties.
+            if belief.candidates.count == 1, let kill = moves.first(where: { belief.candidates.contains($0.toNode) }) {
+                return kill
+            }
+            if profile.useApexJointBeam, let best = selectApexJointMove(
+                fast: fast, publicState: publicState, belief: belief, unitIndex: i, profile: profile
+            ) {
+                // Compare the complete formation across anchors, not the anchor's proximity.
+                choices.append((best.move, best.score))
+                continue
+            }
+            let others = planned.enumerated().compactMap { $0.offset == i ? nil : $0.element }
+            var blocked = NodeBitSet256.empty
+            for node in others { blocked.insert(node) }
+            let rim = fast.mrXReachableMask(from: belief.candidates, wallet: publicState.mrXWallet, blocked: blocked)
+            for move in moves {
+                let score = scoreSingleUnitMove(
+                    fast: fast, publicState: publicState, belief: belief, escapeRimMask: rim,
+                    unitIndex: i, cmd: move, otherPolicePositions: others, profile: profile
+                )
+                // Prefer moves that open a blocked teammate's exit over ones that seal it.
+                var next = publicState
+                next.policeUnits[i].node = move.toNode
+                var mobility: Float = 0
+                for j in remaining where j != i {
+                    if Classic1983RuleSet.legalPoliceMoves(graph: fast.graph, state: next, unitIndex: j).isEmpty {
+                        mobility -= 3
+                    }
+                }
+                choices.append((move, score + mobility))
+            }
+        }
+        guard !choices.isEmpty else { return nil }
+        return pickWithTemperature(scored: choices, temperature: profile.softmaxTemp, rng: &rng)
     }
 
     private static func coordinateSquadTargets(
@@ -155,7 +217,7 @@ public enum DetectiveAISolver {
 
         // 0. Never waste Subway on a 1-hop Taxi overlap when Taxi/Bus is available!
         if profile.avoidRedundantSubway && cmd.transport == .subway && fast.isRedundantSubwayOverlap(from: fromNode, to: toNode) {
-            if (unit.role == .bobby) || (unit.wallet.taxi > 0) {
+            if (unit.role == .bobby) || (unit.wallet.taxi > 0 && (unit.wallet.taxi > 2 || (publicState.slot < 14 && unit.wallet.subway <= 1))) {
                 return -25.0
             }
         }
@@ -205,6 +267,39 @@ public enum DetectiveAISolver {
 
         // 3. Scoped Hub Control (ONLY reward hubs within 2 hops of belief — never camp distant hubs!)
         let hubVal: Float = (minDistToBelief <= 2) ? fast.hubScore[toNode] : 0.0
+        var pursuit: Float = 0
+        if profile.usesExactBelief {
+            if belief.candidates.count == 1, minDistToBelief >= 5 {
+                belief.candidates.forEach { target in
+                    let before = fast.policeDistance(fromNode, target)
+                    if before >= 5 && minDistToBelief > before { pursuit -= 1.5 }
+                }
+            }
+            if minDistToBelief >= 4 {
+                let history = publicState.policeVisitHistory
+                if history.dropLast().last?[unitIndex] == toNode { pursuit -= 1.4 }
+                else if history.dropLast(2).last?[unitIndex] == toNode { pursuit -= 0.7 }
+            }
+            // BLACK only signals a possibility. Weight onward corridor exits by public mass.
+            if publicState.travelLog.last?.publicTicket == .black {
+                let repeated = publicState.travelLog.dropLast().last?.publicTicket == .black
+                let possible = belief.candidates.intersection(fast.corridorMask)
+                possible.forEach { origin in
+                    // After two passes, guard potential landing sites even if K has no passes left.
+                    var exits = NodeBitSet256.empty
+                    if publicState.mrXWallet.black > 0 { exits = fast.neighborsMask(of: origin, via: .corridor) }
+                    if repeated { exits.insert(origin) }
+                    var best: Float = 0
+                    exits.forEach { exit in
+                        let d = fast.policeDistance(toNode, exit)
+                        if d < fast.minPoliceDistance(from: exit, to: otherPolicePositions) {
+                            best = max(best, d == 0 ? 1 : (d == 1 ? 0.7 : (d == 2 ? 0.3 : 0)))
+                        }
+                    }
+                    pursuit += (repeated ? 12 : 6) * belief.posterior[origin] * best
+                }
+            }
+        }
 
         // 4. Dynamic Cut-Set & Escape-Rim Interception (Lv.3~5)
         var cutVal: Float = 0
@@ -295,6 +390,17 @@ public enum DetectiveAISolver {
                 ticketPenalty += profile.hardStuckVeto ? 2.8 : 0.2
             }
 
+            // Preserve at least one usable way out when a wallet is nearly exhausted.
+            if publicState.slot < publicState.maxSlots && pCap < 0.4 &&
+                (nextWallet.taxi == 0 || nextWallet.bus == 0) {
+                var exits = NodeBitSet256.empty
+                if nextWallet.taxi > 0 { exits = exits.union(fast.neighborsMask(of: toNode, via: .taxi)) }
+                if nextWallet.bus > 0 { exits = exits.union(fast.neighborsMask(of: toNode, via: .bus)) }
+                if nextWallet.subway > 0 { exits = exits.union(fast.neighborsMask(of: toNode, via: .subway)) }
+                for other in otherPolicePositions { exits.remove(other) }
+                if exits.count < 2 { ticketPenalty += exits.isEmpty ? 5 : 1 }
+            }
+
             // Balanced ticket costs calibrated against linear 1-hop distance = ~1.3 points:
             // - Taxi: cheap default; conserve slightly when low
             // - Bus: worth using to conserve Taxi or close >=1 hop
@@ -328,8 +434,9 @@ public enum DetectiveAISolver {
 
         let forcedBonus: Float = (belief.candidates.count == 1 && belief.candidates.contains(toNode)) ? 120.0 : 0.0
 
-        return forcedBonus
-            - subwayReserveCost(cmd, state: publicState, probability: pCap)
+        return forcedBonus + 0.35 * pursuit
+            - surfaceReserveCost(cmd, fast: fast, state: publicState)
+            - subwayReserveCost(cmd, state: publicState, probability: pCap, fast: fast, belief: belief)
             + profile.wCapture * pCap
             + profile.wEIG * eig
             + profile.wProximity * distScore
@@ -340,15 +447,50 @@ public enum DetectiveAISolver {
             - revisitPenalty
     }
 
+    /// Prefer the less depleted wallet entry only for a legal, same-destination substitute.
+    static func surfaceReserveCost(_ cmd: PoliceMoveCommand, fast: FastCityGraph, state: PublicGameState) -> Float {
+        let unit = state.policeUnits[cmd.unitIndex]
+        guard unit.role == .detective, state.slot < state.maxSlots else { return 0 }
+        let wallet = unit.wallet
+        let cost: Float
+        switch cmd.transport {
+        case .taxi where wallet.taxi <= 2: cost = wallet.taxi == 1 ? 2.4 : 1.2
+        case .bus where wallet.bus == 1: cost = 1.6
+        default: return 0
+        }
+        let alternatives = Classic1983RuleSet.legalPoliceMoves(graph: fast.graph, state: state, unitIndex: cmd.unitIndex)
+        return alternatives.contains { other in
+            guard other.toNode == cmd.toNode else { return false }
+            switch other.transport {
+            case .taxi: return cmd.transport != .taxi && wallet.taxi > 2
+            case .bus: return cmd.transport != .bus && wallet.bus > 1
+            case .subway: return wallet.subway > 1 || (state.slot >= 14 && wallet.subway > 0)
+            default: return false
+            }
+        } ? cost : 0
+    }
+
     /// Keep a late interception available. A forced move or certain arrest still takes priority.
-    static func subwayReserveCost(_ cmd: PoliceMoveCommand, state: PublicGameState, probability: Float) -> Float {
+    static func subwayReserveCost(_ cmd: PoliceMoveCommand, state: PublicGameState, probability: Float, fast: FastCityGraph? = nil, belief: FastBeliefState? = nil) -> Float {
         guard cmd.transport == .subway, state.slot <= 13, probability < 0.5 else { return 0 }
         let unit = state.policeUnits[cmd.unitIndex]
         guard unit.role == .detective else { return 0 }
         let previous = state.policeVisitHistory.dropLast().last
         let reversal = previous?[cmd.unitIndex] == cmd.toNode
-        let scarcity: Float = unit.wallet.subway <= 1 ? 5 : (unit.wallet.subway == 2 ? 0.65 : 0)
-        return (scarcity + (reversal ? 2.5 : 0)) * (1 - 2 * probability)
+        let scarcity: Float = unit.wallet.subway <= 1 ? (state.slot <= 6 ? 6 : 2) : 0
+        var backtrack: Float = reversal ? 2.5 : 0
+        if reversal, let fast, let belief, belief.candidates.count == 1,
+           let target = state.travelLog.last?.revealedNode, belief.candidates.contains(target) {
+            // A single edge saves at most one hop from here. Compare the best legal surface alternative.
+            let surface = Classic1983RuleSet.legalPoliceMoves(graph: fast.graph, state: state, unitIndex: cmd.unitIndex)
+                .filter { $0.transport == .taxi || $0.transport == .bus }
+                .map { fast.policeDistance($0.toNode, target) }.min()
+            if let surface, surface > fast.policeDistance(unit.node, target),
+               surface >= fast.policeDistance(cmd.toNode, target) + 2 {
+                backtrack *= 0.30
+            }
+        }
+        return (scarcity + backtrack) * (1 - 2 * probability)
     }
 
     internal static func pickWithTemperature<T>(
@@ -393,7 +535,7 @@ public enum DetectiveAISolver {
         belief: FastBeliefState,
         unitIndex: Int,
         profile: DetectiveAIProfile
-    ) -> PoliceMoveCommand? {
+    ) -> (move: PoliceMoveCommand, score: Float)? {
         let unitCount = publicState.policeUnits.count
         var activeUnits: [Int]
         switch publicState.phase {
@@ -443,8 +585,9 @@ public enum DetectiveAISolver {
                     otherPolicePositions: others,
                     profile: profile
                 )
-                let tkCost = apexTicketCost(unit: unit, cmd: cmd, publicState: publicState)
-                    + subwayReserveCost(cmd, state: publicState, probability: belief.posterior[cmd.toNode])
+                let tkCost = surfaceReserveCost(cmd, fast: fast, state: publicState)
+                    + apexTicketCost(unit: unit, cmd: cmd, publicState: publicState)
+                    + subwayReserveCost(cmd, state: publicState, probability: belief.posterior[cmd.toNode], fast: fast, belief: belief)
                 ranked.append((cmd, s, tkCost))
             }
             ranked.sort { $0.1 > $1.1 }
@@ -461,7 +604,7 @@ public enum DetectiveAISolver {
         }
 
         guard let firstUnitMoves = unitCandidates.first, !firstUnitMoves.isEmpty else { return nil }
-        if firstUnitMoves.count == 1 { return firstUnitMoves[0].0 }
+        if firstUnitMoves.count == 1, case .policeTurn = publicState.phase { return (firstUnitMoves[0].0, 0) }
 
         // Expand joint squad formations via Beam Search (beamWidth = 14)
         let beamWidth = 14
@@ -537,7 +680,7 @@ public enum DetectiveAISolver {
                 bestMove = firstMove
             }
         }
-        return bestMove
+        return (bestMove, bestJointScore)
     }
 
     /// Evaluates an entire police squad formation `[p0, p1, ...]` strictly inside PUBLIC belief space.

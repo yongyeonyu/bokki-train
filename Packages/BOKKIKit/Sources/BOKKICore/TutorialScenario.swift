@@ -247,10 +247,10 @@ public enum Case0TutorialScenario {
             let stLabel = formatStation(kill.toNode)
             return TutorialCoachPrompt(
                 stepNumber: 3,
-                badgeKo: isEn ? "STEP 3/3 · TURN-3 SIGHTING & ARREST!" : "STEP 3/3 · 3턴 목격 & 현장 검거!",
+                badgeKo: isEn ? "STEP 3/3 · TURN-\(publicState.slot) SIGHTING & ARREST!" : "STEP 3/3 · \(publicState.slot)턴 목격 & 현장 검거!",
                 headlineKo: isEn
-                    ? "Phantom K is spotted on Turn 3! Click glowing red \(stLabel) right now to arrest him!"
-                    : "3턴 목격 발동! 지금 빨갛게 뜬 \(stLabel)을(를) 클릭해 괴도 K를 체포하세요!",
+                    ? "Phantom K is spotted on Turn \(publicState.slot)! Tap \(stLabel) right now to arrest him!"
+                    : "\(publicState.slot)턴 목격 발동! 지금 빨갛게 뜬 \(stLabel)을(를) 눌러 괴도 K를 체포하세요!",
                 recommendedUnitIndex: uIdx,
                 recommendedTargetNode: kill.toNode,
                 recommendedTransport: kill.transport
@@ -267,15 +267,18 @@ public enum Case0TutorialScenario {
             }
         }
 
+        // A legal recommendation alone does not prove that the scripted clues still apply.
+        let tickets = publicState.travelLog.map(\.publicTicket)
+        let subwayClue = tickets == [.taxi, .subway] && publicState.policeVisitHistory.last == [6, 9]
         switch (publicState.slot, uIdx) {
-        case (1, 0):
+        case (1, 0) where tickets == [.taxi]:
             if let rec = legal.first(where: { $0.toNode == 6 }) {
                 return TutorialCoachPrompt(
                     stepNumber: 1,
                     badgeKo: isEn ? "STEP 1/3 · ROUTES & MOVEMENT" : "STEP 1/3 · 색깔 노선 & 이동",
                     headlineKo: isEn
-                        ? "Phantom K fled Banwoldang by 🚕 Taxi (yellow dashes) — 3 possible stations! Click glowing \(formatStation(6)) to close in."
-                        : "괴도 K가 반월당에서 🚕 택시(노랑 점선)를 탔습니다! 빛나는 \(formatStation(6))을(를) 눌러 포위망을 좁히세요.",
+                        ? "From #5 Banwoldang, K could take a taxi to #3, #8 or #10. Yellow marks D1’s suggested stop. Tap \(formatStation(6))."
+                        : "#5 반월당에서 택시로 갈 수 있는 곳은 #3·#8·#10입니다. 노란색으로 추천한 D1 목적지 \(formatStation(6))을 눌러 보세요.",
                     recommendedUnitIndex: 0,
                     recommendedTargetNode: rec.toNode,
                     recommendedTransport: rec.transport
@@ -294,28 +297,28 @@ public enum Case0TutorialScenario {
                     recommendedTransport: rec.transport
                 )
             }
-        case (2, 0):
+        case (2, 0) where subwayClue:
             // Only speak the golden script line if #2 is ACTUALLY legal from D1's current position (`ISSUE-035`)!
             if let rec = legal.first(where: { $0.toNode == 2 }) {
                 return TutorialCoachPrompt(
                     stepNumber: 2,
                     badgeKo: isEn ? "STEP 2/3 · TICKET DEDUCTION!" : "STEP 2/3 · 티켓 단서 추리!",
                     headlineKo: isEn
-                        ? "He just rode 🚇 Subway (red line)! Only #1 Daegu Stn & #5 Banwoldang match! Move D1 to \(formatStation(2)) to trap him."
-                        : "방금 🚇 지하철(빨간선)을 탔어요! 후보가 #1 대구역·#5 반월당 2곳으로 확 줄었습니다. \(formatStation(2))으로 압박하세요!",
+                        ? "The subway ticket rules out #8 and #10. Only #3 has a subway. K could now be at #1 or #5. Move D1 to \(formatStation(2))."
+                        : "지하철이 없는 #8·#10은 빠지고 출발 후보는 #3만 남아요. 지금 후보는 #1·#5입니다. D1을 \(formatStation(2))로 옮기세요.",
                     recommendedUnitIndex: 0,
                     recommendedTargetNode: rec.toNode,
                     recommendedTransport: rec.transport
                 )
             }
-        case (2, 1):
+        case (2, 1) where subwayClue && publicState.policeUnits.first?.node == 2:
             if let rec = legal.first(where: { $0.toNode == 5 && $0.transport == .subway }) ?? legal.first(where: { $0.toNode == 5 }) {
                 return TutorialCoachPrompt(
                     stepNumber: 2,
                     badgeKo: isEn ? "STEP 2/3 · ELIMINATE & LOCK!" : "STEP 2/3 · 후보 직접 소거!",
                     headlineKo: isEn
-                        ? "Now check \(formatStation(5)) with D2! If empty, Phantom K is 100% cornered at #1 Daegu Stn!"
-                        : "이제 D2로 \(formatStation(5))을(를) 확인해 보세요! 여기 없으면 괴도 K는 100% #1 대구역입니다!",
+                        ? "Check \(formatStation(5)) with D2. If K is absent, only #1 remains."
+                        : "D2로 \(formatStation(5))에 가 보세요. 검거하지 못하면 #1 대구역만 남아요.",
                     recommendedUnitIndex: 1,
                     recommendedTargetNode: rec.toNode,
                     recommendedTransport: rec.transport

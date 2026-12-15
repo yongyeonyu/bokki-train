@@ -2,7 +2,7 @@ import Foundation
 
 /// Revised 4-Stage (5-Band) Commercial Rollout Architecture (Exact iOS `CFBundleVersion` Build Bands!):
 /// - Stage 1 (`v1.0`, Build `1000–1999`): **무료 출시** (Pure Free · Zero-Ads · Zero-IAP · Daegu 100 + Case 0 + Lv.1~6 APEX Local AI)
-/// - Stage 2a (`v1.5`, Build `2000–2499`): **무료 + 인앱구매** (National Cities, Cosmetics, 8-Bit OST, Multi-AI BYOK/Credits)
+/// - Stage 2a (`v1.5`, Build `2000–2499`): **무료 + 인앱구매** (National Cities, Cosmetics, 8-Bit OST, Multi-AI BYO-A)
 /// - Stage 2b (`v1.6`, Build `2500–2999`): **무료 + Brain Lab 선출시** (`pack.brainlab` ₩3,300 / Busan owners upgrade ₩2,200)
 /// - Stage 3 (`v2.0`, Build `3000–3999`): **유료 앱 전환 (₩4,400)** (Includes Daegu + Busan + Brain Lab permanently; Early Supporters auto-protected!)
 /// - Stage 4 (`v3.0`, Build `4000+`): **월정액 구독 출시** (Base reverts `₩4,400 → ₩0`; Online Pass `₩1,100/mo · ₩9,900/yr`; verified Stage 3 buyers keep offline forever + 90d server pass!)
@@ -44,8 +44,6 @@ public enum ProductSKU {
     public static let brainLabPack = "com.bokkitrain.pack.brainlab"
     public static let brainLabUpgrade = "com.bokkitrain.pack.brainlab.upgrade"
     public static let aiBYOKConnector = "com.bokkitrain.ai.byok.connector"
-    public static let aiCredits20 = "com.bokkitrain.ai.credits.20"
-    public static let aiCredits100 = "com.bokkitrain.ai.credits.100"
     public static let subOnlineMonthly = "com.bokkitrain.sub.online.monthly"
     public static let subOnlineYearly = "com.bokkitrain.sub.online.yearly"
 
@@ -113,7 +111,7 @@ public struct UserPurchaseContext: Sendable, Equatable {
         isOnlinePassInGracePeriod: Bool = false,
         guestFriendInvitesUsedThisMonth: Int = 0,
         verifiedPaidAppLedgerOverride: Bool? = nil,
-        supporterEligibleBeforeCutoff: Bool = true
+        supporterEligibleBeforeCutoff: Bool
     ) {
         self.originalBuildVersion = originalBuildVersion
         self.ownedNonConsumableSKUs = ownedNonConsumableSKUs

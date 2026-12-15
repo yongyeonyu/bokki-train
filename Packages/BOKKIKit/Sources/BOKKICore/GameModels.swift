@@ -98,6 +98,7 @@ public struct TravelLogEntry: Codable, Sendable, Equatable, Hashable {
 }
 
 public enum GameWinner: String, Codable, Sendable, Equatable, Hashable {
+    case waypointMissed
     case detectivesCaptured
     case detectivesSurroundedMrX
     case mrXSurvived24Slots
@@ -160,6 +161,9 @@ public enum SeedCommitmentVerifier {
 // MARK: - Zero-Knowledge Partition: Public vs Secret State
 
 public struct PublicGameState: Codable, Sendable, Equatable {
+    public internal(set) var terrain: TerrainTrial?
+    public internal(set) var pendingEntries: [Int: PendingEntry]?
+    public internal(set) var policeMountainStay: [Int: Int]?
     public internal(set) var patrolVariant: PatrolVariant?
 
     public func permitsSubway(for unit: PoliceUnit) -> Bool {
@@ -262,6 +266,9 @@ public struct MrXStepRecord: Codable, Sendable, Equatable, Hashable {
 }
 
 public struct SecretMrXState: Codable, Sendable, Equatable {
+    public internal(set) var waypoint: Int?
+    public internal(set) var waypointCleared: Bool?
+    public internal(set) var mountainStay: Int?
     public var currentNode: Int
     public let startNode: Int
     public var trajectory: [MrXStepRecord]
@@ -286,6 +293,9 @@ public struct SecretMrXState: Codable, Sendable, Equatable {
 /// Complete authoritative state held ONLY on server MatchRoomDO or local offline judge.
 /// Never serialize `secret` to detective clients!
 public struct FullGameState: Codable, Sendable, Equatable {
+    public internal(set) var encounterPaths: [EncounterPath]?
+    public internal(set) var encounter: Encounter?
+    public internal(set) var lastEncounterZone: Int?
     public var pub: PublicGameState
     public var secret: SecretMrXState
 
@@ -347,6 +357,7 @@ public enum PatrolVariant: String, Codable, Sendable {
 }
 
 public struct GameConfig: Codable, Sendable, Equatable {
+    public var terrain: TerrainTrial?
     public var patrolVariant: PatrolVariant?
     public let matchId: String
     public let detectiveCount: Int // 2..5
@@ -393,7 +404,10 @@ public struct GameConfig: Codable, Sendable, Equatable {
         mutatedRules: EffectiveMutatedRules? = nil
     ) throws -> GameConfig {
         switch playerCount {
-        case 2: return GameConfig(detectiveCount: 3, bobbyCount: 2, turnOrder: turnOrder, seed: seed, mutatedRules: mutatedRules)
+        case 2:
+            var config = GameConfig(detectiveCount: 3, bobbyCount: 2, turnOrder: turnOrder, seed: seed, mutatedRules: mutatedRules)
+            config.patrolVariant = .surfaceOnly
+            return config
         case 3: return GameConfig(detectiveCount: 2, bobbyCount: 2, turnOrder: turnOrder, seed: seed, mutatedRules: mutatedRules)
         case 4: return GameConfig(detectiveCount: 3, bobbyCount: 0, turnOrder: turnOrder, seed: seed, mutatedRules: mutatedRules)
         case 5: return GameConfig(detectiveCount: 4, bobbyCount: 0, turnOrder: turnOrder, seed: seed, mutatedRules: mutatedRules)
@@ -433,6 +447,9 @@ public enum RuleError: Error, Sendable, Equatable {
 
 public struct SeededGenerator: RandomNumberGenerator, Sendable {
     private var state: UInt64
+    public var rawState: UInt64 { state }
+    public init(restoringState: UInt64) { state = restoringState }
+
 
     public init(seed: UInt64) {
         self.state = seed == 0 ? 0x9E37_79B9_7F4A_7C15 : seed

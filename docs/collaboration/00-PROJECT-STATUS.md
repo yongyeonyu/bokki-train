@@ -1,9 +1,9 @@
 # 00 — BOKKI Train Project Status
 
-- **최종 갱신**: 2026-12-15 (Gemini / Antigravity)
+- **최종 갱신**: 2026-12-15 (Gemini / Antigravity × OpenAI Codex)
 - **프로젝트 루트**: `/Users/u_mo_c/Documents/BOKKI Train`
-- **현재 개발 단계**: **Phase 1 — Foundation & Core Hardening (Stage 1 `v1.0` 완전 무료 출시 준비)**
-- **협업 체제**: **Gemini (Antigravity) × OpenAI Codex** 이중 개발 체제 정식 가동
+- **현재 개발 단계**: **Phase 1a 완료 (Stage 1 `v1.0` iPhone & iPad 솔로 완성본 · Codex 승인 완료)** → 다음 단계 **Phase 1b (iPad 카페 원탁 2~6P + Apple Watch v1)**
+- **협업 체제**: **Gemini (Antigravity) × OpenAI Codex** 실시간 로컬 CLI 이중 개발·독립 감사 체제
 
 ---
 
@@ -11,31 +11,27 @@
 
 | 모듈 / 영역 | 주 담당 | 상태 | 검증 근거 |
 |---|---|---|---|
-| `docs/master-plan/00~15` | Gemini | ✅ v3.1 동기화 완료 | 41건 감사 전항목 반영 완료 |
-| `Packages/BOKKIKit/Sources/BOKKICore` | Codex | ✅ 1차 구현 + 41건 패치 완료 | `swift test` 32/32 통과 (경고 0) |
-| `Packages/BOKKIKit/Sources/BOKKICityData` | Codex | ✅ 대구 100노드 v2 + 린터 완료 | 100노드·340간선·18시작풀 검증 완료 |
-| `Packages/BOKKIKit/Sources/BOKKIDeduction` | Codex | ✅ Exact BeliefSet·HMM·EIG·Quantum 완료 | 4,320판 BeliefSet 위반 0건 |
-| `Packages/BOKKIKit/Sources/BOKKIAI` | Codex | 🟡 구현 완료 / **튜닝 대기 (`PT-06~08`)** | 4,320판 실측 완료, Lv.4 역전·Lv.1 고립 보정 필요 |
-| `Packages/BOKKIKit/Sources/BOKKIPlaytestCLI` | Codex | 🟡 구현 완료 / **확장 대기 (`PT-09`)** | Release 빌드 완료, Free Coop 순서 최적화 추가 예정 |
-| `Packages/BOKKIKit/Sources/BOKKIAudio` | Gemini | ✅ 믹서·2세그먼트·인터럽트 패치 완료 | `swift test` 컴파일 통과 (실기기 테스트 대기) |
-| `Packages/BOKKIKit/Sources/BOKKIPixelRenderer` | Gemini | 🟡 기반 구조 완료 / Stage 1 씬 통합 대기 | SpriteKit 16-Bit Pixel Noir 파이프라인 준비 |
-| `preview/` (Wireframe · Playable · Duel Arena) | Gemini | ✅ 3종 완료 | Chrome 콘솔 에러 0 · 경고 0, IP 위반 0건 |
-| `Tools/ai-duel-server.mjs` + `duel-arena/` | Gemini | ✅ 라이브 가동 중 (`127.0.0.1:18888`) | 2-Leg 실전 완주 검증 + Gemini↔Codex 대전 대기 |
-| `BOKKIApp/` (iOS/iPadOS SwiftUI + SpriteKit) | Gemini | ⬜ 미착수 (Sprint 1 착수 예정) | Xcode 타깃 생성 및 `BOKKIKit` 연결 예정 |
-| `BOKKIWatch/` (watchOS 10 컴패니언) | Gemini | ⬜ 미착수 (Phase 1 후반) | `Package.swift`에 `.watchOS(.v10)` 선반영 완료 |
-| `BOKKIStore/` (StoreKit 2) | Codex | ⬜ 미착수 (Phase 2a `v1.5`) | `ReleasePhasePolicy.swift` 정책 코어 선반영 완료 |
-| `BOKKIOnline/` + `Server/` (CF Workers/DO) | Codex | ⬜ 미착수 (Phase 4 `v3.0`) | Zero-Cheat 투영 게이트 설계 완료 |
-| `BOKKIAgentBridge/` (외부 멀티 AI) | Codex | ⬜ 미착수 (Phase 2b/4) | `SeatController.swift`·`AIStrategyMemory.swift` 코어 반영 |
+| `docs/master-plan/00~16` | Gemini | ✅ v3.2 동결 (Paid BYO-A Only) | 11개 정본 동기화 (`origin/main` `1c343c5`) |
+| `Packages/BOKKIKit/Sources/BOKKICore` | Codex | ✅ Phase 1a 완료 (`LocalMatchStore`·`MatchJournal`·`CareerStats`·`TutorialScenario` 보정) | `swift test` **69/69 통과 (12 suites, 0 failures)** |
+| `Packages/BOKKIKit/Sources/BOKKICityData` | Codex | ✅ 대구 100노드 v2 + `terrain-v4` 실험 그래프 | 6대 린터·경계 테스트 전수 통과 |
+| `Packages/BOKKIKit/Sources/BOKKIDeduction` | Codex | ✅ `Exact BeliefSet`·`HMM`·`EIG`·`Quantum` + **`DeductionEngine.review` (`MatchReviewSummary`)** | T0~종료 추이·정확도·Near-Miss 단위 테스트 통과 |
+| `Packages/BOKKIKit/Sources/BOKKIAI` | Codex | ✅ 6단계 무료 로컬 AI (`Lv.1~6 APEX`) | 클래식 36셀 유지 + 3,360판 검증 |
+| `Packages/BOKKIKit/Sources/BOKKIAudio` | Gemini | ✅ 2ch SFX 업믹스 수정 + 3-Stem 믹서 | `ISSUE-025` 포함 **69/69 통과**, 시뮬레이터 크래시 0건 |
+| `Packages/BOKKIKit/Sources/BOKKIPixelRenderer` | Gemini | ✅ 16-Bit Pixel Noir 스프라이트 + 4-Mode LUT + 색각 틴트 | iPhone 17 Pro / iPad Pro 13 실구동 검증 |
+| `BOKKIApp/` (`BOKKI Train.app`, Universal) | Gemini | ✅ **Phase 1a 솔로 완성본 완료 (Codex 승인)** | `xcodebuild` **BUILD SUCCEEDED** (`17M`, 광고/Unity 0개), **시뮬레이터 회귀 8/8 PASS**, 9개 실구동 스크린샷 육안·교차 검수 완료 |
+| `Tools/check-ip-compliance.py` | Gemini | ✅ 17개 파일 자동 검증 통과 | **위반 0건 (KO/EN)** |
+| `BOKKIWatch/` + iPad 카페 원탁 (2~6P) | Gemini + Codex | ⬜ **Phase 1b 대기** | Codex Phase 1b 착수 승인 완료 |
+| `BOKKIStore/` (StoreKit 2) | Codex | ⬜ Stage 2a (`v1.5`) 대기 | 정책 코어 선반영 (`Stage 1` 노출 0) |
+| `BOKKIAgentBridge/` (Paid BYO-A) | Codex | ⬜ Stage 2a/4 대기 | 역할별 정보 창 DTO 6종 + 실시간 5법 코어 완료 |
+| `BOKKIOnline/` + `Server/` (CF Workers/DO) | Codex | ⬜ Stage 4 (`v3.0`) 대기 | 치팅 방지 투영 게이트 설계 완료 |
 
 ---
 
-## 2. 즉시 착수 스프린트 (Sprint 1)
+## 2. Phase 1a 완료 게이트 검증 요약
 
-- **Codex Sprint 1**:
-  1. Gemini가 선반영한 41건 패치(`docs/external-reviews/RECONCILIATION-LOG.md`) 교차 검증 및 `swift test` 확인
-  2. `PT-06` (`X Lv.4` 비단조 역전), `PT-07` (`2P Patrol` 80.8% 수사대 편향), `PT-08` (`Det Lv.1` 고립률), `PT-09` (`BOKKIPlaytestCLI` Free Coop 공동 최적화) 패치 + 1,440판 Release 회귀 벤치마크
-  3. (선택) `http://127.0.0.1:18888` 로컬 아레나에서 실제 Gemini ↔ Codex Leg 1 / Leg 2 역할 교대 대국 진행
-- **Gemini Sprint 1**:
-  1. Phase 1 네이티브 iOS/iPadOS Xcode 프로젝트(`BOKKIApp`) 골격 생성 및 `BOKKIKit` 패키지 연결
-  2. `BOKKIPixelRenderer` 대구 100노드 타일맵 + SpriteKit 카메라(핀치 줌·밀집 역 확대기) + 1-Tap 이동 HUD 통합
-  3. `PT-01`(괴도 K 암행/2X 토글 UI), `PT-02`(수사대 지하철 `⚠️ S≤1` 경보 HUD), `PT-05`(택시 기본·버스 귀속 경고) UX 반영
+- **코어 테스트**: `Packages/BOKKIKit` `swift test -j 2` → **69/69 PASS** (`ISSUE-025` 오디오 그래프 및 Phase 1a 신규 15건 포함)
+- **네이티브 앱 빌드**: `BOKKIApp/BOKKIApp.xcodeproj` (`scheme: "BOKKI Train"`, 제품 **`BOKKI Train.app`**) → **BUILD SUCCEEDED**, `otool -L` 광고/Unity 0개
+- **앱 계층 실기 시뮬레이터 회귀 (`AppRegressionSelfTest`)**: **8/8 PASS** (`P0-A`, `P0-B`, `P0-B2`, `P0-C`, `P0-2`, `P1-3`, `P1-7`, `U1`) + `isFinishPersistInFlight` 경합 차단 반영
+- **IP 준수 검사**: `Tools/check-ip-compliance.py` → **17 files scanned, 0 violations (KO/EN)**
+- **실구동 시각 검수**: `docs/collaboration/ui-ux-phase1-captures-v2/01~09.png` (iPhone 17 Pro + iPad Pro 13)
+- **Codex 최종 판정**: **Phase 1b 개발 착수 승인** (커밋/푸시는 대표님 승인 대기 중)

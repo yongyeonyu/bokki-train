@@ -21,18 +21,18 @@ struct DeductionAndCityTests {
     }
 
     @Test("ISSUE-024: FastCityGraph dense-remaps sparse IDs (>256) with 100% neighbor fidelity & Linter rejects 19 start cards")
-    func testSparseIdDenseRemappingAndLinterStrictness() {
+    func testSparseIdDenseRemappingAndLinterStrictness() throws {
         let sparseNodes = [
             StationNode(id: 1001, nameKo: "A", nameEn: "A", x: 10, y: 10, zone: "Z", metroLines: [], availableTransports: [.taxi]),
             StationNode(id: 1002, nameKo: "B", nameEn: "B", x: 20, y: 10, zone: "Z", metroLines: [], availableTransports: [.taxi]),
             StationNode(id: 1003, nameKo: "C", nameEn: "C", x: 30, y: 10, zone: "Z", metroLines: [], availableTransports: [.taxi]),
-            StationNode(id: 1004, nameKo: "D", nameEn: "D", x: 40, y: 10, zone: "Z", metroLines: [], availableTransports: [.taxi]),
+            StationNode(id: 9001, nameKo: "D", nameEn: "D", x: 40, y: 10, zone: "Z", metroLines: [], availableTransports: [.taxi]),
         ]
         let sparseEdges = [
             TransitEdge(from: 1001, to: 1002, transport: .taxi),
             TransitEdge(from: 1002, to: 1003, transport: .taxi),
-            TransitEdge(from: 1003, to: 1004, transport: .taxi),
-            TransitEdge(from: 1004, to: 1001, transport: .taxi),
+            TransitEdge(from: 1003, to: 9001, transport: .taxi),
+            TransitEdge(from: 9001, to: 1001, transport: .taxi),
         ]
         let sparsePack = CityPack(
             cityId: "sparse", version: "1", nameKo: "희소", nameEn: "Sparse",
@@ -48,6 +48,29 @@ struct DeductionAndCityTests {
             #expect(fast.externalNeighbors(of: n.id, via: .taxi) == graph.neighbors(of: n.id, via: .taxi))
         }
         #expect(fast.policeDistance(1001, 1003) == 2)
+        var pub = try Classic1983RuleSet.newGame(graph: graph, config: GameConfig(detectiveCount: 2, bobbyCount: 0, seed: 1)).pub
+        pub.policeUnits[0].node = 1002
+        pub.policeUnits[1].node = 1003
+        pub.policeVisitHistory = [[1002, 1003]]
+        let start = FastBeliefState.build(fast: fast, publicState: pub, evasionBeta: 0.6)
+        #expect(start.posterior == [1, 0, 0, 0])
+        let simulated = start.simulatedAfterMrX(fast: fast, publicTicket: .taxi, revealedNode: nil,
+                                                 policeNodes: [1002, 1003], evasionBeta: 0.6)
+        pub.travelLog = [.init(slot: 1, publicTicket: .taxi, isRevealSlot: false, revealedNode: nil)]
+        pub.slot = 1
+        let hidden = FastBeliefState.build(fast: fast, publicState: pub, evasionBeta: 0.6)
+        pub.travelLog = [.init(slot: 1, publicTicket: .taxi, isRevealSlot: true, revealedNode: 9001)]
+        let revealed = FastBeliefState.build(fast: fast, publicState: pub, evasionBeta: 0.6)
+        for belief in [simulated, hidden, revealed] {
+            #expect(belief.candidates.count == 1)
+            #expect(belief.posterior == [0, 0, 0, 1])
+            for i in belief.posterior.indices {
+                #expect(belief.candidates.contains(i) == (belief.posterior[i] > 0))
+            }
+            let next = belief.simulatedAfterMrX(fast: fast, publicTicket: .taxi, revealedNode: nil,
+                                                policeNodes: [1002, 1003], evasionBeta: 0.6)
+            #expect(next.posterior == [1, 0, 0, 0])
+        }
     }
 
     @Test("Exact BeliefSet always contains Phantom K's true location and HMM posterior sums to 1.0")

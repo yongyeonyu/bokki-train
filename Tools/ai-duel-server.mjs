@@ -174,9 +174,10 @@ function randomSeedHex() {
 // ============================================================================
 
 const PRESETS = {
-  "4d": { detectives: 4, patrols: 0, black: 4, label: "4D Competitive (4 Detectives vs Phantom K)" },
-  "5d": { detectives: 5, patrols: 0, black: 5, label: "5D Classic (5 Detectives vs Phantom K)" },
-  "2p": { detectives: 3, patrols: 2, black: 3, label: "2P Patrol (3 Detectives + 2 Patrols vs Phantom K)" },
+  "4d": { detectives: 4, patrols: 0, black: 4, patrolVariant: null, label: "4D Competitive (4 Detectives vs Phantom K)" },
+  "5d": { detectives: 5, patrols: 0, black: 5, patrolVariant: null, label: "5D Classic (5 Detectives vs Phantom K)" },
+  "2p": { detectives: 3, patrols: 2, black: 3, patrolVariant: "surfaceOnly", label: "2P Patrol A (3D + 2 Patrols surfaceOnly: no subway)" },
+  "2p-classic": { detectives: 3, patrols: 2, black: 3, patrolVariant: null, label: "2P Classic (3D + 2 Patrols all transports)" },
 };
 
 const UNIT_COLORS = ["#ef4444", "#3b82f6", "#22c55e", "#f59e0b", "#ec4899"];
@@ -190,8 +191,11 @@ function createGameState({
   forcedPoliceNodes = null,
 }) {
   const p = PRESETS[preset] || PRESETS["4d"];
+  const patrolVariant = p.patrolVariant ?? null;
   const nonceHex = crypto.randomBytes(16).toString("hex");
-  const rulesHash = sha256Hex(`bokki-classic-v3.1|${rawGraph.cityId}|${rawGraph.version}|${preset}|${turnOrder}`);
+  const rulesHash = sha256Hex(
+    `bokki-classic-v3.2|${rawGraph.cityId}|${rawGraph.version}|${preset}|${turnOrder}|patrol=${patrolVariant || "classic"}`
+  );
   const nextRng = makeSplitMix64(BigInt("0x" + seedHex));
 
   const policeCount = p.detectives + p.patrols;
@@ -230,7 +234,7 @@ function createGameState({
       role: "patrol",
       color: UNIT_COLORS[idx % UNIT_COLORS.length],
       node: policeStartNodes[idx],
-      wallet: { taxi: 999, bus: 999, subway: 999 }, // infinite non-transfer
+      wallet: { taxi: 999, bus: 999, subway: patrolVariant === "surfaceOnly" ? 0 : 999 }, // Option A: no subway for Patrol!
     });
   }
 
@@ -248,6 +252,7 @@ function createGameState({
     leg,
     cityId: rawGraph.cityId,
     preset,
+    patrolVariant, // "surfaceOnly" (2P Option A: Patrol taxi/bus infinite, subway prohibited) | null
     turnOrder, // "free" | "fixed"
     rulesHash,
     seedCommitment,
@@ -315,6 +320,7 @@ function legalPoliceMovesForUnit(pub, unitIndex) {
   const moves = [];
   for (const transport of POLICE_TRANSPORTS) {
     if (u.role === "detective" && u.wallet[transport] <= 0) continue;
+    if (u.role === "patrol" && transport === "subway" && pub.patrolVariant === "surfaceOnly") continue;
     for (const toNode of neighborsOf(u.node, transport)) {
       if (others.has(toNode)) continue;
       moves.push({
@@ -978,6 +984,8 @@ function buildTurnPayload(state, seat) {
       winner: pub.winner,
       turnOrder: pub.turnOrder,
       preset: pub.preset,
+      patrolVariant: pub.patrolVariant ?? null,
+      rulesHash: pub.rulesHash,
       seedCommitment: pub.seedCommitment,
       policeUnits: pub.policeUnits.map((u) => ({
         index: u.index,
@@ -1322,6 +1330,7 @@ function parseSwiftWatchOutput(stdout, opts) {
   const policeMatches = [...startLine.matchAll(/([DP]\d+):#(\d+)\(([^)]+)\)/g)];
 
   const preset = PRESETS[opts.preset] || PRESETS["4d"];
+  const isSurfaceOnly = opts.preset === "2p" || opts.preset === "2p-a" || opts.preset === "2p-ab";
   const policeUnits = policeMatches.map((m, idx) => {
     const id = m[1];
     const isPatrol = id.startsWith("P") || id.startsWith("B");
@@ -1331,7 +1340,9 @@ function parseSwiftWatchOutput(stdout, opts) {
       role: isPatrol ? "patrol" : "detective",
       color: UNIT_COLORS[idx % UNIT_COLORS.length],
       node: Number(m[2]),
-      wallet: isPatrol ? { taxi: 999, bus: 999, subway: 999 } : { taxi: 10, bus: 8, subway: 4 },
+      wallet: isPatrol
+        ? { taxi: 999, bus: 999, subway: isSurfaceOnly ? 0 : 999 }
+        : { taxi: 10, bus: 8, subway: 4 },
     };
   });
 
@@ -1676,7 +1687,7 @@ const server = http.createServer(async (req, res) => {
       }
       const detLv = Math.max(1, Math.min(6, Number(body.detLv || 5)));
       const mrxLv = Math.max(1, Math.min(6, Number(body.mrxLv || 5)));
-      const preset = ["4d", "5d", "2p"].includes(body.preset) ? body.preset : "4d";
+      const preset = ["4d", "5d", "2p", "2p-a", "2p-b", "2p-classic"].includes(body.preset) ? body.preset : "4d";
       const order = ["fixed", "flex"].includes(body.order) ? body.order : "fixed";
       const seed = Math.max(1, Number(body.seed || 1983));
       const { stdout } = await execFileAsync(
@@ -1694,7 +1705,7 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 400, { error: "Release bokki-playtest binary not found. Click 'Rebuild Swift Engine' first." });
       }
       const mode = body.mode === "matrix" ? "matrix" : "apex-bench";
-      const preset = ["4d", "5d", "2p"].includes(body.preset) ? body.preset : "4d";
+      const preset = ["4d", "5d", "2p", "2p-a", "2p-b", "2p-classic"].includes(body.preset) ? body.preset : "4d";
       const order = ["fixed", "flex"].includes(body.order) ? body.order : "fixed";
       const games = Math.max(10, Math.min(200, Number(body.games || (mode === "matrix" ? 20 : 40))));
       const label = String(body.label || `${mode}-${preset}-${order}`).slice(0, 48);

@@ -10,15 +10,19 @@ let package = Package(
     ],
     products: [
         .library(name: "BOKKICityData", targets: ["BOKKICityData"]),
+        .library(name: "BOKKIAgentBridge", targets: ["BOKKIAgentBridge"]),
+        .library(name: "BOKKIStore", targets: ["BOKKIStore"]),
         .library(name: "BOKKICore", targets: ["BOKKICore"]),
         .library(name: "BOKKIDeduction", targets: ["BOKKIDeduction"]),
         .library(name: "BOKKIAI", targets: ["BOKKIAI"]),
         .library(name: "BOKKIPixelRenderer", targets: ["BOKKIPixelRenderer"]),
         .library(name: "BOKKIAudio", targets: ["BOKKIAudio"]),
-        .library(name: "BOKKIKit", targets: ["BOKKICityData", "BOKKICore", "BOKKIDeduction", "BOKKIAI", "BOKKIPixelRenderer", "BOKKIAudio"]),
+        .library(name: "BOKKIKit", targets: ["BOKKICityData", "BOKKICore", "BOKKIDeduction", "BOKKIAI", "BOKKIPixelRenderer", "BOKKIAudio", "BOKKIStore", "BOKKIAgentBridge"]),
         .executable(name: "bokki-playtest", targets: ["BOKKIPlaytestCLI"])
     ],
     targets: [
+        .target(name: "BOKKIStore", dependencies: ["BOKKICore"]),
+        .target(name: "BOKKIAgentBridge", dependencies: ["BOKKIStore", "BOKKICore", "BOKKIAI", "BOKKICityData"]),
         .target(
             name: "BOKKICityData",
             resources: [
@@ -56,7 +60,7 @@ let package = Package(
         ),
         .testTarget(
             name: "BOKKIKitTests",
-            dependencies: ["BOKKICityData", "BOKKICore", "BOKKIDeduction", "BOKKIAI", "BOKKIPixelRenderer", "BOKKIAudio"]
+            dependencies: ["BOKKICityData", "BOKKICore", "BOKKIDeduction", "BOKKIAI", "BOKKIPixelRenderer", "BOKKIAudio", "BOKKIStore", "BOKKIAgentBridge"]
         )
     ]
 )

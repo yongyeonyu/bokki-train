@@ -5,11 +5,10 @@ import Testing
 @Suite("Multi-AI Seat Controller, Race-Safe Envelopes, RuleMutationDSL & AIMemory Security")
 struct SeatControllerTests {
 
-    @Test("ISSUE-005: Free local algorithm roster costs 0 credits AND is strictly rejected in Human Ranked!")
+    @Test("ISSUE-005: Free local algorithm roster is free AND is strictly rejected in Human Ranked!")
     func freeAlgorithmRosterAndRankedFairPlay() {
         let botRoster = MatchSeatRoster.freeHumanDetectivesVsAlgorithm(detectiveCount: 4, tier: 6)
         #expect(!botRoster.requiresPaidAIEntitlement)
-        #expect(botRoster.managedCreditsRequired == 0)
         #expect(!botRoster.isAIOnlySpectatorMatch)
         #expect(!botRoster.isHumanAICoopSquad)
         // Free Lv.6 APEX bot MUST NEVER pass Human Ranked FairPlaySeal!
@@ -26,28 +25,28 @@ struct SeatControllerTests {
         #expect(!selfPlay.isAllowedInHumanRanked)
     }
 
-    @Test("Multi-AI Co-op Squad tracks providers, transparent SeatCreditQuote, and generation increment on takeover")
+    @Test("Multi-AI Co-op Squad tracks providers, BYO-A, and generation increment on takeover")
     func multiAICoopAndTakeover() {
         let geminiBYOK = SeatController.llmAPI(config: LLMAgentSeatConfig(
             profileId: "g1", displayName: "Gemini 2.5 Flash", provider: .gemini,
             modelId: "gemini-2.5-flash", track: .byok
         ))
-        let claudeManaged = SeatController.llmAPI(config: LLMAgentSeatConfig(
+        let claudeBYOK = SeatController.llmAPI(config: LLMAgentSeatConfig(
             profileId: "c1", displayName: "Claude Sonnet", provider: .claude,
-            modelId: "claude-sonnet", track: .managedCloud, managedTier: .flagship
+            modelId: "claude-sonnet", track: .byok
         ))
         let gptBYOK = SeatController.llmAPI(config: LLMAgentSeatConfig(
             profileId: "o1", displayName: "GPT-4o", provider: .openAI,
             modelId: "gpt-4o", track: .byok
         ))
-        let fugitiveGeminiManaged = SeatController.llmAPI(config: LLMAgentSeatConfig(
+        let fugitiveGemini = SeatController.llmAPI(config: LLMAgentSeatConfig(
             profileId: "gf", displayName: "Phantom Gemini", provider: .gemini,
-            modelId: "gemini-2.5-flash", track: .managedCloud, managedTier: .fast
+            modelId: "gemini-2.5-flash", track: .byok
         ))
 
         let coopRoster = MatchSeatRoster(
-            fugitive: fugitiveGeminiManaged,
-            policeSeats: [.human(playerId: "me"), geminiBYOK, claudeManaged, gptBYOK]
+            fugitive: fugitiveGemini,
+            policeSeats: [.human(playerId: "me"), geminiBYOK, claudeBYOK, gptBYOK]
         )
 
         #expect(coopRoster.requiresPaidAIEntitlement)
@@ -55,8 +54,6 @@ struct SeatControllerTests {
         #expect(!coopRoster.isAIOnlySpectatorMatch)
         #expect(!coopRoster.isAllowedInHumanRanked)
         #expect(coopRoster.distinctLLMProviders == Set([.gemini, .claude, .openAI]))
-        #expect(coopRoster.managedCreditsRequired == 5)
-        #expect(coopRoster.creditQuote.fastManagedSeats == 1 && coopRoster.creditQuote.flagshipManagedSeats == 1)
 
         let customAgent = SeatController.externalAgent(endpoint: ExternalAgentEndpoint(
             agentId: "my-mcp", displayName: "Custom Detective", transport: .mcp, endpointURL: "https://agent.example/mcp"

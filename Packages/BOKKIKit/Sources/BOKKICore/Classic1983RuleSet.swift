@@ -11,6 +11,7 @@ public enum Classic1983RuleSet {
 
     public static func newGame(graph: CityGraph, config: GameConfig) throws -> FullGameState {
         let totalUnits = config.detectiveCount + config.bobbyCount
+        if config.terrain == nil && graph.pack.version.hasPrefix("terrain-") { throw RuleError.invalidPhase }
         let pool = graph.pack.startCardPool
         guard pool.count >= totalUnits + 1 else {
             throw RuleError.startPoolTooSmall
@@ -30,6 +31,10 @@ public enum Classic1983RuleSet {
         let variant = config.detectiveCount == 3 && config.bobbyCount == 2 ? config.patrolVariant : nil
         var rulesHash = mutated?.rulesHash ?? "classic-\(graph.pack.cityId)-m\(maxSlots)-r\(revealSlots.map(String.init).joined(separator: ","))"
         if let variant { rulesHash += "-2p-" + variant.rawValue }
+        if let terrain = config.terrain {
+            guard terrain.valid, graph.pack.version == terrain.key, mutated == nil else { throw RuleError.invalidPhase }
+            rulesHash += "-" + terrain.key
+        }
         let detWallet = TicketWallet(
             taxi: mutated?.detectiveTaxiStart ?? TicketWallet.classicDetective.taxi,
             bus: TicketWallet.classicDetective.bus,
@@ -99,14 +104,26 @@ public enum Classic1983RuleSet {
             seedCommitment: commitment
         )
         pub.patrolVariant = variant
-        let secret = SecretMrXState(
+        pub.terrain = config.terrain
+        var secret = SecretMrXState(
             currentNode: mrXStart,
             startNode: mrXStart,
             trajectory: [],
             seed: config.seed,
             commitmentNonceHex: nonceHex
         )
-        return FullGameState(pub: pub, secret: secret)
+        if config.terrain != nil {
+            pub.pendingEntries = [:]
+            pub.policeMountainStay = [:]
+            secret.mountainStay = 0
+            secret.waypoint = [27,40,49,65,89,90,97,98][Int(rng.next() % 8)]
+            secret.waypointCleared = false
+        }
+        var initial = FullGameState(pub: pub, secret: secret)
+        if config.terrain != nil && legalMrXMoves(graph:graph,state:initial).isEmpty {
+            initial.pub.phase = .finished(winner:.detectivesSurroundedMrX)
+        }
+        return initial
     }
 
     /// Post-game cryptographic proof that the revealed seed & nonce match the Turn-0 public `seedCommitment` (`ISSUE-001`).
@@ -156,11 +173,11 @@ public enum Classic1983RuleSet {
 
     /// Returns all legal Phantom K commands for the current phase, including atomic 2-step lookahead validation for Express 2X.
     public static func legalMrXMoves(graph: CityGraph, state: FullGameState) -> [MrXMoveCommand] {
-        guard !state.pub.isFinished else { return [] }
+        guard !state.pub.isFinished, state.encounter == nil else { return [] }
         let disabledLines = state.pub.mutatedRules?.disabledSubwayLines ?? []
         let doubleMoveAllowed = state.pub.mutatedRules?.doubleMoveEnabled ?? true
         let occupied = state.pub.occupiedPoliceNodes
-        let singleSteps = legalMrXSingleSteps(
+        var singleSteps = legalMrXSingleSteps(
             graph: graph,
             from: state.secret.currentNode,
             wallet: state.pub.mrXWallet,
@@ -168,6 +185,12 @@ public enum Classic1983RuleSet {
             disabledSubwayLines: disabledLines
         )
 
+        if let terrain = state.pub.terrain {
+            singleSteps = singleSteps.filter { terrain.open($0.toNode, slot: state.pub.slot + 1) }
+            if (state.secret.mountainStay ?? 0) >= terrain.mountainLimit {
+                singleSteps = singleSteps.filter { TerrainTrial.downhill(from: state.secret.currentNode, to: $0.toNode) }
+            }
+        }
         switch state.pub.phase {
         case .mrXDoubleMoveSecondStep:
             // Chaining Express 2X is strictly illegal.
@@ -177,6 +200,7 @@ public enum Classic1983RuleSet {
             var allMoves = singleSteps
             if doubleMoveAllowed && state.pub.mrXWallet.doubleMove > 0 && state.pub.slot <= state.pub.maxSlots - 2 {
                 for step1 in singleSteps {
+                    if state.pub.terrain != nil && (TerrainTrial.mountains.contains(step1.toNode) || TerrainTrial.mountains.contains(state.secret.currentNode)) { continue }
                     var nextWallet = state.pub.mrXWallet
                     let spent1: TicketType = step1.useBlackTicket ? .black : ticketType(for: step1.actualTransport)!
                     _ = nextWallet.spend(spent1)
@@ -188,7 +212,7 @@ public enum Classic1983RuleSet {
                         occupiedPolice: occupied,
                         disabledSubwayLines: disabledLines
                     )
-                    if !step2Candidates.isEmpty {
+                    if step2Candidates.contains(where: { state.pub.terrain?.open($0.toNode, slot: state.pub.slot + 2) ?? true }) {
                         allMoves.append(MrXMoveCommand(
                             toNode: step1.toNode,
                             actualTransport: step1.actualTransport,
@@ -229,6 +253,13 @@ public enum Classic1983RuleSet {
             for target in graph.neighbors(of: unit.node, via: .corridor).sorted()
                 where !otherPoliceNodes.contains(target) {
                 moves.append(PoliceMoveCommand(unitIndex: unitIndex, toNode: target, transport: .corridor))
+            }
+        }
+        if let terrain = state.terrain {
+            moves = moves.filter { terrain.open($0.toNode, slot: state.slot) }
+            if let pending = state.pendingEntries?[unitIndex], moves.contains(pending.move) { return [pending.move] }
+            if (state.policeMountainStay?[unitIndex] ?? 0) >= terrain.mountainLimit {
+                moves = moves.filter { TerrainTrial.downhill(from: unit.node, to: $0.toNode) }
             }
         }
         return moves
@@ -285,6 +316,8 @@ public enum Classic1983RuleSet {
         state: FullGameState,
         command: MrXMoveCommand
     ) throws -> FullGameState {
+        if state.encounter != nil { throw RuleError.invalidPhase }
+        if state.pub.terrain != nil && !legalMrXMoves(graph: graph, state: state).contains(command) { throw RuleError.illegalDestination }
         guard !state.pub.isFinished else { throw RuleError.gameAlreadyFinished }
         guard state.pub.phase == .mrXTurn || state.pub.phase == .mrXDoubleMoveSecondStep else {
             throw RuleError.invalidPhase
@@ -345,7 +378,18 @@ public enum Classic1983RuleSet {
         next.pub.slot += 1
         next.secret.currentNode = command.toNode
 
+        if let terrain = next.pub.terrain {
+            if next.secret.waypoint == command.toNode { next.secret.waypointCleared = true }
+            let stay = next.secret.mountainStay ?? 0
+            next.secret.mountainStay = TerrainTrial.mountains.contains(command.toNode) ? stay + 1 : 0
+            if let zone = TerrainTrial.zone(command.toNode), zone != next.lastEncounterZone,
+               let officer = state.pub.policeUnits.firstIndex(where: { TerrainTrial.zone($0.node) == zone }) {
+                next.lastEncounterZone = zone
+                next.encounter = try makeEncounter(terrain, zone: zone, officer: officer, state: next)
+            } else if TerrainTrial.zone(command.toNode) == nil { next.lastEncounterZone = nil }
+        }
         let isReveal = next.pub.revealSlots.contains(next.pub.slot)
+            || next.pub.terrain?.reveals(command.toNode, express:command.activateDoubleMove) == true
         let doubleStepTag: Int? = command.activateDoubleMove ? 1 : (isSecondStep ? 2 : nil)
         let entry = TravelLogEntry(
             slot: next.pub.slot,
@@ -369,6 +413,10 @@ public enum Classic1983RuleSet {
             usedDoubleMove: command.activateDoubleMove || isSecondStep
         ))
 
+        if next.lastEncounterZone != nil && next.lastEncounterZone != state.lastEncounterZone && next.encounter == nil {
+            next.pub.phase = .finished(winner:.detectivesSurroundedMrX)
+            return next
+        }
         if command.activateDoubleMove {
             next.pub.phase = .mrXDoubleMoveSecondStep
             return next
@@ -386,6 +434,8 @@ public enum Classic1983RuleSet {
         state: FullGameState,
         command: PoliceMoveCommand
     ) throws -> FullGameState {
+        if state.encounter != nil { throw RuleError.invalidPhase }
+        if state.pub.terrain != nil && !legalPoliceMoves(graph: graph, state: state.pub, unitIndex: command.unitIndex).contains(command) { throw RuleError.illegalDestination }
         guard !state.pub.isFinished else { throw RuleError.gameAlreadyFinished }
 
         let activeIdx: Int
@@ -423,6 +473,20 @@ public enum Classic1983RuleSet {
         }
 
         var next = state
+        if let terrain = state.pub.terrain {
+            let saved = state.pub.pendingEntries?[activeIdx]
+            let delay = saved?.move == command ? (saved?.remaining ?? 0) : terrain.delay(command, from: unit.node)
+            if delay > 0 {
+                next.pub.pendingEntries?[activeIdx] = .init(move: command, remaining: delay - 1)
+                if let remainingAfterFlex {
+                    return advanceFlexiblePoliceRound(graph:graph,state:next,unmovedUnitIndices:remainingAfterFlex,hadAnyMoveThisRound:true)
+                }
+                return advanceToNextPoliceOrEndRound(graph:graph,state:next,startingIndex:activeIdx+1)
+            }
+            next.pub.pendingEntries?[activeIdx] = nil
+            let old = state.pub.policeMountainStay?[activeIdx] ?? 0
+            next.pub.policeMountainStay?[activeIdx] = TerrainTrial.mountains.contains(command.toNode) ? old + 1 : 0
+        }
         if command.transport == .corridor {
             next.pub.remainingDetectiveCorridorUses -= 1
         } else {
@@ -451,6 +515,15 @@ public enum Classic1983RuleSet {
             return next
         }
 
+        if let terrain = next.pub.terrain, let zone = TerrainTrial.zone(command.toNode),
+           zone == TerrainTrial.zone(next.secret.currentNode), zone != next.lastEncounterZone {
+            next.lastEncounterZone = zone
+            next.encounter = try makeEncounter(terrain, zone:zone, officer:activeIdx, state:next)
+            if next.encounter == nil {
+                next.pub.phase = .finished(winner:.detectivesSurroundedMrX)
+                return next
+            }
+        }
         if let remainingAfterFlex {
             return advanceFlexiblePoliceRound(graph: graph, state: next, unmovedUnitIndices: remainingAfterFlex, hadAnyMoveThisRound: true)
         }
@@ -461,13 +534,17 @@ public enum Classic1983RuleSet {
 
     /// Stores ALL unmoved units (`unmovedUnitIndices`) in `.policeFlexibleTurn` so a temporarily blocked unit
     /// regains its move automatically as soon as another detective vacates its exit (`A -> B -> C` chain)!
-    private static func advanceFlexiblePoliceRound(
+    static func advanceFlexiblePoliceRound(
         graph: CityGraph,
         state: FullGameState,
         unmovedUnitIndices: [Int],
         hadAnyMoveThisRound: Bool
     ) -> FullGameState {
         var next = state
+        if next.encounter != nil {
+            next.encounter?.resume = .flexible(unmovedUnitIndices,hadMove:hadAnyMoveThisRound)
+            return next
+        }
         let hasAnyMovable = unmovedUnitIndices.contains { !legalPoliceMoves(graph: graph, state: next.pub, unitIndex: $0).isEmpty }
         if hasAnyMovable {
             next.pub.phase = .policeFlexibleTurn(remainingUnitIndices: unmovedUnitIndices)
@@ -476,12 +553,16 @@ public enum Classic1983RuleSet {
         return finalizePoliceRound(graph: graph, state: next, allPoliceStuck: !hadAnyMoveThisRound)
     }
 
-    private static func advanceToNextPoliceOrEndRound(
+    static func advanceToNextPoliceOrEndRound(
         graph: CityGraph,
         state: FullGameState,
         startingIndex: Int
     ) -> FullGameState {
         var next = state
+        if next.encounter != nil {
+            next.encounter?.resume = .fixed(startingIndex)
+            return next
+        }
         let count = next.pub.policeUnits.count
 
         for idx in startingIndex..<count {
@@ -507,12 +588,12 @@ public enum Classic1983RuleSet {
         }
 
         if next.pub.slot >= next.pub.maxSlots {
-            next.pub.phase = .finished(winner: .mrXSurvived24Slots)
+            next.pub.phase = .finished(winner: next.secret.waypointCleared == false ? .waypointMissed : .mrXSurvived24Slots)
             return next
         }
 
         next.pub.phase = .mrXTurn
-        if legalMrXMoves(graph: graph, state: next).isEmpty {
+        if next.encounter == nil && legalMrXMoves(graph: graph, state: next).isEmpty {
             next.pub.phase = .finished(winner: .detectivesSurroundedMrX)
         }
         return next
@@ -522,7 +603,7 @@ public enum Classic1983RuleSet {
 
     /// Throws `postGameReplayUnavailableBeforeFinish` if called before the match finishes (prevents accidental mid-match secret leaks!).
     public static func buildAuthoritativePostGameReplay(state: FullGameState) throws -> [FullPathReplayFrame] {
-        guard state.pub.isFinished else {
+        guard state.pub.isFinished, state.encounter == nil else {
             throw RuleError.postGameReplayUnavailableBeforeFinish
         }
         return buildReplayFramesUnchecked(state: state)
@@ -530,7 +611,7 @@ public enum Classic1983RuleSet {
 
     /// Safe non-throwing post-game replay builder: returns `[]` if match is still in progress!
     public static func buildPostGameReplay(state: FullGameState) -> [FullPathReplayFrame] {
-        guard state.pub.isFinished else { return [] }
+        guard state.pub.isFinished, state.encounter == nil else { return [] }
         return buildReplayFramesUnchecked(state: state)
     }
 

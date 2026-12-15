@@ -355,9 +355,10 @@ public struct FastCityGraph: Sendable {
     @inline(__always)
     public func minPoliceDistance(from node: Int, to policeNodes: [Int]) -> Int {
         var best = 255
-        let base = node * strideSize
+        let base = (denseIndex(for: node) ?? -1) * strideSize
         for p in policeNodes {
-            let d = Int(apspPolice[base + p])
+            guard base >= 0, let i = denseIndex(for: p) else { continue }
+            let d = Int(apspPolice[base + i])
             if d < best { best = d }
         }
         return best
@@ -368,9 +369,10 @@ public struct FastCityGraph: Sendable {
     public func twoClosestPoliceDistances(from node: Int, to policeNodes: [Int]) -> (Int, Int) {
         var d1 = 255
         var d2 = 255
-        let base = node * strideSize
+        let base = (denseIndex(for: node) ?? -1) * strideSize
         for p in policeNodes {
-            let d = Int(apspPolice[base + p])
+            guard base >= 0, let i = denseIndex(for: p) else { continue }
+            let d = Int(apspPolice[base + i])
             if d < d1 {
                 d2 = d1
                 d1 = d
@@ -389,7 +391,8 @@ public struct FastCityGraph: Sendable {
         let canSub = wallet.subway > 0 || wallet.black > 0
         let canCorr = wallet.black > 0
 
-        sources.forEach { u in
+        sources.forEach { index in
+            let u = externalNodeId(forDense: index)
             if canTaxi { result = result.union(neighborsMask(of: u, via: .taxi)) }
             if canBus { result = result.union(neighborsMask(of: u, via: .bus)) }
             if canSub { result = result.union(neighborsMask(of: u, via: .subway)) }
@@ -402,7 +405,7 @@ public struct FastCityGraph: Sendable {
 /// Fast Float32 HMM belief state strictly built from `PublicGameState` with exact Double-Move alignment.
 public struct FastBeliefState: Sendable {
     public var candidates: NodeBitSet256
-    public var posterior: [Float] // indexed by nodeId (0...maxNodeId)
+    public var posterior: [Float] // same dense index as candidates, convert IDs with fast.denseIndex(for:)
     public var entropyBits: Float
 
     public static func build(
@@ -413,13 +416,13 @@ public struct FastBeliefState: Sendable {
         let stride = fast.strideSize
         var initPoliceMask = NodeBitSet256.empty
         for p in (publicState.policeVisitHistory.first ?? publicState.policeUnits.map(\.node)) {
-            initPoliceMask.insert(p)
+            if let index = fast.denseIndex(for: p) { initPoliceMask.insert(index) }
         }
 
         var cands = fast.startPoolMask.subtracting(initPoliceMask)
         if cands.isEmpty {
-            for id in fast.graph.allNodeIds() where !initPoliceMask.contains(id) {
-                cands.insert(id)
+            for id in fast.graph.allNodeIds() {
+                if let i = fast.denseIndex(for: id), !initPoliceMask.contains(i) { cands.insert(i) }
             }
         }
 
@@ -434,7 +437,7 @@ public struct FastBeliefState: Sendable {
         for (idx, entry) in publicState.travelLog.enumerated() {
             let pBeforeList = safeHistory[min(policeRoundIdx, safeHistory.count - 1)]
             var pBeforeMask = NodeBitSet256.empty
-            for p in pBeforeList { pBeforeMask.insert(p) }
+            for p in pBeforeList { if let index = fast.denseIndex(for: p) { pBeforeMask.insert(index) } }
 
             let didPoliceMove = (entry.isDoubleMoveStep != 1)
             if didPoliceMove { policeRoundIdx += 1 }
@@ -449,7 +452,7 @@ public struct FastBeliefState: Sendable {
                 pAfterList = pBeforeList
             }
             var pAfterMask = NodeBitSet256.empty
-            for p in pAfterList { pAfterMask.insert(p) }
+            for p in pAfterList { if let index = fast.denseIndex(for: p) { pAfterMask.insert(index) } }
 
             let isCapturedFinal = (idx == publicState.travelLog.count - 1)
                 && (publicState.phase == .finished(winner: .detectivesCaptured))
@@ -485,7 +488,7 @@ public struct FastBeliefState: Sendable {
         var nextCands = candidates
         var nextDist = posterior
         var pMask = NodeBitSet256.empty
-        for p in policeNodes { pMask.insert(p) }
+        for p in policeNodes { if let index = fast.denseIndex(for: p) { pMask.insert(index) } }
 
         Self.advanceInPlace(
             fast: fast,
@@ -517,7 +520,12 @@ public struct FastBeliefState: Sendable {
         evasionBeta: Float
     ) {
         let stride = fast.strideSize
-        if let revealed = revealedNode {
+        if let revealedNode {
+            guard let revealed = fast.denseIndex(for: revealedNode) else {
+                candidates = .empty
+                dist = Array(repeating: 0, count: stride)
+                return
+            }
             candidates = .empty
             candidates.insert(revealed)
             for i in 0..<stride { dist[i] = 0 }
@@ -529,7 +537,7 @@ public struct FastBeliefState: Sendable {
             candidates.forEach { u in
                 let pu = dist[u]
                 guard pu > 1e-9 else { return }
-                let reach = fast.neighborsMask(of: u, viaTicket: ticket).subtracting(policeBeforeMask)
+                let reach = fast.neighborsMask(of: fast.externalNodeId(forDense: u), viaTicket: ticket).subtracting(policeBeforeMask)
                 guard !reach.isEmpty else { return }
 
                 if evasionBeta <= 0.001 {
@@ -543,8 +551,9 @@ public struct FastBeliefState: Sendable {
                     var tmpWeights: [(Int, Float)] = []
                     tmpWeights.reserveCapacity(reach.count)
                     reach.forEach { v in
-                        let dPol = Float(min(fast.minPoliceDistance(from: v, to: policeBeforeList), 5))
-                        let deg = Float(fast.neighborsMask(of: v, viaTicket: .black).count)
+                        let external = fast.externalNodeId(forDense: v)
+                        let dPol = Float(min(fast.minPoliceDistance(from: external, to: policeBeforeList), 5))
+                        let deg = Float(fast.neighborsMask(of: external, viaTicket: .black).count)
                         let score = dPol * 1.1 + log2(1.0 + deg) * 0.45
                         let w = exp(evasionBeta * score)
                         tmpWeights.append((v, w))
