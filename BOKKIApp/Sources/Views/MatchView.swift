@@ -25,6 +25,15 @@ public struct MatchView: View {
 
     public var body: some View {
         let pal = vm.resolvedPalette
+        VStack(spacing: 0) {
+            if !vm.isMatchFinished && !vm.isInMicroEncounter {
+                InvestigationHUD(vm: vm)
+            }
+            matchContent(pal)
+        }
+    }
+
+    private func matchContent(_ pal: NoirResolvedPalette) -> some View {
         GeometryReader { geo in
             let layout = resolveLayout(geo.size)
 
@@ -683,7 +692,7 @@ public struct MatchView: View {
                                     VStack(alignment: .leading, spacing: 1) {
                                         HStack(spacing: 3) {
                                             let uStName = vm.activeBoardGraph.nodesById[unit.node]?.displayName(in: vm.language) ?? "#\(unit.node)"
-                                            Text("\(unit.id) \(uStName)")
+                                            Text("\(DetectivePersona.label(unit.id, vm.language)) · \(uStName)")
                                                 .font(.system(size: 10.5, weight: .black))
                                                 .foregroundStyle(NoirColor.inkPrimary)
                                                 .lineLimit(1)
@@ -1127,7 +1136,7 @@ public struct MatchView: View {
                             VStack(alignment: .leading, spacing: 1) {
                                 HStack(spacing: 2) {
                                     let uStName = vm.activeBoardGraph.nodesById[unit.node]?.displayName(in: vm.language) ?? "#\(unit.node)"
-                                    Text("\(unit.id) \(uStName)")
+                                    Text("\(DetectivePersona.label(unit.id, vm.language)) · \(uStName)")
                                         .font(.system(size: 9.5, weight: .black))
                                         .foregroundStyle(NoirColor.inkPrimary)
                                         .lineLimit(1)
@@ -1556,5 +1565,155 @@ public struct MatchView: View {
             return L10n.text("다음 목격: \(next)턴 (\(diff)턴 후)", "Next Sighting: Turn \(next) (in \(diff))", in: vm.language)
         }
         return L10n.text("최종 목격 구간", "Final Sighting Window", in: vm.language)
+    }
+}
+
+extension GameSessionViewModel {
+    func radioText(_ event: InvestigationRules.Event) -> String {
+        func station(_ node: Int) -> String { graph.nodesById[node]?.displayName(in: language) ?? "#\(node)" }
+        switch event {
+        case let .canvass(slot, origin, nearby):
+            return "T\(slot) · \(station(origin)) · " + (nearby
+                ? L10n.text("두 정거장 이내 감지", "K within two hops", in: language)
+                : L10n.text("두 정거장 이내 없음", "No K within two hops", in: language))
+        case let .checkpoint(slot, origin):
+            return "T\(slot) · \(station(origin)) · " + L10n.text("검문 2턴", "Checkpoint for two turns", in: language)
+        case let .alarm(slot, node):
+            return "T\(slot) · \(station(node)) · " + L10n.text("검문 경보!", "Checkpoint alarm!", in: language)
+        }
+    }
+}
+
+private struct InvestigationHUD: View {
+    let vm: GameSessionViewModel
+    private func tr(_ ko: String, _ en: String) -> String { L10n.text(ko, en, in: vm.language) }
+
+    private func bulletin(_ pub: PublicGameState) -> String {
+        var lines: [String] = []
+        if pub.slot <= 1 {
+            lines.append(pub.escapeGateOpenSlot == nil ? DetectivePersona.member("D1", vm.language).line
+                         : tr("동대구역과 서대구역을 지켜라.", "Guard Dongdaegu and Seodaegu."))
+        }
+        if pub.maxSlots - pub.slot == 5 { lines.append(tr("5턴 남았다!", "Five turns left!")) }
+        if let opening = pub.escapeGateOpenSlot {
+            lines.append(pub.gatesOpen ? tr("🚨 탈출구 개방됨!", "🚨 Gates open!")
+                : tr("탈출구 개방까지 \(opening - pub.slot)턴", "Gates in \(opening - pub.slot) turns"))
+        }
+        if let event = pub.investigation?.radioLog.last {
+            switch event {
+            case let .alarm(slot, _) where slot == pub.slot,
+                 let .canvass(slot, _, _) where slot == pub.slot,
+                 let .checkpoint(slot, _) where slot == pub.slot:
+                lines.append(vm.radioText(event))
+            default: break
+            }
+        }
+        if pub.lastRevealedSlot == pub.slot, pub.slot > 0, let node = pub.lastRevealedNode,
+           let station = vm.graph.nodesById[node] {
+            lines.append(station.displayName(in: vm.language) + tr(" 목격!", " sighting!"))
+        }
+        return lines.joined(separator: " · ")
+    }
+
+    var body: some View {
+        let pub = vm.state.pub
+        let message = bulletin(pub)
+        VStack(spacing: 0) {
+            HStack(spacing: 6) {
+                if !message.isEmpty {
+                    Text(tr("본부장 무전 · ", "HQ · ") + message)
+                        .font(.caption.bold()).foregroundStyle(NoirColor.taxiLight)
+                        .lineLimit(2).minimumScaleFactor(0.8).allowsHitTesting(false)
+                }
+                Spacer(minLength: 0)
+                ChiefButton(vm: vm)
+            }
+            .padding(.horizontal, 8)
+            if let rules = pub.investigation, let unit = vm.activeDetectiveUnitIndex.map({ pub.policeUnits[$0] }) ?? pub.policeUnits.first {
+                HStack {
+                    Text(DetectivePersona.label(unit.id, vm.language))
+                    Button("🔍 " + tr("탐문", "Canvass") + " (\(rules.canvasses))") { vm.investigate(.canvass) }
+                        .disabled(rules.canvasses == 0)
+                        .accessibilityHint(tr("두 정거장 이내에 괴도 K가 있는지 확인합니다.", "Check for K within two hops."))
+                    Button("🛡️ " + tr("검문", "Checkpoint") + " (\(rules.checkpoints))") { vm.investigate(.checkpoint) }
+                        .disabled(rules.checkpoints == 0 || rules.expiresAfter[unit.node] != nil)
+                        .accessibilityHint(tr("현재 역에서 두 턴 동안 검문합니다.", "Monitor this station for two turns."))
+                }
+                .font(.caption.bold()).lineLimit(1).minimumScaleFactor(0.75)
+                .buttonStyle(.bordered).disabled(!vm.isHumanTurn)
+                .opacity(vm.activeDetectiveUnitIndex == nil ? 0 : 1)
+                .frame(minHeight: 44)
+            }
+        }
+        .foregroundStyle(NoirColor.inkPrimary)
+        .frame(maxWidth: .infinity).background(NoirColor.bgPanel)
+    }
+}
+
+struct ChiefButton: View {
+    let vm: GameSessionViewModel
+    var masked = false
+    @State private var brief: HQMediationAdvice?
+    @State private var deferredStation: Int?
+
+    private func tr(_ ko: String, _ en: String) -> String { L10n.text(ko, en, in: vm.language) }
+
+    var body: some View {
+        Button {
+            brief = HQMediatorEngine.advise(graph: vm.graph, publicState: vm.state.pub,
+                                             belief: vm.belief, language: vm.language)
+        } label: {
+            Text(tr("📻 본부장 중재", "📻 Chief"))
+                .font(.caption.bold()).foregroundStyle(NoirColor.taxiLight)
+                .padding(.horizontal, 10).padding(.vertical, 6)
+                .background(NoirColor.bgCard, in: Capsule())
+                .overlay(Capsule().stroke(NoirColor.borderBright))
+                .frame(minHeight: 40)
+        }
+        .buttonStyle(.plain)
+        .popover(isPresented: Binding(get: { brief != nil }, set: { if !$0 { brief = nil } })) {
+            if let advice = brief {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(alignment: .top) {
+                        Text("📻 " + advice.headline).font(.headline).foregroundStyle(NoirColor.taxiLight)
+                        Spacer()
+                        Button { brief = nil } label: {
+                            Image(systemName: "xmark.circle.fill").font(.title2)
+                        }.accessibilityLabel(tr("닫기", "Close"))
+                    }
+                    Text(advice.body).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                    if let id = advice.focusStationId {
+                        Button {
+                            brief = nil
+                            if masked { deferredStation = id } else { vm.focusOnStation(id) }
+                        } label: {
+                            Label(tr("해당 역 보기", "View station"), systemImage: "scope")
+                                .font(.subheadline.bold()).frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        if masked {
+                            Text(tr("커튼을 열면 해당 역을 보여 드려요.", "The station comes into view after Hold-to-Peek."))
+                                .font(.caption)
+                        }
+                    }
+                }
+                .foregroundStyle(NoirColor.inkPrimary)
+                .padding(16).frame(width: 292)
+                .rotationEffect(.degrees(vm.route == .cafeTable && vm.tableSession?.activeSeat()?.rotated180 == true ? 180 : 0))
+                .presentationBackground(NoirColor.bgPanel)
+                .presentationCompactAdaptation(.popover)
+            }
+        }
+        .onChange(of: vm.matchRevision) { _, _ in
+            brief = nil
+            deferredStation = nil
+        }
+        .onChange(of: masked) { _, hidden in
+            brief = nil
+            if !hidden, let id = deferredStation {
+                deferredStation = nil
+                vm.focusOnStation(id)
+            }
+        }
     }
 }

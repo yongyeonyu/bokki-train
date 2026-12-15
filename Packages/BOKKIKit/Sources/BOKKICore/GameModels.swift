@@ -161,6 +161,13 @@ public enum SeedCommitmentVerifier {
 // MARK: - Zero-Knowledge Partition: Public vs Secret State
 
 public struct PublicGameState: Codable, Sendable, Equatable {
+    public internal(set) var investigation: InvestigationRules?
+    public var enablesInvestigationActions: Bool { investigation != nil }
+    internal var gateNodes: [Int]?
+    public var escapeGateNodes: [Int] { gateNodes ?? [] }
+    public internal(set) var escapeGateOpenSlot: Int?
+    public var gatesOpen: Bool { escapeGateOpenSlot.map { slot >= $0 } ?? false }
+    public internal(set) var escapedAtGate: Int?
     public internal(set) var terrain: TerrainTrial?
     public internal(set) var pendingEntries: [Int: PendingEntry]?
     public internal(set) var policeMountainStay: [Int: Int]?

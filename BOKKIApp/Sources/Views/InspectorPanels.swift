@@ -111,22 +111,15 @@ public struct SquadWalletsPanel: View {
                         .frame(width: 31, height: 31)
                         VStack(alignment: .leading, spacing: 2) {
                             HStack(spacing: 5) {
-                                Text(unit.id)
+                                Text(DetectivePersona.label(unit.id, vm.language))
+                                    .accessibilityHint(DetectivePersona.member(unit.id, vm.language).role)
+                                    .lineLimit(1).minimumScaleFactor(0.7)
                                     .font(.system(size: 12, weight: .black, design: .monospaced))
                                     .foregroundStyle(NoirColor.unitColor(index: unit.index, role: unit.role))
                                 Text("\(stName) (#\(unit.node))")
                                     .font(.system(size: 11, weight: .bold))
                                     .foregroundStyle(NoirColor.inkPrimary)
                                     .lineLimit(1)
-                                if unit.role == .bobby {
-                                    Text(L10n.patrolName(vm.language))
-                                        .font(.system(size: 9, weight: .bold))
-                                        .foregroundStyle(NoirColor.inkSecondary)
-                                        .padding(.horizontal, 4)
-                                        .padding(.vertical, 1)
-                                        .background(NoirColor.border)
-                                        .clipShape(RoundedRectangle(cornerRadius: 3))
-                                }
                                 Spacer(minLength: 2)
                                 statusPill(status, palette: pal)
                             }
@@ -215,6 +208,14 @@ public struct TransitLogPanel: View {
     public var body: some View {
         let pal = vm.resolvedPalette
         VStack(alignment: .leading, spacing: 8) {
+            if let log = vm.state.pub.investigation?.radioLog, !log.isEmpty {
+                DisclosureGroup(L10n.text("본부장 무전", "HQ Radio", in: vm.language)) {
+                    ForEach(log.indices, id: \.self) { index in
+                        Text(vm.radioText(log[index])).frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+                .font(.caption).foregroundStyle(NoirColor.inkPrimary)
+            }
             HStack {
                 Text(vm.isInMicroEncounter
                      ? L10n.text("조우 미니 운행표", "Micro Encounter Log", in: vm.language)
@@ -236,7 +237,7 @@ public struct TransitLogPanel: View {
             LazyVGrid(columns: columns, spacing: 6) {
                 ForEach(1...maxSlots, id: \.self) { slot in
                     let entry = logEntries.first(where: { $0.slot == slot })
-                    let isRevealSlot = revealSlots.contains(slot)
+                    let isRevealSlot = revealSlots.contains(slot) || entry?.isRevealSlot == true
                     let revealedNode = entry?.revealedNode
 
                     if let nid = revealedNode {
@@ -575,7 +576,9 @@ public struct PostGameReplayCard: View {
                         Text(L10n.winnerHeadline(winner, in: vm.language))
                             .font(.system(size: 15, weight: .black))
                             .foregroundStyle(detWon ? Color(hex: pal.legalHex) : Color(hex: pal.shadowHex))
-                        Text(L10n.winnerDetail(winner, slot: vm.state.pub.slot, in: vm.language))
+                        Text(vm.state.pub.escapedAtGate.flatMap { vm.graph.nodesById[$0] }.map {
+                            $0.displayName(in: vm.language) + L10n.text(" · 막차 탈출", " · Last train escape", in: vm.language)
+                        } ?? L10n.winnerDetail(winner, slot: vm.state.pub.slot, in: vm.language))
                             .font(.system(size: 11))
                             .foregroundStyle(NoirColor.inkSecondary)
                     }
@@ -745,20 +748,16 @@ public struct PostGameReplayCard: View {
                     }
                     .buttonStyle(.plain)
 
-                    if vm.isTutorial {
+                    if let stage = vm.selectedScenario.stage, stage.rawValue < GameScenario.campaign.count {
                         Button {
-                            vm.requestTransitionFromTutorialToClassicCase01()
+                            vm.selectScenario(GameScenario.campaign[stage.rawValue])
+                            vm.requestStartSelectedScenario()
                         } label: {
-                            Text(L10n.text("실전 대구 100역 출동 →", "Enter 100-Station Daegu →", in: vm.language))
-                                .font(.system(size: 12, weight: .black))
-                                .foregroundStyle(.white)
-                                .frame(maxWidth: .infinity)
-                                .frame(minHeight: 44)
-                                .background(NoirColor.line2Green)
-                                .clipShape(RoundedRectangle(cornerRadius: 6))
+                            Text(L10n.text("다음 단계 →", "Next Stage →", in: vm.language))
+                                .font(.caption.bold()).frame(maxWidth: .infinity, minHeight: 44)
                         }
-                        .buttonStyle(.plain)
-                    } else {
+                        .buttonStyle(.borderedProminent)
+                    } else if vm.selectedScenario.stage == nil {
                         Button {
                             vm.startRematch(swappingSide: true)
                         } label: {

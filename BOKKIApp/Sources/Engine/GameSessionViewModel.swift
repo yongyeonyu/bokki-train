@@ -60,7 +60,20 @@ public enum PoliceUnitTurnStatus: Equatable, Sendable {
 }
 
 public enum GameScenario: String, CaseIterable, Identifiable, Sendable {
-    case case0Tutorial
+
+    public var stage: DaeguCampaignStage? {
+        switch self {
+        case .case0Tutorial: .tutorial
+        case .downtown: .downtown
+        case .night: .night
+        case .citywide: .citywide
+        case .lastTrain: .lastTrain
+        default: nil
+        }
+    }
+
+    public static let campaign: [Self] = [.case0Tutorial, .downtown, .night, .citywide, .lastTrain]
+    case case0Tutorial, downtown, night, citywide, lastTrain
     case classicDaegu4D
     case classicDaegu5D
     case classicPatrol2P
@@ -70,6 +83,7 @@ public enum GameScenario: String, CaseIterable, Identifiable, Sendable {
 
     public var caseCode: String {
         switch self {
+        case .downtown, .night, .citywide, .lastTrain: return "STAGE \(stage!.rawValue)"
         case .case0Tutorial: return "CASE 00"
         case .classicDaegu4D: return "CASE 01"
         case .classicDaegu5D: return "CASE 02"
@@ -81,8 +95,9 @@ public enum GameScenario: String, CaseIterable, Identifiable, Sendable {
     public var isTutorial: Bool { self == .case0Tutorial }
     public var isExperimental: Bool { self == .experimentalCustom }
 
-    public var soloCase: SoloCase {
+    public var soloCase: SoloCase? {
         switch self {
+        case .downtown, .night, .citywide, .lastTrain: return nil
         case .case0Tutorial: return .tutorial
         case .classicDaegu4D: return .classic4D
         case .classicDaegu5D: return .classic5D
@@ -103,6 +118,7 @@ public enum GameScenario: String, CaseIterable, Identifiable, Sendable {
 
     public var portraitCol: Int {
         switch self {
+        case .downtown, .night, .citywide, .lastTrain: return stage!.rawValue - 1
         case .case0Tutorial: return 1
         case .classicDaegu4D: return 0
         case .classicDaegu5D: return 4
@@ -113,6 +129,10 @@ public enum GameScenario: String, CaseIterable, Identifiable, Sendable {
 
     public func title(in lang: BOKKILanguage) -> String {
         switch self {
+        case .downtown: return L10n.text("동성로·중구 포위망", "Dongseongno · Jung-gu Dragnet", in: lang)
+        case .night: return L10n.text("신천·수성못 야간 추격", "Sincheon · Suseong Lake Night Chase", in: lang)
+        case .citywide: return L10n.text("대구 광역 100역 전면전", "Daegu · 100-Station Showdown", in: lang)
+        case .lastTrain: return L10n.text("동대구역 막차 탈출 저지 작전", "Dongdaegu · Stop the Last Train Escape", in: lang)
         case .case0Tutorial:
             return L10n.text("반월당 첫 추격 (약 60초 입문)", "Banwoldang First Chase (~60s Intro)", in: lang)
         case .classicDaegu4D:
@@ -128,6 +148,13 @@ public enum GameScenario: String, CaseIterable, Identifiable, Sendable {
 
     public func summary(in lang: BOKKILanguage) -> String {
         switch self {
+        case .downtown, .night:
+            return L10n.text("탐문은 두 정거장 이내를 확인하고 검문은 두 턴 동안 통과를 알립니다. 각 2회.",
+                             "Canvass within two hops or set a two-turn checkpoint. Two uses each.", in: lang)
+        case .citywide: return GameScenario.classicDaegu4D.summary(in: lang)
+        case .lastTrain:
+            return L10n.text("탐문·검문 각 2회. 12턴부터 동대구역과 서대구역 막차 탈출구를 봉쇄하세요.",
+                             "Two canvasses and two checkpoints. Guard Dongdaegu and Seodaegu from turn 12.", in: lang)
         case .case0Tutorial:
             return L10n.text(
                 "12개 도심 역 · 6슬롯 · 김 반장의 단계별 코칭으로 공개 단서 소거와 첫 검거를 체험합니다.",
@@ -163,6 +190,10 @@ public enum GameScenario: String, CaseIterable, Identifiable, Sendable {
 
     public func specLine(in lang: BOKKILanguage) -> String {
         switch self {
+        case .downtown, .night, .citywide, .lastTrain:
+            let st = stage!
+            return L10n.text("\(st.stations)역 · \(st.slots)턴 · \(st.detectives)형사",
+                             "\(st.stations) Stn · \(st.slots)T · \(st.detectives)D", in: lang)
         case .case0Tutorial:
             return L10n.text("12역 · 6턴 · 연습", "12 Stn · 6T · Practice", in: lang)
         case .classicDaegu4D:
@@ -245,6 +276,65 @@ public final class GameSessionViewModel {
     public var state: FullGameState
     public var belief: BeliefSnapshot
     public var matchRevision: UInt64 = 0
+    struct FieldReport: Identifiable {
+        let id = UUID()
+        let station: Int
+        let pawn: String?
+        let text: String
+        let dramatic: Bool
+        let created = ProcessInfo.processInfo.systemUptime
+    }
+    private(set) var fieldReports: [FieldReport] = []
+    private var handoffReports: [FieldReport] = []
+
+    private func report(_ text: String, at station: Int, pawn: String? = nil, dramatic: Bool = false) {
+        let item = FieldReport(station: station, pawn: pawn, text: text, dramatic: dramatic)
+        if route == .cafeTable, let session = tableSession, !session.state.pub.isFinished,
+           case .maskedHandoff = session.curtain {
+            handoffReports.append(item)
+        } else {
+            fieldReports = Array(fieldReports.suffix(3)) + [item]
+        }
+    }
+
+    private func reportChanges(from old: PublicGameState, to pub: PublicGameState) {
+        func tr(_ ko: String, _ en: String) -> String { L10n.text(ko, en, in: language) }
+        func station(_ id: Int) -> String { graph.nodesById[id]?.displayName(in: language) ?? "#\(id)" }
+        for (before, unit) in zip(old.policeUnits, pub.policeUnits) where before.node != unit.node {
+            let name = DetectivePersona.member(unit.id, language).name
+            let place = station(unit.node)
+            let line = graph.nodesById[unit.node]?.metroLines.first
+            let task = line.map { tr("\($0.dropFirst())호선 경계 중", "guarding Line \($0.dropFirst())") }
+                ?? tr("주변 확인 중", "checking the area")
+            report(name + " · " + tr("\(place) 도착! \(task)", "At \(place), \(task)"), at: unit.node, pawn: unit.id)
+        }
+        if pub.travelLog.count > old.travelLog.count, let entry = pub.travelLog.last {
+            if let chief = pub.policeUnits.first {
+                for clue in FieldCoach.firstClues(in: pub.travelLog, language: language) {
+                    report(clue, at: chief.node, pawn: chief.id)
+                }
+            }
+            if let node = entry.revealedNode {
+                let alarm = pub.investigation?.radioLog.last == .alarm(slot: entry.slot, node: node)
+                report(alarm ? tr("🚨 검문 경보! 괴도 K 포착!", "🚨 Checkpoint! K spotted!")
+                             : tr("후후, 벌써 따라온 건가?", "Caught my shadow? Try catching me!"),
+                       at: node, dramatic: true)
+            }
+        }
+        if let rules = pub.investigation, rules.radioLog.count > (old.investigation?.radioLog.count ?? 0),
+           let event = rules.radioLog.last {
+            switch event {
+            case let .canvass(_, origin, hit):
+                report(hit ? tr("🔍 두 정거장 안에 흔적 포착!", "🔍 Traces within two hops!")
+                           : tr("🔍 주변 이상 무!", "🔍 Clear within two hops!"),
+                       at: origin, pawn: pub.policeUnits.first { $0.node == origin }?.id)
+            case let .checkpoint(_, origin):
+                report(tr("🛡️ \(station(origin)) 검문소 설치 완료!", "🛡️ Checkpoint set at \(station(origin))!"),
+                       at: origin, pawn: pub.policeUnits.first { $0.node == origin }?.id)
+            case .alarm: break
+            }
+        }
+    }
 
     // MARK: - Interactive Deduction Tools
     public var userRadarEnabled: Bool = true
@@ -510,7 +600,7 @@ public final class GameSessionViewModel {
         selectedScenario = scenario
         startFailureMessage = nil
         switch scenario {
-        case .case0Tutorial:
+        case .case0Tutorial, .downtown, .night, .citywide, .lastTrain:
             enableExperimentalCustom = false
             humanSide = .detectives
         case .classicDaegu4D:
@@ -532,8 +622,8 @@ public final class GameSessionViewModel {
     /// Prompts user before overwriting an existing saved live match (CASE 00 Tutorial NEVER prompts or overwrites!).
     public func requestStartSelectedScenario() {
         selectScenario(selectedScenario)
-        if selectedScenario == .case0Tutorial {
-            startCase0Tutorial()
+        if let stage = selectedScenario.stage {
+            startCampaign(stage)
             return
         }
         if let activeId = activeSavedMatch?.state.pub.matchId {
@@ -572,8 +662,8 @@ public final class GameSessionViewModel {
 
     /// P0-2 & P0-B: Transactional rematch — blocks starting a new match if an unrecorded finished match failed to persist!
     public func startRematch(swappingSide: Bool = false) {
-        if isTutorial {
-            startCase0Tutorial()
+        if let stage = selectedScenario.stage {
+            startCampaign(stage)
             return
         }
         if pendingFailedFinish != nil || isFinishPersistInFlight {
@@ -603,8 +693,8 @@ public final class GameSessionViewModel {
 
     public func startSelectedScenario() {
         selectScenario(selectedScenario)
-        if selectedScenario == .case0Tutorial {
-            startCase0Tutorial()
+        if let stage = selectedScenario.stage {
+            startCampaign(stage)
         } else {
             startClassicOrExperimentalMatch(replacingConfirmedMatchID: activeSavedMatch?.state.pub.matchId)
         }
@@ -709,6 +799,11 @@ public final class GameSessionViewModel {
         guard var session = tableSession else { return }
         if (try? session.completePeek(seatId: seatId, nowMs: monotonicNowMs())) != nil {
             tableSession = session
+            // Start the reading interval only after the opaque curtain lifts.
+            for item in handoffReports {
+                report(item.text, at: item.station, pawn: item.pawn, dramatic: item.dramatic)
+            }
+            handoffReports.removeAll()
             triggerHaptic(.medium)
             BOKKIAudioEngine.shared.playSFX(.uiClick)
             if let kNode = session.visibleProjection().phantomCurrentNode {
@@ -799,6 +894,7 @@ public final class GameSessionViewModel {
                 playMoveSFX(transport: cmd.transport, shadow: false, doubleMove: false)
             }
             tableSession = session
+            reportChanges(from: state.pub, to: session.state.pub)
             state = session.state
             matchRevision += 1
             // P0-01: Whenever a move hands off to another seat (curtain masked), immediately reset camera to public overview!
@@ -849,6 +945,7 @@ public final class GameSessionViewModel {
                     session.remaskImmediately()
                     resetTableCameraToPublicOverview()
                     tableSession = session
+                    reportChanges(from: state.pub, to: session.state.pub)
                     state = session.state
                     matchRevision += 1
                     refreshDerivedState()
@@ -860,6 +957,7 @@ public final class GameSessionViewModel {
                     session.remaskImmediately()
                     resetTableCameraToPublicOverview()
                     tableSession = session
+                    reportChanges(from: state.pub, to: session.state.pub)
                     state = session.state
                     matchRevision += 1
                     refreshDerivedState()
@@ -909,7 +1007,7 @@ public final class GameSessionViewModel {
         var next: [GameScenario: CareerStats] = [:]
         let cases: [GameScenario] = [.classicDaegu4D, .classicDaegu5D, .classicPatrol2P]
         for sc in cases {
-            guard let sKey = try? sc.soloCase.standingsKey(turnOrder: turnOrder) else { continue }
+            guard let sKey = try? sc.soloCase?.standingsKey(turnOrder: turnOrder) else { continue }
             let key = CareerKey(standingsKey: sKey, side: humanSide.soloSide, difficultyRaw: difficulty.rawValue)
             if let st = try? await matchStore.stats(for: key) {
                 next[sc] = st
@@ -1054,11 +1152,11 @@ public final class GameSessionViewModel {
     }
 
     private func buildLocalMatchSave() -> LocalMatchSave? {
-        guard !isTutorial, let journal = currentJournal else { return nil }
+        guard !isTutorial, let solo = selectedScenario.soloCase, let journal = currentJournal else { return nil }
         return LocalMatchSave(
             revision: matchRevision,
             savedAt: Date(),
-            scenario: selectedScenario.soloCase,
+            scenario: solo,
             side: humanSide.soloSide,
             difficultyRaw: difficulty.rawValue,
             cityPackVersion: graph.pack.version,
@@ -1153,6 +1251,40 @@ public final class GameSessionViewModel {
     }
 
     // MARK: - Transactional Match Launchers (P0-2 Fixed!)
+
+    public func investigate(_ action: InvestigationAction) {
+        guard isHumanTurn, humanSide == .detectives, let index = activeDetectiveUnitIndex else { return }
+        var updated = state
+        do {
+            try InvestigationRules.perform(action, unit: index, graph: graph, state: &updated)
+        } catch { return }
+        dismissTransientPickers()
+        reportChanges(from: state.pub, to: updated.pub)
+        state = updated
+        matchRevision += 1
+        broadcastWatchSnapshot()
+        BOKKIAudioEngine.shared.playSFX(.uiClick)
+    }
+
+    private func startCampaign(_ stage: DaeguCampaignStage) {
+        if stage == .tutorial { startCase0Tutorial(); return }
+        guard let (board, initial) = try? stage.start() else {
+            startFailureMessage = L10n.renderBanner(.startFailed, in: language)
+            return
+        }
+        cancelAI()
+        isTutorial = false
+        isExperimentalCustomMatch = false
+        humanSide = .detectives
+        currentJournal = nil
+        aiRNG = SeededGenerator(seed: GameConfig.randomOperationalSeed())
+        loadBoard(graph: board, state: initial, radarDefault: activeAssists.radar != .off)
+        route = .match
+        statusEvent = .detectivesStart
+        BOKKIAudioEngine.shared.playBGM(.noirMain)
+        broadcastWatchSnapshot()
+        advanceAITurnsIfNeeded()
+    }
 
     public func startCase0Tutorial() {
         cancelAI()
@@ -1284,6 +1416,8 @@ public final class GameSessionViewModel {
         if prebuiltFast == nil && graph.pack.cityId == "kr-daegu" && !isExperimentalCustomMatch {
             self.cachedDaeguFastGraph = self.fastGraph
         }
+        fieldReports.removeAll()
+        handoffReports.removeAll()
         self.state = state
         self.matchRevision = initialRevision
         self.userRadarEnabled = radarDefault
@@ -1748,6 +1882,7 @@ public final class GameSessionViewModel {
                 } else {
                     nextState = try Classic1983RuleSet.applyPoliceMove(graph: graph, state: state, command: cmd)
                 }
+                if !wasMicro { reportChanges(from: state.pub, to: nextState.pub) }
                 state = nextState
                 matchRevision += 1
                 appendJournalAction(.police(cmd))
@@ -1778,6 +1913,7 @@ public final class GameSessionViewModel {
                 } else {
                     nextState = try Classic1983RuleSet.applyMrXMove(graph: graph, state: state, command: cmd)
                 }
+                if !wasMicro { reportChanges(from: state.pub, to: nextState.pub) }
                 state = nextState
                 matchRevision += 1
                 appendJournalAction(.phantom(cmd))
@@ -1862,7 +1998,11 @@ public final class GameSessionViewModel {
             } else {
                 let prof = MrXAIProfile.default(for: difficulty)
                 var rng = aiRNG
-                preferred = MrXAISolver.selectMove(fast: boardFast, state: boardState, profile: prof, rng: &rng)
+                let pub = boardState.pub
+                let escape = pub.escapeGateOpenSlot.flatMap { opening in
+                    pub.slot + 1 >= opening ? legal.first { pub.escapeGateNodes.contains($0.toNode) } : nil
+                }
+                preferred = escape ?? MrXAISolver.selectMove(fast: boardFast, state: boardState, profile: prof, rng: &rng)
                 aiRNG = rng
             }
 
@@ -1876,6 +2016,7 @@ public final class GameSessionViewModel {
                     applied = try? Classic1983RuleSet.applyMrXMove(graph: graph, state: state, command: move)
                 }
                 guard let next = applied else { continue }
+                if !wasMicro { reportChanges(from: state.pub, to: next.pub) }
                 state = next
                 matchRevision += 1
                 appendJournalAction(.phantom(move))
@@ -1919,6 +2060,7 @@ public final class GameSessionViewModel {
                 }
                 guard let next = applied else { continue }
                 let unitBefore = boardState.pub.policeUnits.indices.contains(move.unitIndex) ? boardState.pub.policeUnits[move.unitIndex] : nil
+                if !wasMicro { reportChanges(from: state.pub, to: next.pub) }
                 state = next
                 matchRevision += 1
                 appendJournalAction(.police(move))
@@ -1950,6 +2092,7 @@ public final class GameSessionViewModel {
                 }
                 guard let next = applied else { continue }
                 let unitBefore = boardState.pub.policeUnits.indices.contains(move.unitIndex) ? boardState.pub.policeUnits[move.unitIndex] : nil
+                if !wasMicro { reportChanges(from: state.pub, to: next.pub) }
                 state = next
                 matchRevision += 1
                 appendJournalAction(.police(move))

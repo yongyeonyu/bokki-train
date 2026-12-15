@@ -427,6 +427,7 @@ public final class DaeguNoirMapScene: SKScene {
         }
 
         renderDynamicOverlays(vm: vm, graph: boardGraph, palette: palette)
+        renderInvestigation(vm: vm, graph: boardGraph)
         updateStationVisuals(vm: vm, graph: boardGraph, palette: palette)
         renderSketchMarks(vm: vm, graph: boardGraph, palette: palette)
         updatePawns(vm: vm, graph: boardGraph, palette: palette)
@@ -438,6 +439,8 @@ public final class DaeguNoirMapScene: SKScene {
             guard let seat = session.activeSeat() else { return true }
             return session.curtain != .revealed(seatId: seat.id)
         }()
+
+        syncReports(isTableMasked || vm.isReplayMode || vm.isInMicroEncounter ? [] : vm.fieldReports)
 
         if vm.immediateBoardResetNonce != lastImmediateResetNonce || isTableMasked {
             lastImmediateResetNonce = vm.immediateBoardResetNonce
@@ -496,7 +499,7 @@ public final class DaeguNoirMapScene: SKScene {
         }
 
         // Compute tight framing bounds for small boards (U5 Case 0 Tutorial!) vs full 100-node board
-        if graph.pack.nodes.count <= 20 && !graph.pack.nodes.isEmpty {
+        if graph.pack.nodes.count <= 52 && !graph.pack.nodes.isEmpty {
             let pts = graph.pack.nodes.map { skPoint(for: $0) }
             let minX = pts.map(\.x).min() ?? 0
             let maxX = pts.map(\.x).max() ?? boardWidth
@@ -522,13 +525,26 @@ public final class DaeguNoirMapScene: SKScene {
         bgRect.zPosition = 0
         staticBoardRoot.addChild(bgRect)
 
-        if graph.pack.cityId == "kr-daegu" && graph.pack.nodes.count == 100,
-           let mapTex = PixelSpriteStore.shared.fullTexture(.daeguMapPreview) {
+        if graph.pack.cityId == "kr-daegu" || graph.pack.cityId.hasPrefix("kr-daegu-stage-"),
+           let mapTex = PixelSpriteStore.shared.fullTexture(.daeguRealGIS) {
             let sprite = SKSpriteNode(texture: mapTex, size: CGSize(width: boardWidth, height: boardHeight))
             sprite.position = CGPoint(x: boardWidth * 0.5, y: boardHeight * 0.5)
-            sprite.alpha = 0.24
+            sprite.alpha = 0.46
             sprite.zPosition = 1
             staticBoardRoot.addChild(sprite)
+
+            // Sheet order follows the six original landmark illustrations.
+            let columns = ["lm_83tower": 0, "lm_banwoldang": 1, "lm_suseong_lake": 2,
+                           "lm_dongdaegu_ktx": 3, "lm_sincheon_bridge": 4, "lm_monorail": 5]
+            for station in graph.pack.nodes {
+                guard let id = station.landmarkId, let col = columns[id],
+                      let texture = PixelSpriteStore.shared.cellTexture(.daeguLandmarks, col: col, row: 0) else { continue }
+                let art = SKSpriteNode(texture: texture, size: CGSize(width: 48, height: 48))
+                art.position = skPoint(for: station)
+                art.position.y += 30
+                art.zPosition = CGFloat(BoardRenderLayer.landmarks.rawValue)
+                staticBoardRoot.addChild(art)
+            }
         } else {
             let gridPath = CGMutablePath()
             let step: CGFloat = 64
@@ -669,6 +685,60 @@ public final class DaeguNoirMapScene: SKScene {
     }
 
     // MARK: - Dynamic Tactical Overlays (Strict U2 Radar, Legal Links, P1-7 T0..T_end Replay!)
+
+    private var lastWave: String?
+
+    private func renderInvestigation(vm: GameSessionViewModel, graph: CityGraph) {
+        let pub = vm.state.pub
+        guard let rules = pub.investigation, !vm.isReplayMode else { return }
+        let reduced = UIAccessibility.isReduceMotionEnabled
+        func marker(_ id: Int, _ text: String, gate: Bool) {
+            guard let station = graph.nodesById[id] else { return }
+            let label = SKLabelNode(fontNamed: "HelveticaNeue-Bold")
+            label.text = text
+            label.fontSize = 18
+            label.fontColor = pub.gatesOpen ? .systemYellow : .white
+            label.verticalAlignmentMode = .center
+            let plate = SKShapeNode(rectOf: CGSize(width: label.frame.width + 9, height: 26), cornerRadius: 6)
+            plate.fillColor = .black
+            plate.strokeColor = gate && pub.gatesOpen ? .systemOrange : .cyan
+            plate.position = skPoint(for: station)
+            plate.position.y += gate ? 49 : -32
+            plate.zPosition = CGFloat(BoardRenderLayer.worldTooltips.rawValue - BoardRenderLayer.tacticalOverlay.rawValue)
+            label.zPosition = 1
+            plate.addChild(label)
+            dynamicOverlayRoot.addChild(plate)
+            if gate && !reduced {
+                let t = pub.gatesOpen ? 0.45 : 1.1
+                plate.run(.repeatForever(.sequence([.fadeAlpha(to: 0.62, duration: t), .fadeIn(withDuration: t)])))
+            }
+        }
+        for id in pub.escapeGateNodes {
+            marker(id, vm.language == .ko ? "🚪 탈출구" : "🚪 Gate", gate: true)
+        }
+        for id in rules.expiresAfter.keys { marker(id, "🛡️", gate: false) }
+
+        guard case let .canvass(slot, origin, _) = rules.radioLog.last, slot == pub.slot else { return }
+        let key = "\(pub.matchId)-\(rules.radioLog.count)"
+        guard lastWave != key else { return }
+        lastWave = key
+        let distances = graph.multiSourceHopDistances(from: [origin], includeCorridor: true)
+        for (id, distance) in distances where distance <= 2 {
+            guard let station = graph.nodesById[id] else { continue }
+            let ring = SKShapeNode(circleOfRadius: 17)
+            ring.position = skPoint(for: station)
+            ring.strokeColor = .cyan
+            ring.lineWidth = 3
+            ring.alpha = 0
+            vfxRoot.addChild(ring)
+            ring.run(.sequence([
+                .wait(forDuration: reduced ? 0 : Double(distance) * 0.32),
+                .fadeIn(withDuration: 0.08),
+                .group([.scale(to: reduced ? 1 : 1.6, duration: 0.8), .fadeOut(withDuration: 0.8)]),
+                .removeFromParent()
+            ]))
+        }
+    }
 
     private func renderDynamicOverlays(vm: GameSessionViewModel, graph: CityGraph, palette: NoirResolvedPalette) {
         dynamicOverlayRoot.removeAllChildren()
@@ -1652,6 +1722,105 @@ public final class DaeguNoirMapScene: SKScene {
             streak.position = CGPoint(x: startX, y: startY)
             rainLayer.addChild(streak)
         }
+    }
+
+    // Camera children use screen points. Only the anchor follows the world and pawn animation.
+    private struct Bubble {
+        let report: GameSessionViewModel.FieldReport
+        let plate: SKShapeNode
+        let tail: SKShapeNode
+        let width: CGFloat
+    }
+    private var bubbles: [Bubble] = []
+
+    private func syncReports(_ reports: [GameSessionViewModel.FieldReport]) {
+        let now = ProcessInfo.processInfo.systemUptime
+        bubbles.removeAll { bubble in
+            guard !reports.contains(where: { $0.id == bubble.report.id }) else { return false }
+            bubble.plate.removeFromParent()
+            return true
+        }
+        for report in reports where now - report.created < 3.4 && !bubbles.contains(where: { $0.report.id == report.id }) {
+            let label = SKLabelNode(fontNamed: "HelveticaNeue-Bold")
+            label.fontSize = 13
+            label.text = report.text
+            label.fontColor = report.dramatic ? .white : UIColor(hex: 0x102034)
+            label.verticalAlignmentMode = .center
+            label.zPosition = 2
+            let width = label.frame.width + 22
+            let plate = SKShapeNode(rectOf: CGSize(width: width, height: 30), cornerRadius: 10)
+            plate.fillColor = UIColor(hex: report.dramatic ? 0x541755 : 0xFFF9E4)
+            plate.strokeColor = UIColor(hex: report.dramatic ? 0xFF426B : 0x32D7CD)
+            plate.lineWidth = 2
+            plate.zPosition = 120
+            plate.isUserInteractionEnabled = false
+            let tail = SKShapeNode()
+            let path = CGMutablePath()
+            path.move(to: CGPoint(x: -7, y: 0))
+            path.addLine(to: CGPoint(x: 0, y: -9))
+            path.addLine(to: CGPoint(x: 7, y: 0))
+            tail.path = path
+            tail.fillColor = plate.fillColor
+            tail.strokeColor = plate.strokeColor
+            tail.lineWidth = 2
+            tail.zPosition = 1
+            plate.addChild(tail)
+            plate.addChild(label)
+            cam.addChild(plate)
+            bubbles.append(Bubble(report: report, plate: plate, tail: tail, width: width))
+        }
+        layoutReports()
+    }
+
+    private func layoutReports() {
+        guard !bubbles.isEmpty else { return }
+        let now = ProcessInfo.processInfo.systemUptime
+        bubbles.removeAll { bubble in
+            guard now - bubble.report.created >= 3.4 else { return false }
+            bubble.plate.removeFromParent()
+            return true
+        }
+        var occupied: [CGRect] = []
+        for bubble in bubbles.reversed() {
+            let report = bubble.report
+            guard let station = currentGraph?.nodesById[report.station] else { continue }
+            var point = skPoint(for: station)
+            if let id = report.pawn, pawnStationIds[id] == report.station, let pawn = pawnNodes[id] {
+                point = pawn.position
+            }
+            let anchor = cam.convert(point, from: self)
+            let plate = bubble.plate
+            let scale = min(max(0.1, (size.width - 16) / bubble.width), min(1.12, max(0.92, desiredPawnScale() / cam.xScale)))
+            plate.setScale(scale)
+            let limit = max(0, (size.width - bubble.width * scale) / 2 - 8)
+            let x = min(limit, max(-limit, anchor.x))
+            let top = max(0, size.height / 2 - 23)
+            let above = anchor.y + 58 * desiredPawnScale() / cam.xScale + 23
+            let below = anchor.y - 38
+            let stride = 38 * scale
+            let choices = [above, above + stride, below, below - stride, above + 2 * stride, below - 2 * stride]
+            plate.isHidden = true
+            for y in choices {
+                let pos = CGPoint(x: x, y: min(top, max(-top, y)))
+                let frame = CGRect(x: x - bubble.width * scale / 2, y: pos.y - 17 * scale,
+                                   width: bubble.width * scale, height: 34 * scale)
+                if occupied.contains(where: { $0.intersects(frame) }) { continue }
+                occupied.append(frame)
+                plate.position = pos
+                plate.isHidden = false
+                let edge = bubble.width / 2 - 15
+                let sign: CGFloat = pos.y >= anchor.y ? 1 : -1
+                bubble.tail.position = CGPoint(x: min(edge, max(-edge, (anchor.x - x) / scale)), y: -14 * sign)
+                bubble.tail.yScale = sign
+                break
+            }
+            let age = now - report.created
+            plate.alpha = UIAccessibility.isReduceMotionEnabled ? 1 : max(0, min(1, (3.4 - age) / 0.32))
+        }
+    }
+
+    public override func didFinishUpdate() {
+        layoutReports()
     }
 
     public override func update(_ currentTime: TimeInterval) {

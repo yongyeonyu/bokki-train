@@ -2,19 +2,7 @@ import Foundation
 import BOKKICityData
 import BOKKICore
 
-public struct BeliefSnapshot: Sendable, Equatable {
-    public let slot: Int
-    public let exactCandidates: Set<Int>
-    public let posterior: [Int: Double] // Sums to 1.0 over exactCandidates
-    public let entropyBits: Double      // Shannon entropy H(b_t) in bits
-    public let topSuspects: [(nodeId: Int, probability: Double)]
-
-    public static func == (lhs: BeliefSnapshot, rhs: BeliefSnapshot) -> Bool {
-        lhs.slot == rhs.slot &&
-        lhs.exactCandidates == rhs.exactCandidates &&
-        abs(lhs.entropyBits - rhs.entropyBits) < 1e-9
-    }
-}
+public typealias BeliefSnapshot = BOKKICore.BeliefSnapshot
 
 public enum MoveGrade: String, Codable, Sendable, Equatable {
     case brilliant = "!!"

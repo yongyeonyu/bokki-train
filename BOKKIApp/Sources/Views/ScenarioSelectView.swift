@@ -27,9 +27,7 @@ public struct ScenarioSelectView: View {
                                     .font(.system(size: 11.5, weight: .black, design: .monospaced))
                                     .foregroundStyle(Color(hex: pal.taxiHex))
                                 VStack(spacing: 9) {
-                                    ForEach(GameScenario.allCases) { scenario in
-                                        scenarioCard(scenario, palette: pal)
-                                    }
+                                    scenarioList(pal)
                                 }
                             }
                             .padding(16)
@@ -42,7 +40,7 @@ public struct ScenarioSelectView: View {
                             ScrollView {
                                 VStack(alignment: .leading, spacing: 14) {
                                     selectedScenarioBriefingBox(palette: pal)
-                                    if !vm.selectedScenario.isTutorial {
+                                    if vm.selectedScenario.stage == nil {
                                         operationOptionsCard(palette: pal)
                                     }
                                 }
@@ -65,12 +63,10 @@ public struct ScenarioSelectView: View {
                                 .foregroundStyle(Color(hex: pal.taxiHex))
 
                             VStack(spacing: 9) {
-                                ForEach(GameScenario.allCases) { scenario in
-                                    scenarioCard(scenario, palette: pal)
-                                }
+                                scenarioList(pal)
                             }
 
-                            if !vm.selectedScenario.isTutorial {
+                            if vm.selectedScenario.stage == nil {
                                 operationOptionsCard(palette: pal)
                             }
                         }
@@ -185,6 +181,22 @@ public struct ScenarioSelectView: View {
         .overlay(alignment: .bottom) { Divider().overlay(NoirColor.borderBright) }
     }
 
+    @ViewBuilder private func scenarioList(_ palette: NoirResolvedPalette) -> some View {
+        Text(L10n.text("🗺️ 대구 5단계 캠페인", "🗺️ Daegu 5-Stage Campaign", in: vm.language))
+            .font(.headline).foregroundStyle(NoirColor.inkPrimary)
+        Text(L10n.text("수사대 · 표준 교대 · 저장 및 전적 기록 없음",
+                       "Detectives · Fixed order · No saves or standings", in: vm.language))
+            .font(.caption).foregroundStyle(NoirColor.inkSecondary)
+        ForEach(GameScenario.campaign) { scenario in
+            scenarioCard(scenario, palette: palette)
+        }
+        Text(L10n.text("클래식 · 실험실", "Classic · Lab", in: vm.language))
+            .font(.headline).foregroundStyle(NoirColor.inkPrimary)
+        ForEach(GameScenario.allCases.filter { $0.stage == nil }) { scenario in
+            scenarioCard(scenario, palette: palette)
+        }
+    }
+
     private func scenarioCard(_ scenario: GameScenario, palette: NoirResolvedPalette) -> some View {
         let selected = vm.selectedScenario == scenario
         let accent: Color = scenario.isExperimental ? Color(hex: palette.shadowHex)
@@ -200,7 +212,7 @@ public struct ScenarioSelectView: View {
 
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 5) {
-                        Text(scenario.caseCode)
+                        Text(scenario.isTutorial ? "STAGE 1 · CASE 00" : scenario.caseCode)
                             .font(.system(size: 10, weight: .black, design: .monospaced))
                             .foregroundStyle(selected ? NoirColor.bgDeep : accent)
                             .padding(.horizontal, 6)
@@ -246,7 +258,7 @@ public struct ScenarioSelectView: View {
                         .fixedSize(horizontal: false, vertical: true)
 
                     // U1 Live CareerStats Strip per Scenario!
-                    if !scenario.isTutorial && !scenario.isExperimental {
+                    if scenario.stage == nil && !scenario.isExperimental {
                         careerStatsBadge(for: scenario, palette: palette)
                     }
                 }
@@ -441,7 +453,7 @@ public struct ScenarioSelectView: View {
 
     private func bottomStartDock(palette: NoirResolvedPalette) -> some View {
         VStack(spacing: 6) {
-            if !vm.selectedScenario.isTutorial {
+            if vm.selectedScenario.stage == nil {
                 let sideText = vm.humanSide == .detectives ? L10n.detectiveSquadName(vm.language) : L10n.phantomName(vm.language)
                 let orderText = vm.turnOrder == .fixed1983
                     ? L10n.text("표준 교대", "Standard", in: vm.language)

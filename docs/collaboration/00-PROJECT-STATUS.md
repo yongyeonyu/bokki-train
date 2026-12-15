@@ -36,7 +36,7 @@
   - **TestFlight 업로드 상태**:
     - Build `1000` (19:07 KST)은 iOS/Watch 내 `BOKKIKit_BOKKICityData.bundle`의 `CFBundleIdentifier` 중복(`ITMS-90685`)으로 미노출 확인 → `BOKKIWatch` 타깃에 `Disambiguate Watch SwiftPM Bundle ID` 빌드 스크립트를 추가해 Watch 측 리소스 번들 ID를 `com.bokki.train.watchkitapp.bokkikit.citydata`로 분리 (**6/6 고유 번들 ID 검증, 충돌 0건**).
     - ✅ **Build `1001` App Store Connect 업로드 완료 (`Uploaded BOKKI Train` · `EXPORT SUCCEEDED`, 2026-12-15 22:16 KST)** — `com.bokki.train` `v1.0 (Build 1001)` + 내장 `com.bokki.train.watchkitapp` (`~/Library/Developer/Xcode/Archives/2026-12-15/BOKKI Train Phase1 Build1001.xcarchive` 보존).
-  - **실기기 직접 설치**: ✅ **iPhone 18 Pro Max (`00008160-000E195A1140000A`)**에 Release `BOKKI Train v1.0 (Build 1004)` 직접 설치 완료 (`xcrun devicectl device install app` 성공 — 3장 시각 **30초 게임 방법(`HowToPlaySheet`)** · 지도 하단 **노선 범례 바(`RouteLegendBar`)** · 전문용어(`SLOT`/`|B|`) 제거 · 튜토리얼 **`👆 여기 탭!` & `K출발`** 마커 · 실시간 차례 안내 적용).
+  - **실기기 직접 설치**: ✅ **iPhone 18 Pro Max (`00008160-000E195A1140000A`)**에 Release `BOKKI Train v1.0 (Build 1005)` 직접 설치 완료 (`xcrun devicectl device install app` 성공 — Codex `Handoff #09` + `#10` 통합: **대구 5단계 캠페인(12→28→52→100→100역)** · **수사1과 페르소나** · **탐문/검문** · **막차 탈출구 봉쇄** · **파노라마 GIS + 6종 랜드마크** · **지도 위 캐릭터 말풍선 팝업** · **공개 전용 본부장 중재자(`HQMediatorEngine`)**, Core Audio 포함 **86/86 테스트 100% 통과**).
 - **앱 계층 실기 시뮬레이터 회귀 (`AppRegressionSelfTest`)**: **15/15 PASS** (Phase 1a 8건 + `P1B-1/2/3` + Codex 감사 추가 `P0-01`, `P1-01`, `P1-02/03`, `P1-04 [dist=0.00, all5Modes=true]`)
 - **IP 준수 검사**: `Tools/check-ip-compliance.py` → **21 files scanned, 0 violations (KO/EN)**
 - **실구동 시각 검수**:

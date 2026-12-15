@@ -337,3 +337,23 @@ DeductionEngine.review(graph: CityGraph, finalState: FullGameState,
 - 기본 명령은 SwiftPM 캐시와 중첩 샌드박스 제한으로 실행이 차단됐다. 임시 캐시와 `--disable-sandbox`로 전체 실행 시 기존 ISSUE-025 오디오 테스트에서 CoreAudio가 `comp != nullptr` 예외로 중단됐다. 76개 전수 통과는 미확인이다.
 - `swift test --disable-sandbox --build-system native -j 2 --scratch-path /private/tmp/bokki-phase1b-native --skip audioGraphConnectsAllThreeStems`로 13개 스위트 75/75 통과, 133.798초. 기존 오디오 코드와 테스트는 변경하지 않았다.
 - `python3 Tools/check-ip-compliance.py` 21개 파일 KO/EN 위반 0건. BOKKIApp 및 BOKKIWatch 수정, Git 커밋·푸시 없음.
+
+## Handoff #09 · 대구 5단계 캠페인 · 2026-12-15
+
+- `Packages/BOKKIKit/Sources/BOKKICore/`의 신규 `DaeguCampaign.swift`와 수정한 `GameModels.swift`, `Classic1983RuleSet.swift`에 12→28→52→100→100역 구성, 공개 무전 기록, 탐문·검문 각 2회, 12턴부터 동대구역(27)·서대구역(74) 탈출 판정을 구현했다. 행동은 이동 전에 쓰며 이동권을 소모하지 않는다. 검문은 다음 두 이동 슬롯에 적용되고 2X 각 이동을 검사한다. 탈출 승리는 기존 승자 값과 `escapedAtGate`로 구분한다.
+- `BOKKIApp/Sources/`의 `Engine/GameSessionViewModel.swift`, `Views/ScenarioSelectView.swift`, `Views/InspectorPanels.swift`, `Views/MatchView.swift`에 단계 선택·다음 단계·재도전, 수사대 인물, 본부장 무전, 행동 버튼과 탈출구 안내를 연결했다. 캠페인은 수사대 고정 순서로 자유 선택하며 진행 저장과 전적 기록을 분리했다. 1단계는 기존 튜토리얼, 4단계는 클래식 4형사 규칙이다. 클래식 저장 키와 AI 밸런스 코드는 변경하지 않았다.
+- `BOKKIApp/Sources/Map/DaeguNoirMapScene.swift`에 GIS 배경(0.46), 원본 시트의 랜드마크 6종, 탐문 범위 파동, 검문·탈출구 표식을 적용했다.
+- 신규 `Packages/BOKKIKit/Tests/BOKKIKitTests/DaeguCampaignTests.swift`의 6개 테스트는 단계별 규칙·연결성·유도 부분 그래프, 탐문 거리·횟수, 검문 권한·횟수·직렬화, 검문 만료·2X 경보, 탈출 개방·점유, 클래식 격리를 검증한다.
+
+### 검증 결과
+
+- `python3 Tools/check-ip-compliance.py` KO/EN 21개 파일 위반 0건. 변경한 코어 3개 파일도 동일 검사 함수로 별도 확인해 위반 0건.
+- 프로젝트 내부 캐시로 `swift test -j 2 --disable-sandbox --skip audioGraphConnectsAllThreeStems` 14개 스위트 81/81 통과(기존 75 + 신규 6). 전체 실행은 기존 ISSUE-025 오디오 테스트에서 Core Audio의 `comp != nullptr` 예외로 중단됐다. 일반 권한 환경에서 82개 전체 재검증 필요. 오디오 코드·테스트는 그대로 유지했다.
+- iOS Debug generic/platform=iOS 서명 제외 빌드 성공, 컴파일 오류 0건. 기본 캐시 쓰기 및 중첩 샌드박스 제한으로 프로젝트 내부 캐시·DerivedData와 명령행 `OTHER_SWIFT_FLAGS=$(inherited) -Xfrontend -disable-sandbox` 사용. 프로젝트 설정 변경 없음. 앱 실행 파일과 디버그 라이브러리에서 StoreKit·광고 프레임워크 직접 링크 없음.
+- 실기기 화면·터치 확인, Build 1005 아카이브와 설치는 Gemini 검토 단계로 남겼다. 커밋·푸시 없음.
+
+## Handoff #10 · 현장 말풍선과 본부장 중재 · 2026-12-15
+
+- `GameSessionViewModel.swift`, `DaeguNoirMapScene.swift`에서 공개 이동·첫 단서·탐문·검문·목격을 한영 말풍선으로 표시한다. 약 3.4초 후 사라지며 화면 경계, 확대율, 동작 줄이기를 반영한다. 원탁에서는 커튼을 연 뒤 표시한다.
+- `BOKKICore/HQMediator.swift`에 인물 정보와 공개 전용 중재 엔진을 모았다. `BeliefSnapshot`은 코어로 옮기고 `DeductionEngine.swift`에 호환 별칭을 남겼다. `MatchView.swift`와 `CafeTableView.swift`에서 중재 및 역 보기 지원. 차폐 중 요청한 역 이동은 기존 길게 누르기 확인 후 실행한다.
+- `DaeguCampaignTests.swift` 신규 4건이 비밀 위치 변경 시 조언 동일성·한영 역명과 합법 이동, 미봉쇄 탈출구, 공개 검거 우선, 최초 단서 코칭을 검증한다. KO/EN IP 위반 0건, 서명 제외 iOS Debug 빌드 성공. #09와 같은 로컬 캐시 설정으로 오디오 1건 제외 85/85 통과. 전체 실행은 기존 `audioGraphConnectsAllThreeStems`에서 Core Audio 예외로 중단됐다. 오디오·클래식 규칙 변경 없음. 실기기 확인 및 커밋·푸시 미실시.

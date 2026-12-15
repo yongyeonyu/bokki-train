@@ -197,6 +197,16 @@ public struct CafeTableMatchView: View {
             VStack(spacing: 0) {
                 tableTopBar(projection: projection, seat: activeSeat, isCurtainOpen: isCurtainOpen, isFinished: isFinished, palette: pal)
 
+                if !isFinished {
+                    HStack {
+                        Text(L10n.text("수사대 공개 브리핑", "Public squad briefing", in: vm.language))
+                            .font(.caption.bold()).foregroundStyle(NoirColor.inkSecondary)
+                        Spacer()
+                        ChiefButton(vm: vm, masked: !isCurtainOpen)
+                    }
+                    .padding(.horizontal, 12)
+                    .background(NoirColor.bgPanel)
+                }
                 ZStack {
                     DaeguNoirMapView(viewModel: vm)
 

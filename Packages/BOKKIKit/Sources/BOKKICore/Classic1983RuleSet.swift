@@ -388,7 +388,10 @@ public enum Classic1983RuleSet {
                 next.encounter = try makeEncounter(terrain, zone: zone, officer: officer, state: next)
             } else if TerrainTrial.zone(command.toNode) == nil { next.lastEncounterZone = nil }
         }
-        let isReveal = next.pub.revealSlots.contains(next.pub.slot)
+        let alarm = next.pub.investigation?.enter(command.toNode, slot: next.pub.slot) == true
+        let escaped = next.pub.gatesOpen && next.pub.escapeGateNodes.contains(command.toNode)
+            && !next.pub.occupiedPoliceNodes.contains(command.toNode)
+        let isReveal = alarm || escaped || next.pub.revealSlots.contains(next.pub.slot)
             || next.pub.terrain?.reveals(command.toNode, express:command.activateDoubleMove) == true
         let doubleStepTag: Int? = command.activateDoubleMove ? 1 : (isSecondStep ? 2 : nil)
         let entry = TravelLogEntry(
@@ -413,6 +416,11 @@ public enum Classic1983RuleSet {
             usedDoubleMove: command.activateDoubleMove || isSecondStep
         ))
 
+        if escaped {
+            next.pub.escapedAtGate = command.toNode
+            next.pub.phase = .finished(winner: .mrXSurvived24Slots)
+            return next
+        }
         if next.lastEncounterZone != nil && next.lastEncounterZone != state.lastEncounterZone && next.encounter == nil {
             next.pub.phase = .finished(winner:.detectivesSurroundedMrX)
             return next
