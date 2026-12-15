@@ -217,6 +217,7 @@
 				S00200010000000000000001 /* Sources */,
 				D00200010000000000000001 /* Frameworks */,
 				R00200010000000000000001 /* Resources */,
+				SH0200010000000000000001 /* Disambiguate Watch SwiftPM Bundle ID */,
 			);
 			buildRules = (
 			);
@@ -301,6 +302,28 @@
 		};
 /* End PBXTargetDependency section */
 
+/* Begin PBXShellScriptBuildPhase section */
+		SH0200010000000000000001 /* Disambiguate Watch SwiftPM Bundle ID */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Disambiguate Watch SwiftPM Bundle ID";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "for P in \"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/BOKKIKit_BOKKICityData.bundle/Info.plist\" \"${BUILT_PRODUCTS_DIR}/${WRAPPER_NAME}/BOKKIKit_BOKKICityData.bundle/Info.plist\"; do\n  if [ -f \"$P\" ]; then\n    /usr/libexec/PlistBuddy -c \"Set :CFBundleIdentifier com.bokki.train.watchkitapp.bokkikit.citydata\" \"$P\"\n  fi\ndone\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
 		S00100010000000000000001 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
@@ -379,7 +402,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1000;
+				CURRENT_PROJECT_VERSION = 1001;
 				DEVELOPMENT_TEAM = 4FWG8XXYM7;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Info.plist;
@@ -407,7 +430,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1000;
+				CURRENT_PROJECT_VERSION = 1001;
 				DEVELOPMENT_TEAM = 4FWG8XXYM7;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Info.plist;
@@ -434,8 +457,9 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1000;
+				CURRENT_PROJECT_VERSION = 1001;
 				DEVELOPMENT_TEAM = 4FWG8XXYM7;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "../BOKKIWatch/Info.plist";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -461,8 +485,9 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1000;
+				CURRENT_PROJECT_VERSION = 1001;
 				DEVELOPMENT_TEAM = 4FWG8XXYM7;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "../BOKKIWatch/Info.plist";
 				LD_RUNPATH_SEARCH_PATHS = (
