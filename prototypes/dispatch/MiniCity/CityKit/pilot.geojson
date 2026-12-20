@@ -1,0 +1,8 @@
+{"type":"FeatureCollection","credit":"Fictional projection test","features":[
+{"type":"Feature","geometry":{"type":"LineString","coordinates":[[128,36],[128.006,36]]},"properties":{"highway":"primary"}},
+{"type":"Feature","geometry":{"type":"LineString","coordinates":[[128.003,35.998],[128.003,36.002]]},"properties":{"highway":"residential"}},
+{"type":"Feature","geometry":{"type":"LineString","coordinates":[[128,36.0017],[128.006,36.0017]]},"properties":{"railway":"rail"}},
+{"type":"Feature","geometry":{"type":"Polygon","coordinates":[[[128,35.998],[128.001,35.998],[128.001,35.999],[128,35.999],[128,35.998]]]},"properties":{"natural":"water"}},
+{"type":"Feature","geometry":{"type":"Polygon","coordinates":[[[128.004,36.0002],[128.006,36.0002],[128.006,36.0014],[128.004,36.0014],[128.004,36.0002]]]},"properties":{"leisure":"park"}},
+{"type":"Feature","geometry":{"type":"Polygon","coordinates":[[[128.001,36.0004],[128.002,36.0004],[128.002,36.001],[128.001,36.001],[128.001,36.0004]]]},"properties":{"building":"yes","amenity":"cafe"}},
+{"type":"Feature","geometry":{"type":"Point","coordinates":[128.005,35.999]},"properties":{"tags":{"amenity":"police"}}}]}

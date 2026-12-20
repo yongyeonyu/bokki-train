@@ -1,0 +1,48 @@
+import Foundation
+struct Clock {let timestamp:Double}
+final class Harness {
+    var game:Chase?
+    var touches=Set<Int>(),active=true,shopping=false,qOpen=false,placing=false,zoom=0.0,now=1.0
+    func step(_ clock:Clock) {
+        defer {now=clock.timestamp}
+        // FRAME_GATE
+    }
+    func frames(_ n:Int) {
+        for _ in 0..<n {step(Clock(timestamp:now+1.0/30))}
+    }
+}
+for rate in [1,2,4,8] {
+    for police in [true,false] {
+        let h=Harness()
+        let g=Chase(police:police,level:7,count:3,start:19,seed:0)
+        h.game=g;g.rate=rate;g.expert=true;g.time=1
+        g.support=5;g.placePost(Corridor(11,19))
+        g.thief=Unit(at:19,route:[24])
+        g.callMade=true;g.arrival=20;g.boost=5
+        let energy=g.energy, budget=g.support, money=g.cash, post=g.posts
+        h.touches=[1];h.frames(60)
+        h.touches.insert(2)
+        if police {
+            for i in 0..<3 {g.selected=i;g.order([3,4,1][i])}
+        } else {g.order(11)}
+        h.frames(30);h.touches.remove(2);h.frames(120)
+        precondition(g.time==1 && g.energy==energy && g.cash==money && g.support==budget)
+        precondition(g.posts==post && g.arrival-g.time==19 && g.boost-g.time==4)
+        precondition(g.thief.progress==0 && g.cops.allSatisfy{$0.progress==0})
+        precondition(g.nextBot==0 && g.evaluations==0 && g.rate==rate)
+        h.touches.remove(1);h.frames(1)
+        precondition(abs(g.time-1-Double(rate)/120)<1e-7)
+        if police {precondition(g.cops.map{$0.goal}==[3,4,1] && g.cops.allSatisfy{$0.progress>0})}
+        else {precondition(g.thief.goal==11 && g.thief.progress>0)}
+        let a=Alley(police:police,layout:1,nearby:true,immobile:false)
+        g.alley=a;h.touches=[1];h.frames(180);precondition(a.elapsed==0)
+        h.touches=[];h.frames(1);precondition(abs(a.elapsed-Double(rate)/120)<1e-7)
+        let t=g.time
+        g.card = .witness;h.frames(30);precondition(g.time==t)
+        g.card=nil;h.shopping=true;h.frames(30);precondition(g.time==t)
+        h.shopping=false;h.qOpen=true;h.frames(60);precondition(g.time==t)
+        h.qOpen=false;h.placing=true;h.frames(30);precondition(g.time==t)
+        h.placing=false;h.frames(1);precondition(abs(g.time-t-Double(rate)/120)<1e-7)
+        print("PASS",rate,police ? "police":"thief")
+    }
+}

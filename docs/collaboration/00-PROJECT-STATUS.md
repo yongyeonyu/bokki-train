@@ -1,5 +1,7 @@
 # 00 — BOKKI Train Project Status
 
+> 2026-12-20 구분: 아래 Phase 1 기록은 `BOKKIApp`의 `com.bokki.train`에 관한 것이다. 현재 아이패드에서 시험 중인 **가가 가가?** 중구 추격 게임은 별도 [DispatchLab 시제품](../../prototypes/dispatch/DEVELOPMENT.md)이며 앱 ID는 `com.bokki.train.dispatchlab`이다. 두 앱의 빌드·서명·BYOA 연결 상태를 합쳐서 해석하지 않는다.
+
 - **최종 갱신**: 2026-12-15 (Gemini / Antigravity × OpenAI Codex)
 - **프로젝트 루트**: `/Users/u_mo_c/Documents/BOKKI Train`
 - **현재 개발 단계**: **Phase 1 완료 (Phase 1a 솔로 완성본 `c95cce0` + 5-Mode iPhone/iPad 적응형 레이아웃 + Phase 1b 카페 원탁 2~6P & Apple Watch v1 · Codex 개발 완료 GO 획득)** → 다음 단계 **TestFlight 실기기 검증 (Watch 페어링·Embed·iPad 물리 회전) / Stage 2a (`v1.5`)**

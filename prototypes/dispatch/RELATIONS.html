@@ -1,0 +1,33 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>가가 가가? | 회차별 인물 관계도</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1060px;padding:24px 5vw 60px;background:#f6f2e9;color:#222d35;font:16px/1.55 -apple-system,BlinkMacSystemFont,sans-serif;word-break:keep-all}
+header,nav,.bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between;border-bottom:2px solid;padding-bottom:12px}h1{font-size:clamp(21px,4vw,34px);margin:0}small,b{color:#98441e}button,select{border:1px solid #c6c3b7;background:#fffdf8;border-radius:9px;color:inherit;padding:10px 14px;font:inherit;cursor:pointer;min-height:46px}button[aria-pressed=true],select{background:#173b39;color:white}button:focus-visible,select:focus-visible{outline:3px solid #dd7225}
+section{padding:18px 0}nav{gap:6px}nav button{padding:8px 12px}article{background:#fffdf9;border-radius:16px;border:1px solid #ded7ca;padding:22px}h2{margin:0 0 10px}#links{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:10px}#links button{text-align:left;display:grid;grid-template-columns:auto 1fr;gap:6px 12px}#links span{grid-column:1/-1;font-size:15px;color:#495960}#links small{text-align:right}#links .new{border-left:5px solid #b45122}aside{padding:16px 0;color:#48534f}p{margin:6px 0 16px}footer{margin-top:20px;border-top:1px solid #ccc;padding-top:14px}a{color:#20554b}
+</style><header><h1>가가 가가?　/　인물 관계도</h1><small>전국 17부작　·　작가용</small></header>
+<section class="bar"><label for="ep">여기까지 공개</label><select id="ep"></select><button id="end">결말까지 보기</button><span id="count"></span></section>
+<nav id="cast" aria-label="인물 선택"></nav>
+<aside>인물을 누르면 연결된 사람과 장면이 열립니다. 주황색 선은 이번 회에 밝혀진 관계입니다.</aside>
+<article><h2 id="who"></h2><div id="links"></div></article>
+<footer><b id="tag"></b><p id="hint"></p><a href="THREADS.md">복선표 전체 보기 · 결말 포함</a></footer>
+<script>
+const titles=["01 대구", "02 부산", "03 울산", "04 광주", "05 대전", "06 인천", "07 제주", "08 경북", "09 경남", "10 전북", "11 전남", "12 충북", "13 충남", "14 강원", "15 경기", "16 세종", "17 서울"],edges=[[1, "태수", "동구", "친구였다가 뒷문에서 서로를 의심하기 시작한다"], [1, "태수", "Q", "추리 카페에서 만나 첫 조언을 청한다"], [1, "태수", "옥분", "첫 출근날 달걀을 두 개 얹어 준다"], [1, "동구", "옥분", "자수 장소를 이모네 식당으로 정한다"], [1, "태식", "옥분", "파란 매듭의 부품 상자를 맡긴다"], [1, "태수", "태식", "퇴직금 송장에 동생 이름이 보인다"], [2, "태식", "어머니", "등록금의 출처를 두고 같은 거짓말을 한다"], [2, "태식", "배회장", "회삿돈을 되찾으려 운송 일을 맡는다"], [3, "태수", "배회장", "퇴직금을 떼인 직원과 사라진 사장"], [3, "배회장", "신랑", "외아들 결혼식과 개인전을 함께 준비한다"], [4, "신랑", "소라", "신부의 그림을 자기 이름으로 판다"], [4, "소라", "해진", "결혼식 대역을 둘러싸고 무대에서 만난다"], [4, "태수", "소라", "고등학교 방송반 첫사랑"], [4, "태수", "해진", "신부를 쫓다가 무전기를 건네받는다"], [4, "해진", "교수", "제자 명단에서 빠진 이름을 알아챈다"], [5, "태수", "교수", "졸업 작품의 원래 주인과 수상자"], [5, "교수", "태오", "악기 운송비 두 장이 남는다"], [6, "태오", "태수", "공항에서 바뀐 쌍둥이"], [6, "태오", "어머니", "가족 채팅방에서 뒤늦게 재회한다"], [6, "태식", "태오", "두 동생에게 매달 만 원씩 받았다"], [6, "태오", "명자", "왕관 제작 기념 연주 예약이 있다"], [7, "명자", "해진", "왕관에 딸의 반지를 끼웠다"], [7, "봄", "명자", "외할머니와 부모의 여행을 준비한다"], [7, "태수", "봄", "미래 장면에서 딸이 여행을 예약한다"], [7, "해진", "봄", "이혼 뒤 딸의 여행 초대를 받는다"], [8, "명자", "필구", "상견례 명단에서 아는 기사를 알아본다"], [8, "필구", "배회장", "휠체어를 밀던 수행기사였다"], [8, "명자", "신랑", "예식에 쓸 액자를 감정했다"], [9, "필구", "태수", "축의금을 더 넣은 군대 동기"], [9, "필구", "민철", "축의대 옆 보조 사회를 부탁한다"], [10, "민철", "태수", "편지를 방송으로 읽은 중학교 원수"], [10, "민철", "초보라살살", "돌잔치 자전거 협찬을 받았다"], [11, "초보라살살", "배회장", "후계자 시험에 응시한 딸"], [11, "초보라살살", "신랑", "동생의 장부 문의 전화를 끊는다"], [11, "초보라살살", "태수", "언덕에서 등을 밀어 주던 동호회 사이"], [11, "초보라살살", "차대리", "체불 장부의 인쇄자를 안다"], [12, "차대리", "교수", "퇴직금 장부를 갖고 있던 전직 조교"], [12, "차대리", "태수", "인턴을 울산 회사에 추천한 사수"], [12, "차대리", "옥분", "미지급 식대 장부의 채권자를 기억한다"], [13, "옥분", "태식", "딸의 첫 카메라 값을 대신 내 준 운반책"], [13, "옥분", "트럭기사", "식당 집기를 대신 보관한다"], [14, "트럭기사", "유찬아빠", "픽업을 맡은 주말 부부"], [14, "유찬아빠", "태수", "초등학교 등굣길을 함께 지키던 사이"], [14, "유찬아빠", "유찬", "스키 강습 광고에 아들의 이름을 썼다"], [14, "봄", "유찬", "하교 때 함께 기다리는 친구"], [15, "트럭기사", "총무", "창고 물품의 장터 판매를 맡긴다"], [15, "태수", "총무", "학부모 장터에서 밤마다 문자를 주고받는다"], [15, "총무", "미란", "테이프까지 사겠다는 구매자와 거래한다"], [16, "미란", "민철", "돌잔치 때 틀었던 영상의 원본을 받는다"], [16, "미란", "태수", "초등학교 학예회에 함께 섰다"], [16, "해진", "영희", "결혼식 촬영 계약서에 나란히 서명했다"], [16, "미란", "영희", "학예회에서 아기와 촬영을 맡았다"], [17, "영희", "Q", "추리 유튜버의 본명과 제작자 신분이 드러난다"], [17, "영희", "옥분", "딸이 지운 장면을 엄마가 돌려놓는다"], [17, "영희", "동구", "음성 두 단어로 자수를 막았다"], [17, "해진", "미란", "테이프 원본을 맞춰 생방송을 준비한다"], [17, "해진", "민철", "두 번째 카메라에 찍힌 신부의 촬영 중단 신호"], [17, "봄", "옥분", "외상 장부와 카메라 원본을 받아 별도 송출한다"], [17, "동구", "해진", "트로피 녹음과 식당 영상을 맞춘다"], [17, "동구", "영희", "어린 시절 놀이에서 빠졌던 친구의 고백"]],hints=["왼쪽 두 번 감은 파란 끈", "휠체어 손잡이의 전역 시계", "며느리 개인전 초대장 앞뒷면", "예식장의 두 통화", "악기 영수증과 파일 경고문", "왕관 예약과 토끼 스티커", "왕관 안쪽 각인과 여행 예약", "하객 명단에 찍힌 동그라미", "사회자의 마이크 두 번, 신부의 손가락 세 번", "자전거 협찬과 잘못 튼 성장 영상", "누나가 동생을 차단한 직후 비친 인쇄자", "장부의 밀린 식대", "흰 트럭 광고, 제육 포장 전표", "하트가 붙은 장터 쪽지", "카메라 손잡이 토끼 귀", "해진의 계약서와 동전 뒤 기침 소리"];
+const el=id=>document.getElementById(id),ep=el('ep');
+titles.forEach((t,i)=>ep.add(new Option(t,i+1)));
+let person='태수';
+function draw(){
+ const n=Number(ep.value),alias=a=>n===17&&['영희','Q'].includes(a)?'구영희 · Q':a;
+ const visible=edges.filter(e=>e[0]<=n).map(([i,a,b,t])=>[i,alias(a),alias(b),t]).filter(e=>e[1]!==e[2]).reverse();
+ const people=[...new Set(visible.flatMap(e=>e.slice(1,3)))];
+ person=alias(person);
+ if(!people.includes(person))person='태수';
+ const button=a=>{const b=document.createElement('button');b.textContent=a;b.onclick=()=>{person=a;draw()};return b};
+ el('count').textContent=people.length+'명 등장';
+ el('cast').replaceChildren(...people.map(a=>{let b=button(a);b.setAttribute('aria-pressed',a===person);return b}));
+ el('who').textContent=person+'의 인연';
+ el('links').replaceChildren(...visible.filter(e=>e[1]===person||e[2]===person).map(([i,a,b,t])=>{const other=person===a?b:a,btn=button(other);btn.className=i===n?'new':'';btn.innerHTML='<strong>↳ '+other+'</strong><small>'+titles[i-1]+'</small><span>'+t+'</span>';return btn}));
+ el('tag').textContent=n===17?'마지막 장면':'이 회에서 눈여겨볼 것';
+ el('hint').textContent=n===17?'세 번째 그릇에 밥을 담아 준 사람과 카메라를 내려놓은 사람을 다시 보세요.':hints[n-1]
+}
+function jump(){person=edges.find(e=>e[0]===+ep.value)[1];draw()}
+ep.onchange=jump;el('end').onclick=()=>{ep.value=17;jump()};draw()
+</script></html>

@@ -1,0 +1,65 @@
+name: DispatchLab
+packages:
+  BOKKIBYOA:
+    url: "https://github.com/yongyeonyu/bokki-byoa-swift.git"
+    exactVersion: "1.0.0-rc.6"
+options:
+  deploymentTarget:
+    iOS: "17.0"
+targets:
+  DispatchLab:
+    type: application
+    platform: iOS
+    sources: [Sources]
+    dependencies:
+      - package: BOKKIBYOA
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.bokki.train.dispatchlab
+        DEVELOPMENT_TEAM: 4FWG8XXYM7
+        CODE_SIGN_STYLE: Automatic
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: 6
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        INFOPLIST_KEY_NSFaceIDUsageDescription: "BYOA 기기 잠금을 해제할 때 Face ID를 사용합니다."
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: "Q에게 길을 물을 때만 마이크로 질문을 듣습니다."
+        INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: "Q가 한국어 질문을 알아듣고 길을 안내합니다. 기기 내 인식이 불가능하면 별도 동의 후 Apple에 음성을 보냅니다."
+        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: Sources/Info.plist
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIRequiresFullScreen: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+        INFOPLIST_KEY_CFBundleDisplayName: "가가 가가?"
+        SWIFT_VERSION: "5.0"
+  ReserveTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - StoreTests
+      - path: Reserve.storekit
+        buildPhase: resources
+    dependencies:
+      - target: DispatchLab
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.bokki.train.dispatchlab.tests
+        SWIFT_VERSION: "5.0"
+schemes:
+  DispatchLab:
+    build:
+      targets:
+        DispatchLab: all
+    test:
+      targets:
+        - ReserveTests
+  DispatchLab-LocalStore:
+    build:
+      targets:
+        DispatchLab: all
+    run:
+      config: Debug
+      storeKitConfiguration: Reserve.storekit

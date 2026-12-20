@@ -1,0 +1,19 @@
+{
+  "identifier" : "6A6E2503-2164-4C23-BA6F-240E1B05A183",
+  "nonRenewingSubscriptions" : [],
+  "products" : [{
+    "displayPrice" : "0.99",
+    "familyShareable" : false,
+    "internalID" : "D5C61927-54DA-4B3B-A9DD-CE9F8BD61FB7",
+    "localizations" : [
+      {"description":"게임 비상금 1억 원. 한 판 지원 1,000만 원, 추가 추천 100만 원.","displayName":"비상금 1억 원","locale":"ko"},
+      {"description":"100 million in-game KRW for ten rounds of support.","displayName":"Reserve KRW 100 million","locale":"en_US"}
+    ],
+    "productID" : "com.bokki.train.dispatchlab.reserve100",
+    "referenceName" : "Reserve KRW 100 million",
+    "type" : "Consumable"
+  }],
+  "settings" : {"_locale":"en_US","_storefront":"USA","_failTransactionsEnabled":false},
+  "subscriptionGroups" : [],
+  "version" : {"major": 3, "minor": 0}
+}

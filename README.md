@@ -2,6 +2,8 @@
 
 iPhone용 SwiftUI/UIKit 셸과 3D 철도 월드의 구현이다.
 
+대구 중구 실시간 경찰·도둑 게임 **가가 가가?**는 별도 iPhone·iPad 시제품인 [DispatchLab](prototypes/dispatch/README.md)에 있다. 이 문서는 Taption Train 철도 앱의 개발 문서다.
+
 ## 화면 구성
 
 - 상단 Google AdMob 배너는 개발 중 계정 보호를 위해 Google 공식 테스트 ID를 사용한다.
