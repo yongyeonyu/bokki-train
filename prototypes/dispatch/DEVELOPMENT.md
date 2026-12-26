@@ -63,6 +63,14 @@ lockf -k /tmp/bokki-build.lock xcodebuild \
 - 정리 직후 외장 HDD의 `df` 여유 공간은 약 6.79 GiB에서 9.03 GiB로 변했다. 다른 세션도 같은 볼륨을 사용하므로 이 차이 전체를 본 정리의 회수량으로 보지 않는다. 같은 날 이후 재확인한 외장 HDD 여유 공간은 약 2.48 GiB였다. 이 수치는 고정 상태가 아니다.
 - 새 프로젝트·채팅의 최신 작업 맥락과 다음 검증 순서는 [2026-12-21 인계 프롬프트](../../docs/handoff-dispatch-2026-12-21.md)에 기록했다. [2026-12-20 인계 문서](../../docs/handoff-dispatch-2026-12-20.md)는 이전 상태의 이력이다.
 
+### 2026-12-27 BYOA 재확인 및 인계
+
+- `main`의 문서 커밋은 `3998bda`이며 확인 당시 `origin/main`과 같았다. 위 RC6 고정 설명은 **커밋된 상태**다. 별도 진행 중인 미커밋 변경 4개 파일(`project.yml`, Xcode 프로젝트, `Package.resolved`, `Sources/PracticeHub.swift`)에는 SDK `1.0.0` 전환과 `HubKeychain.loadValidated` 사용이 들어 있다. 다른 세션의 진행 작업이므로 검증이나 병합이 끝난 것으로 간주하지 않는다.
+- BOKKI Train 보드게임 본앱(`com.bokki.train`)과 Taption Train 철도 앱은 이 DispatchLab BYOA 구현과 별개다. 본 저장소의 `BOKKIApp`·`TaptionTrain` 소스 검색에서는 BYOA 런타임 연결 코드를 찾지 못했다. 별도 BOKKI Trip 앱은 이 저장소의 검증 대상이 아니다.
+- 확인한 DispatchLab 서명 아카이브는 `1.0 (6)`이다. 그 서명 권한에는 App Attest production 항목이 없었다. `PracticeIdentity.authenticated`는 현재 `nil`이며, 실제 계정의 연결·세션 복원·앱 내 승인·원격 도구 호출은 미검증이다. 이전 합성 시험 두 건은 실제 연결의 근거가 아니다.
+- 재확인 당시 `/Volumes/TaptionEncoderWork2`의 여유 공간은 72 KiB이고 `/tmp/bokki-build.lock`은 다른 Xcode 빌드가 사용 중이었다. 이번 확인에서는 빌드·시험·설치·배포를 하지 않았다. 공간·잠금·소유권을 확인한 뒤 진행 중인 SDK 전환을 먼저 정리하고 새 버전의 빌드와 합성 시험을 다시 수행해야 한다.
+- 새 채팅에서 사용할 최신 문서는 [2026-12-27 인계 프롬프트](../../docs/handoff-dispatch-2026-12-27.md)다. 이전 인계 문서는 작성 시점 기록으로 보존한다.
+
 ## BYOA 연결 경계
 
 `BYOAAppSettings(product: "train", hub: ...)`가 관리 앱 이동과 제품별 Q 음성·지도 강조 설정을 보여 준다. 외부 URL은 AI 설정 화면만 열며 권한 부여나 게임 명령을 자동 실행하지 않는다. 현재 도구 후보는 [BYOA_TOOLS.md](BYOA_TOOLS.md)의 `train.game_state`, `train.route_suggestion`, `train.map_highlight`다. 첫 실행 후보는 승인 후 지도에만 표시하는 `train.map_highlight`이다. 숨은 상대 위치와 개인 자료는 도구 응답에 포함하지 않는다.
