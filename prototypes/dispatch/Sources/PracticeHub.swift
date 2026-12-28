@@ -8,7 +8,7 @@ struct PracticeIdentity:Sendable {
     let connection:AgentConnection
     static var authenticated:Self? {nil}
     func restore() async throws -> BYOAHub? {
-        try await Task.detached {try HubKeychain.load(connection,account:account)}.value
+        try await HubKeychain.loadValidated(connection,account:account)
     }
     func forgetExpired() async throws {
         try await Task.detached {try HubKeychain.forget(connection,account:account)}.value

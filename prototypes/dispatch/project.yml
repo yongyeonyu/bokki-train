@@ -2,7 +2,7 @@ name: DispatchLab
 packages:
   BOKKIBYOA:
     url: "https://github.com/yongyeonyu/bokki-byoa-swift.git"
-    exactVersion: "1.0.0-rc.6"
+    exactVersion: "1.0.1"
 options:
   deploymentTarget:
     iOS: "17.0"
