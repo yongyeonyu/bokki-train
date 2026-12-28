@@ -1,0 +1,599 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		05F4060DB86556E1064D3E00 /* NationalTileKit in Frameworks */ = {isa = PBXBuildFile; productRef = 0044AB48ECD03C96A3A14E06 /* NationalTileKit */; };
+		0CDA737BE10FF7D8F97C5B8B /* GameViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07E2D758CE7E7E7BE504F384 /* GameViewModel.swift */; };
+		238BF119E46C89DDC7B42A7E /* TileKit in Resources */ = {isa = PBXBuildFile; fileRef = FC4CA02E8BD66BABEDA04C96 /* TileKit */; };
+		3DE611C83E3F738A82A93BC5 /* GagaGagaApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22D45DE977A6A185048F7B13 /* GagaGagaApp.swift */; };
+		4577E40679046B218F137A1B /* TruthReplayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF60BF9679F1788930BD0A23 /* TruthReplayView.swift */; };
+		53934B2FAEC1B1240164D3E6 /* GagaCore in Frameworks */ = {isa = PBXBuildFile; productRef = F24E30430ACFA942906C250A /* GagaCore */; };
+		5C1C96A60BAA2257BDAAC87E /* DaeguCampaignMapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F78F44A3B8B4449A339D001E /* DaeguCampaignMapView.swift */; };
+		6027B22024950D7BE16524FB /* Audio in Resources */ = {isa = PBXBuildFile; fileRef = F5E4E56C35E4D5E1318563C9 /* Audio */; };
+		7A30C5BF75E21EFA98E9B6F0 /* TitleHomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A3072CCEDD7E9BF17E69C5E /* TitleHomeView.swift */; };
+		8313212BF633B90E22D19F24 /* GagaGaga.storekit in Resources */ = {isa = PBXBuildFile; fileRef = FD09D890530884D40B52FD88 /* GagaGaga.storekit */; };
+		9F9736EFBB5475A14C03A49A /* DioramaMapScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8535B78E01EB2684DF90662 /* DioramaMapScene.swift */; };
+		B94AB0133B1693961D959EEC /* GagaGagaAppTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FA49C38ED3B0F0FAA1FAC63 /* GagaGagaAppTests.swift */; };
+		C492506FB1056DE5277965DA /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AB2C78A36B61F8462A361063 /* Assets.xcassets */; };
+		C4CCAF8921D4273E2C41CDA3 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 7679E05FBEEE74C886E2463B /* PrivacyInfo.xcprivacy */; };
+		CB3F0AE6AAB5A4752CD5A80E /* DramaCutsceneOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 041280A096B3BB9A92452BED /* DramaCutsceneOverlay.swift */; };
+		D72EF7C1AFCA55FB64A4C5E8 /* GameAudioManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE7C0F10211FB8F45287993C /* GameAudioManager.swift */; };
+		D972199785EE0F51490CAB48 /* PaywallUnlockSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69B8157ECBD442814C72AE29 /* PaywallUnlockSheet.swift */; };
+		DA6DC11A688A6AA31ADFABC7 /* StoreManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90D35BB23EC5CD4A81AE1E1B /* StoreManager.swift */; };
+		DAF849ECD11F9F4EBE4A1DFD /* TreasureVaultView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24D174E1A9A464FD2F715D9D /* TreasureVaultView.swift */; };
+		DE66EB01A5F81CC6F51215A5 /* MatchHUDView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 662311B66A5B1B37FBB32B35 /* MatchHUDView.swift */; };
+		E5036B277F23426491DC085D /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = A64A5F7EAC7684D0510E2389 /* Theme.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		7F45B2201D7AE8EFB69BBEA8 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 258BC0D81D286674F3535B77 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A72921F56D384EC519D3191E;
+			remoteInfo = GagaGaga;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		0327267C87F021816589A3FC /* GagaGaga.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = GagaGaga.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		041280A096B3BB9A92452BED /* DramaCutsceneOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DramaCutsceneOverlay.swift; sourceTree = "<group>"; };
+		07E2D758CE7E7E7BE504F384 /* GameViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameViewModel.swift; sourceTree = "<group>"; };
+		0FA49C38ED3B0F0FAA1FAC63 /* GagaGagaAppTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GagaGagaAppTests.swift; sourceTree = "<group>"; };
+		22D45DE977A6A185048F7B13 /* GagaGagaApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GagaGagaApp.swift; sourceTree = "<group>"; };
+		24D174E1A9A464FD2F715D9D /* TreasureVaultView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TreasureVaultView.swift; sourceTree = "<group>"; };
+		2909979DEA6414AA794D52B4 /* GagaCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = GagaCore; path = ../Packages/GagaCore; sourceTree = SOURCE_ROOT; };
+		4E81D437150607D8E7DA23B3 /* NationalTileKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = NationalTileKit; path = ../Packages/NationalTileKit; sourceTree = SOURCE_ROOT; };
+		662311B66A5B1B37FBB32B35 /* MatchHUDView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MatchHUDView.swift; sourceTree = "<group>"; };
+		69B8157ECBD442814C72AE29 /* PaywallUnlockSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaywallUnlockSheet.swift; sourceTree = "<group>"; };
+		7679E05FBEEE74C886E2463B /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		7A3072CCEDD7E9BF17E69C5E /* TitleHomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TitleHomeView.swift; sourceTree = "<group>"; };
+		90D35BB23EC5CD4A81AE1E1B /* StoreManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoreManager.swift; sourceTree = "<group>"; };
+		A64A5F7EAC7684D0510E2389 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		AB2C78A36B61F8462A361063 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		CF60BF9679F1788930BD0A23 /* TruthReplayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TruthReplayView.swift; sourceTree = "<group>"; };
+		E8535B78E01EB2684DF90662 /* DioramaMapScene.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DioramaMapScene.swift; sourceTree = "<group>"; };
+		F2D3DBC680ADDEC93A142668 /* GagaGagaAppTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = GagaGagaAppTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		F5E4E56C35E4D5E1318563C9 /* Audio */ = {isa = PBXFileReference; path = Audio; sourceTree = "<group>"; };
+		F78F44A3B8B4449A339D001E /* DaeguCampaignMapView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DaeguCampaignMapView.swift; sourceTree = "<group>"; };
+		FC4CA02E8BD66BABEDA04C96 /* TileKit */ = {isa = PBXFileReference; path = TileKit; sourceTree = "<group>"; };
+		FD09D890530884D40B52FD88 /* GagaGaga.storekit */ = {isa = PBXFileReference; path = GagaGaga.storekit; sourceTree = "<group>"; };
+		FE7C0F10211FB8F45287993C /* GameAudioManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameAudioManager.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		5A861E8B7497FA521F4E9C3A /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				53934B2FAEC1B1240164D3E6 /* GagaCore in Frameworks */,
+				05F4060DB86556E1064D3E00 /* NationalTileKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		301F562849BC5763293045D1 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				AB2C78A36B61F8462A361063 /* Assets.xcassets */,
+				F5E4E56C35E4D5E1318563C9 /* Audio */,
+				7679E05FBEEE74C886E2463B /* PrivacyInfo.xcprivacy */,
+				FC4CA02E8BD66BABEDA04C96 /* TileKit */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		4F81B6C71A56BCC21FDAECBB /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				F78F44A3B8B4449A339D001E /* DaeguCampaignMapView.swift */,
+				041280A096B3BB9A92452BED /* DramaCutsceneOverlay.swift */,
+				662311B66A5B1B37FBB32B35 /* MatchHUDView.swift */,
+				69B8157ECBD442814C72AE29 /* PaywallUnlockSheet.swift */,
+				A64A5F7EAC7684D0510E2389 /* Theme.swift */,
+				7A3072CCEDD7E9BF17E69C5E /* TitleHomeView.swift */,
+				24D174E1A9A464FD2F715D9D /* TreasureVaultView.swift */,
+				CF60BF9679F1788930BD0A23 /* TruthReplayView.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		73A0B03BAB2B7901FA38ADAA /* Audio */ = {
+			isa = PBXGroup;
+			children = (
+				FE7C0F10211FB8F45287993C /* GameAudioManager.swift */,
+			);
+			path = Audio;
+			sourceTree = "<group>";
+		};
+		839BB819549A7A31277B5C2E /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				2909979DEA6414AA794D52B4 /* GagaCore */,
+				4E81D437150607D8E7DA23B3 /* NationalTileKit */,
+			);
+			name = Packages;
+			sourceTree = "<group>";
+		};
+		86CFB9CEDE2D65DE5B2A6080 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				0327267C87F021816589A3FC /* GagaGaga.app */,
+				F2D3DBC680ADDEC93A142668 /* GagaGagaAppTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		9CBF6E957D1C5303DF65E7C2 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				22D45DE977A6A185048F7B13 /* GagaGagaApp.swift */,
+				73A0B03BAB2B7901FA38ADAA /* Audio */,
+				D6EE6A5E583AE8B72FF0FC62 /* Renderer */,
+				AB2E4881502C5A2EAB42B000 /* Store */,
+				CF8B2910456DC203614F356B /* ViewModels */,
+				4F81B6C71A56BCC21FDAECBB /* Views */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		AB2E4881502C5A2EAB42B000 /* Store */ = {
+			isa = PBXGroup;
+			children = (
+				90D35BB23EC5CD4A81AE1E1B /* StoreManager.swift */,
+			);
+			path = Store;
+			sourceTree = "<group>";
+		};
+		BD8CB22967F83834200945B6 = {
+			isa = PBXGroup;
+			children = (
+				FD09D890530884D40B52FD88 /* GagaGaga.storekit */,
+				839BB819549A7A31277B5C2E /* Packages */,
+				301F562849BC5763293045D1 /* Resources */,
+				9CBF6E957D1C5303DF65E7C2 /* Sources */,
+				D740534A63A6748B69CB0B3D /* Tests */,
+				86CFB9CEDE2D65DE5B2A6080 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		CF8B2910456DC203614F356B /* ViewModels */ = {
+			isa = PBXGroup;
+			children = (
+				07E2D758CE7E7E7BE504F384 /* GameViewModel.swift */,
+			);
+			path = ViewModels;
+			sourceTree = "<group>";
+		};
+		D6EE6A5E583AE8B72FF0FC62 /* Renderer */ = {
+			isa = PBXGroup;
+			children = (
+				E8535B78E01EB2684DF90662 /* DioramaMapScene.swift */,
+			);
+			path = Renderer;
+			sourceTree = "<group>";
+		};
+		D740534A63A6748B69CB0B3D /* Tests */ = {
+			isa = PBXGroup;
+			children = (
+				0FA49C38ED3B0F0FAA1FAC63 /* GagaGagaAppTests.swift */,
+			);
+			path = Tests;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		99AADD3EC73E8D7E4915507B /* GagaGagaAppTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 4051849130349C320F64A2E5 /* Build configuration list for PBXNativeTarget "GagaGagaAppTests" */;
+			buildPhases = (
+				3BBCAE2911225F91856EBDB4 /* Sources */,
+				99E305D5BB549D7FA47F78ED /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				6AE1641021C9AFB401DCE155 /* PBXTargetDependency */,
+			);
+			name = GagaGagaAppTests;
+			packageProductDependencies = (
+			);
+			productName = GagaGagaAppTests;
+			productReference = F2D3DBC680ADDEC93A142668 /* GagaGagaAppTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		A72921F56D384EC519D3191E /* GagaGaga */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 19A4C766D05C21C5D56CEF88 /* Build configuration list for PBXNativeTarget "GagaGaga" */;
+			buildPhases = (
+				65A4B48C807DD21D19BD82AF /* Sources */,
+				FBF5A80EBE29D791B2072238 /* Resources */,
+				5A861E8B7497FA521F4E9C3A /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = GagaGaga;
+			packageProductDependencies = (
+				F24E30430ACFA942906C250A /* GagaCore */,
+				0044AB48ECD03C96A3A14E06 /* NationalTileKit */,
+			);
+			productName = GagaGaga;
+			productReference = 0327267C87F021816589A3FC /* GagaGaga.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		258BC0D81D286674F3535B77 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					A72921F56D384EC519D3191E = {
+						DevelopmentTeam = 4FWG8XXYM7;
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = BAA2CB77A678E3145FEBC272 /* Build configuration list for PBXProject "GagaGaga" */;
+			developmentRegion = ko;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				ko,
+			);
+			mainGroup = BD8CB22967F83834200945B6;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				A8D38B66A5EA5B66E4C1307E /* XCLocalSwiftPackageReference "../Packages/GagaCore" */,
+				E920E258E354E5EF3CE2C6D0 /* XCLocalSwiftPackageReference "../Packages/NationalTileKit" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 86CFB9CEDE2D65DE5B2A6080 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				A72921F56D384EC519D3191E /* GagaGaga */,
+				99AADD3EC73E8D7E4915507B /* GagaGagaAppTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		99E305D5BB549D7FA47F78ED /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8313212BF633B90E22D19F24 /* GagaGaga.storekit in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		FBF5A80EBE29D791B2072238 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C492506FB1056DE5277965DA /* Assets.xcassets in Resources */,
+				6027B22024950D7BE16524FB /* Audio in Resources */,
+				C4CCAF8921D4273E2C41CDA3 /* PrivacyInfo.xcprivacy in Resources */,
+				238BF119E46C89DDC7B42A7E /* TileKit in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		3BBCAE2911225F91856EBDB4 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B94AB0133B1693961D959EEC /* GagaGagaAppTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		65A4B48C807DD21D19BD82AF /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5C1C96A60BAA2257BDAAC87E /* DaeguCampaignMapView.swift in Sources */,
+				9F9736EFBB5475A14C03A49A /* DioramaMapScene.swift in Sources */,
+				CB3F0AE6AAB5A4752CD5A80E /* DramaCutsceneOverlay.swift in Sources */,
+				3DE611C83E3F738A82A93BC5 /* GagaGagaApp.swift in Sources */,
+				D72EF7C1AFCA55FB64A4C5E8 /* GameAudioManager.swift in Sources */,
+				0CDA737BE10FF7D8F97C5B8B /* GameViewModel.swift in Sources */,
+				DE66EB01A5F81CC6F51215A5 /* MatchHUDView.swift in Sources */,
+				D972199785EE0F51490CAB48 /* PaywallUnlockSheet.swift in Sources */,
+				DA6DC11A688A6AA31ADFABC7 /* StoreManager.swift in Sources */,
+				E5036B277F23426491DC085D /* Theme.swift in Sources */,
+				7A30C5BF75E21EFA98E9B6F0 /* TitleHomeView.swift in Sources */,
+				DAF849ECD11F9F4EBE4A1DFD /* TreasureVaultView.swift in Sources */,
+				4577E40679046B218F137A1B /* TruthReplayView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		6AE1641021C9AFB401DCE155 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A72921F56D384EC519D3191E /* GagaGaga */;
+			targetProxy = 7F45B2201D7AE8EFB69BBEA8 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		553CCD44EB6A00C32A512215 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.bokki.gagagaga.tests;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/GagaGaga.app/GagaGaga";
+			};
+			name = Release;
+		};
+		813979026839285AD5FF41AE /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		8D65CB10B539E2C61F2DEB6D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.bokki.gagagaga.tests;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/GagaGaga.app/GagaGaga";
+			};
+			name = Debug;
+		};
+		A806991B3B460EA5A8AAC355 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2;
+				DEVELOPMENT_TEAM = 4FWG8XXYM7;
+				ENABLE_BITCODE = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Resources/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "가가 가가?";
+				INFOPLIST_KEY_UILaunchScreen_Generation = NO;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.bokki.gagagaga;
+				PRODUCT_NAME = GagaGaga;
+				SDKROOT = iphoneos;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		B2B6E28ACD2FCD9FAA1B22A1 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2;
+				DEVELOPMENT_TEAM = 4FWG8XXYM7;
+				ENABLE_BITCODE = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Resources/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "가가 가가?";
+				INFOPLIST_KEY_UILaunchScreen_Generation = NO;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.bokki.gagagaga;
+				PRODUCT_NAME = GagaGaga;
+				SDKROOT = iphoneos;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		C7199D0DBFFE300584475690 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		19A4C766D05C21C5D56CEF88 /* Build configuration list for PBXNativeTarget "GagaGaga" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A806991B3B460EA5A8AAC355 /* Debug */,
+				B2B6E28ACD2FCD9FAA1B22A1 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		4051849130349C320F64A2E5 /* Build configuration list for PBXNativeTarget "GagaGagaAppTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				8D65CB10B539E2C61F2DEB6D /* Debug */,
+				553CCD44EB6A00C32A512215 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		BAA2CB77A678E3145FEBC272 /* Build configuration list for PBXProject "GagaGaga" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				813979026839285AD5FF41AE /* Debug */,
+				C7199D0DBFFE300584475690 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		A8D38B66A5EA5B66E4C1307E /* XCLocalSwiftPackageReference "../Packages/GagaCore" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../Packages/GagaCore;
+		};
+		E920E258E354E5EF3CE2C6D0 /* XCLocalSwiftPackageReference "../Packages/NationalTileKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../Packages/NationalTileKit;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		0044AB48ECD03C96A3A14E06 /* NationalTileKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = NationalTileKit;
+		};
+		F24E30430ACFA942906C250A /* GagaCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = GagaCore;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 258BC0D81D286674F3535B77 /* Project object */;
+}

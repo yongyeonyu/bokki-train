@@ -1,0 +1,13 @@
+{
+  "images" : [
+    {
+      "filename" : "relic_gyeonggi_gate_map.jpg",
+      "idiom" : "universal",
+      "scale" : "1x"
+    }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  }
+}

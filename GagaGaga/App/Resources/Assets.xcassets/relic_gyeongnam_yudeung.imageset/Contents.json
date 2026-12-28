@@ -1,0 +1,13 @@
+{
+  "images" : [
+    {
+      "filename" : "relic_gyeongnam_yudeung.jpg",
+      "idiom" : "universal",
+      "scale" : "1x"
+    }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  }
+}

@@ -26,3 +26,7 @@ duel-arena/match_status.json
 
 # Local GIS cache (generated via Tools/gis/overpass-daegu.ql)
 data/gis-cache/
+
+# Local Simulator QA screenshot captures (keep Docs/*.md tracked)
+GagaGaga/Docs/qa-captures/
+GagaGaga/Docs/qa-captures-*/

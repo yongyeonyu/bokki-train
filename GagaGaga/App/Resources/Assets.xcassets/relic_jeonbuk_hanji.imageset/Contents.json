@@ -1,0 +1,13 @@
+{
+  "images" : [
+    {
+      "filename" : "relic_jeonbuk_hanji.jpg",
+      "idiom" : "universal",
+      "scale" : "1x"
+    }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  }
+}

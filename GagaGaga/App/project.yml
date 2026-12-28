@@ -1,0 +1,75 @@
+name: GagaGaga
+options:
+  bundleIdPrefix: com.bokki.gagagaga
+  deploymentTarget:
+    iOS: "17.0"
+  developmentLanguage: ko
+packages:
+  GagaCore:
+    path: ../Packages/GagaCore
+  NationalTileKit:
+    path: ../Packages/NationalTileKit
+targets:
+  GagaGaga:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+      - path: Resources/Assets.xcassets
+      - path: Resources/Audio
+        buildPhase: resources
+        type: file
+      - path: Resources/TileKit
+        buildPhase: resources
+        type: file
+      - path: Resources/PrivacyInfo.xcprivacy
+        buildPhase: resources
+    dependencies:
+      - package: GagaCore
+        product: GagaCore
+      - package: NationalTileKit
+        product: NationalTileKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.bokki.gagagaga
+        PRODUCT_NAME: GagaGaga
+        DEVELOPMENT_TEAM: 4FWG8XXYM7
+        CODE_SIGN_STYLE: Automatic
+        MARKETING_VERSION: "1.1.0"
+        CURRENT_PROJECT_VERSION: "2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: Resources/Info.plist
+        INFOPLIST_KEY_CFBundleDisplayName: "가가 가가?"
+        INFOPLIST_KEY_UILaunchScreen_Generation: NO
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: YES
+        SWIFT_VERSION: "5.0"
+        ENABLE_BITCODE: NO
+  GagaGagaAppTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: Tests
+      - path: GagaGaga.storekit
+        buildPhase: resources
+    dependencies:
+      - target: GagaGaga
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.bokki.gagagaga.tests
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: "5.0"
+schemes:
+  GagaGaga:
+    build:
+      targets:
+        GagaGaga: all
+    run:
+      config: Debug
+      storeKitConfiguration: GagaGaga.storekit
+    test:
+      targets:
+        - GagaGagaAppTests
+      config: Debug
+      storeKitConfiguration: GagaGaga.storekit

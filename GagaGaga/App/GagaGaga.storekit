@@ -1,0 +1,36 @@
+{
+  "identifier" : "7A8B9C10-4D2E-4F6A-9B12-1234567890AB",
+  "nonRenewingSubscriptions" : [],
+  "products" : [
+    {
+      "displayPrice" : "4.99",
+      "familyShareable" : true,
+      "internalID" : "8F6E11C0-5A42-4B73-9C81-2E4D9F1A0001",
+      "localizations" : [
+        {
+          "description" : "대구 6개 챕터 전체, 도둑 진실 시점, 3분 보물 레이드, 트루 엔딩, 진실 복기 카드를 광고와 과금 유도 없이 영구 해금합니다.",
+          "displayName" : "가가 가가? 대구편 본편 해금",
+          "locale" : "ko"
+        },
+        {
+          "description" : "Permanently unlock all 6 Daegu chapters, Thief truth campaigns, 3-min Treasure Raid, True Ending, and Truth Replay. Zero ads, zero P2W.",
+          "displayName" : "GagaGaga Full Game Unlock",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "com.bokki.gagagaga.fullgame",
+      "referenceName" : "GagaGaga Daegu Full Game Unlock",
+      "type" : "NonConsumable"
+    }
+  ],
+  "settings" : {
+    "_failTransactionsEnabled" : false,
+    "_locale" : "en_US",
+    "_storefront" : "USA"
+  },
+  "subscriptionGroups" : [],
+  "version" : {
+    "major" : 3,
+    "minor" : 0
+  }
+}

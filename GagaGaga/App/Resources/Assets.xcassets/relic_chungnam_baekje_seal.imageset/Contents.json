@@ -1,0 +1,13 @@
+{
+  "images" : [
+    {
+      "filename" : "relic_chungnam_baekje_seal.jpg",
+      "idiom" : "universal",
+      "scale" : "1x"
+    }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  }
+}
