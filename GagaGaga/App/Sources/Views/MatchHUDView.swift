@@ -223,11 +223,12 @@ struct MatchHUDView: View {
                 HStack(alignment: .bottom, spacing: 10) {
                     leftQRadioPanel
                     Spacer(minLength: 8)
-                    VStack(alignment: .trailing, spacing: 8) {
+                    VStack(alignment: .trailing, spacing: 6) {
                         if vm.isClutchWindowOpen {
                             clutchSurgeButton
                                 .transition(.scale.combined(with: .opacity))
                         }
+                        transportAndUTurnBar
                         rightCommandDock
                     }
                 }
@@ -389,6 +390,17 @@ struct MatchHUDView: View {
                 Text("\(vm.treasuresClaimedCount)/\(vm.treasuresTotalCount)")
                     .font(.system(size: 11.5, weight: .black, design: .monospaced))
                     .foregroundStyle(NoirTheme.paperText)
+            }
+
+            Divider().frame(height: 14).overlay(NoirTheme.border)
+
+            HStack(spacing: 3) {
+                Image(systemName: "arrow.uturn.backward.circle.fill")
+                    .font(.system(size: 11))
+                    .foregroundStyle(vm.uTurnTickets > 0 ? NoirTheme.teal : NoirTheme.mutedText)
+                Text("유턴 \(vm.uTurnTickets)")
+                    .font(.system(size: 11, weight: .black, design: .monospaced))
+                    .foregroundStyle(vm.uTurnTickets > 0 ? NoirTheme.paperText : NoirTheme.mutedText)
             }
 
             Spacer(minLength: 4)
@@ -932,9 +944,7 @@ struct MatchHUDView: View {
                 }
             }
 
-            Divider().frame(height: 30).overlay(NoirTheme.border)
-
-            transportTogglePill
+            // 4-mode transport selector moved to dedicated bar above dock for generous breathing room
 
             Divider().frame(height: 30).overlay(NoirTheme.border)
 
@@ -1006,34 +1016,104 @@ struct MatchHUDView: View {
         .noirCard(radius: 14)
     }
 
-    private var transportTogglePill: some View {
-        HStack(spacing: 4) {
-            if vm.selectedRole == .police {
-                transportChip(mode: .car, icon: "car.fill", label: "순찰차", activeColor: NoirTheme.sirenBlue)
-                transportChip(mode: .walk, icon: "figure.walk", label: "도보", activeColor: NoirTheme.teal)
-            } else {
-                transportChip(mode: .walk, icon: "figure.walk", label: "도보", activeColor: NoirTheme.teal)
-                transportChip(mode: .taxi, icon: "car.side.fill", label: "택시 35만", activeColor: NoirTheme.gold)
+    // MARK: - Dedicated 4-Mode Transport Strip & Dynamic U-Turn Action
+
+    private var transportAndUTurnBar: some View {
+        let modes = vm.selectedRole == .police ? TransportMode.policeSelectable : TransportMode.thiefSelectable
+        return HStack(spacing: 5) {
+            ForEach(modes, id: \.self) { mode in
+                transportModeChip(mode)
             }
+            Divider().frame(height: 26).overlay(NoirTheme.border)
+            uTurnActionChip
         }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 5)
+        .noirCard(border: NoirTheme.border.opacity(0.85), fill: NoirTheme.abyss.opacity(0.92), radius: 12)
     }
 
-    private func transportChip(mode: TransportMode, icon: String, label: String, activeColor: Color) -> some View {
-        let isActive: Bool = (vm.selectedRole == .police && mode == .car)
-            ? (vm.selectedTransport != .walk)
-            : (vm.selectedTransport == mode)
+    private func transportModeChip(_ mode: TransportMode) -> some View {
+        let isActive = vm.selectedTransport == mode
+        let fare: Int = {
+            if vm.selectedRole == .police { return 0 }
+            if mode == .allyCar && vm.thiefAllyTier == .syndicate { return 25 }
+            return mode.cost
+        }()
+        let activeColor: Color = {
+            switch mode {
+            case .car: return NoirTheme.sirenBlue
+            case .moto: return Color(red: 0.35, green: 0.88, blue: 1.0)
+            case .metro: return Color(red: 0.65, green: 0.45, blue: 0.98)
+            case .taxi: return NoirTheme.gold
+            case .allyCar: return Color(red: 0.98, green: 0.44, blue: 0.24)
+            default: return NoirTheme.teal
+            }
+        }()
         return Button { vm.setSelectedTransport(mode) } label: {
-            VStack(spacing: 2) {
-                Image(systemName: icon).font(.system(size: 12, weight: .bold))
-                Text(label).font(.system(size: 8.5, weight: .heavy)).lineLimit(1)
+            HStack(spacing: 4) {
+                Image(systemName: mode.sfSymbol)
+                    .font(.system(size: 11, weight: .bold))
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(mode.shortDockLabel)
+                        .font(.system(size: 9.5, weight: .black))
+                        .lineLimit(1)
+                    if fare > 0 {
+                        Text("\(fare)만")
+                            .font(.system(size: 7.5, weight: .bold, design: .monospaced))
+                            .opacity(0.88)
+                    }
+                }
             }
             .foregroundStyle(isActive ? NoirTheme.abyss : NoirTheme.paperText)
-            .frame(minWidth: 46, minHeight: 42)
-            .padding(.horizontal, 4)
-            .background(RoundedRectangle(cornerRadius: 9).fill(isActive ? activeColor : NoirTheme.panel.opacity(0.95)))
-            .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(isActive ? activeColor : NoirTheme.border.opacity(0.55), lineWidth: 1))
+            .padding(.horizontal, 8)
+            .frame(height: 30)
+            .background(RoundedRectangle(cornerRadius: 8).fill(isActive ? activeColor : NoirTheme.panel.opacity(0.95)))
+            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(isActive ? Color.white.opacity(0.8) : NoirTheme.border.opacity(0.5), lineWidth: 1))
         }
         .buttonStyle(TactilePressStyle())
+    }
+
+    private var uTurnActionChip: some View {
+        let activeMode = vm.selectedUnitActiveTransport
+        let isMetro = (activeMode == .metro)
+        let isVehicle = activeMode.isRoadVehicle
+        let enabled = vm.canExecuteUTurn
+        let (label, sublabel, tint): (String, String?, Color) = {
+            if isMetro {
+                if vm.isSelectedUnitMetroUTurnPending {
+                    return ("예약됨", "다음역", Color(red: 0.18, green: 0.83, blue: 0.75))
+                }
+                return ("역유턴", "무료", Color(red: 0.18, green: 0.83, blue: 0.75))
+            }
+            if isVehicle {
+                return ("유턴 \(vm.uTurnTickets)", vm.uTurnTickets > 0 ? "유턴권" : "소진", vm.selectedRole == .police ? NoirTheme.sirenBlue : NoirTheme.gold)
+            }
+            return ("되돌기", "무료", NoirTheme.teal)
+        }()
+        return Button { vm.triggerUTurn() } label: {
+            HStack(spacing: 4) {
+                Image(systemName: "arrow.uturn.backward.circle.fill")
+                    .font(.system(size: 12, weight: .black))
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(label)
+                        .font(.system(size: 9.5, weight: .black, design: .monospaced))
+                        .lineLimit(1)
+                    if let sublabel {
+                        Text(sublabel)
+                            .font(.system(size: 7.5, weight: .bold))
+                            .opacity(0.88)
+                    }
+                }
+            }
+            .foregroundStyle(enabled ? NoirTheme.abyss : NoirTheme.mutedText)
+            .padding(.horizontal, 9)
+            .frame(height: 30)
+            .background(RoundedRectangle(cornerRadius: 8).fill(enabled ? tint : NoirTheme.panel.opacity(0.75)))
+            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(enabled ? Color.white.opacity(0.85) : NoirTheme.border.opacity(0.35), lineWidth: 1))
+            .shadow(color: enabled ? tint.opacity(0.6) : .clear, radius: 6)
+        }
+        .buttonStyle(TactilePressStyle())
+        .disabled(!enabled)
     }
 
     private func equipButton(_ kind: EquipmentKind, active: Bool) -> some View {

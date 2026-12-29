@@ -70,6 +70,8 @@ public final class ChaseEngine: @unchecked Sendable {
     public static let allyStipendInterval: Double = 25.0
     public static let clutchWindowDuration: Double = 2.4
     public static let clutchCooldownDuration: Double = 16.0
+    public static let initialUTurnTickets: Int = 3
+    public static let maxUTurnTickets: Int = 5
     public static let comboSteps: [Double] = [1.0, 1.5, 2.0, 2.5, 3.0]
     public static let act2StartSeconds: Double = 75.0
     public static let act3StartSeconds: Double = 165.0
@@ -139,7 +141,34 @@ public final class ChaseEngine: @unchecked Sendable {
     private var hotPursuitCooldown: Double = 0
     public private(set) var clutchWindowRemaining: Double = 0
     public private(set) var clutchCooldown: Double = 0
+    public private(set) var policeUTurnTickets: Int = ChaseEngine.initialUTurnTickets
+    public private(set) var thiefUTurnTickets: Int = ChaseEngine.initialUTurnTickets
     public var isClutchWindowOpen: Bool { clutchWindowRemaining > 0 && !isFinished }
+
+    public func uTurnTickets(for role: GameRole) -> Int {
+        role == .police ? policeUTurnTickets : thiefUTurnTickets
+    }
+
+    public func transportCost(for mode: TransportMode, role: GameRole) -> Int {
+        if role == .police { return 0 }
+        if mode == .allyCar && difficultyProfile.allyTier == .syndicate { return 25 }
+        return mode.cost
+    }
+
+    public func canExecuteUTurn(unitId: Int) -> Bool {
+        guard !isFinished, let u = unit(id: unitId), u.edgeId != nil, u.toNodeId != nil else { return false }
+        if u.transport == .metro { return !u.pendingMetroUTurn }
+        if u.transport.isRoadVehicle { return uTurnTickets(for: u.role) > 0 }
+        return true
+    }
+
+    private func replenishUTurnTicket(for role: GameRole) {
+        if role == .police {
+            policeUTurnTickets = min(Self.maxUTurnTickets, policeUTurnTickets + 1)
+        } else {
+            thiefUTurnTickets = min(Self.maxUTurnTickets, thiefUTurnTickets + 1)
+        }
+    }
     private var manualOverrideTimers: [Int: Double] = [:]
     private var pursuitRetargetTimer: Double = 0
     private var disguiseSlipCooldown: Double = 0
@@ -557,6 +586,7 @@ public final class ChaseEngine: @unchecked Sendable {
             heldThiefFieldItem = item
             thiefLedger.earn(35)
         }
+        replenishUTurnTicket(for: role)
         emit(.fieldItemPickedUp(role: role, item: item, nodeId: nodeId))
         emit(.sfx("treasure_claim"))
         emit(.toast("\(role.displayName) 현장 아이템 획득: \(item.displayName) (+35만)"))
@@ -900,9 +930,23 @@ public final class ChaseEngine: @unchecked Sendable {
 
     public func effectiveEdgeCost(edge: MapEdge, for role: GameRole, transport: TransportMode) -> Double {
         var cost = edge.baseSeconds / max(0.5, transport.speedMultiplier)
-        // Metro edges are faster on metro, slower on foot
+        // Metro edges are faster on metro, slower on surface links
         if edge.roadKind == .metro {
-            cost = transport == .metro ? edge.baseSeconds * 0.72 : edge.baseSeconds * 1.45
+            cost = transport == .metro ? edge.baseSeconds * 0.65 : edge.baseSeconds * 1.45
+        } else if transport == .metro {
+            cost *= 1.25
+        } else if transport == .moto {
+            if edge.roadKind == .road || edge.roadKind == .arterial {
+                cost *= 0.90
+            } else if edge.roadKind == .highway {
+                cost *= 1.08
+            }
+        } else if transport == .car || transport == .allyCar {
+            if edge.roadKind == .highway {
+                cost *= 0.88
+            } else if edge.roadKind == .arterial {
+                cost *= 0.94
+            }
         }
         // Festival jam gimmick slows arterial/highway edges, while metro/alley bypasses cleanly!
         if chapter.gimmick == .festivalJam {
@@ -992,6 +1036,71 @@ public final class ChaseEngine: @unchecked Sendable {
 
     // MARK: - Commands
 
+    /// Executes a mid-road vehicle U-turn (costs 1 U-turn ticket), queues a subway next-station U-turn (0 tickets),
+    /// or performs a free instant reversal on foot/bike.
+    @discardableResult
+    public func executeUTurn(unitId: Int, rerouteTo: Int? = nil) -> Bool {
+        guard !isFinished,
+              let idx = unitIndex(id: unitId),
+              units[idx].edgeId != nil,
+              let oldTo = units[idx].toNodeId else {
+            return false
+        }
+        let oldFrom = units[idx].currentNodeId
+        let mode = units[idx].transport
+
+        if mode == .metro {
+            units[idx].pendingMetroUTurn = true
+            units[idx].metroReturnNodeId = oldFrom
+            units[idx].targetQueue = []
+            let nextName = nodeMap[oldTo]?.name ?? "다음 역"
+            emit(.metroUTurnQueued(unitId: unitId, nextStationName: nextName))
+            emit(.toast("지하철 '\(nextName)' 도착 시 자동 유턴 예약!"))
+            return true
+        }
+
+        if mode.isRoadVehicle {
+            let role = units[idx].role
+            guard uTurnTickets(for: role) > 0 else {
+                emit(.toast("유턴권이 없습니다! 다음 교차로에서 회전하세요"))
+                return false
+            }
+            if role == .police {
+                policeUTurnTickets -= 1
+            } else {
+                thiefUTurnTickets -= 1
+            }
+            units[idx].currentNodeId = oldTo
+            units[idx].toNodeId = oldFrom
+            units[idx].progress = max(0.02, min(0.98, 1.0 - units[idx].progress))
+            units[idx].pendingMetroUTurn = false
+            units[idx].metroReturnNodeId = nil
+            if let dest = rerouteTo, dest != oldFrom {
+                units[idx].targetQueue = shortestPath(from: oldFrom, to: dest, for: role, transport: mode)
+            } else {
+                units[idx].targetQueue = []
+            }
+            let rem = uTurnTickets(for: role)
+            emit(.uTurnExecuted(unitId: unitId, role: role, isMetro: false, point: unitPosition(units[idx]), remainingTickets: rem))
+            emit(.toast("유턴권 사용! 급유턴! (남은 유턴권 \(rem)장)"))
+            return true
+        }
+
+        // Walk / Bike free instant turnaround
+        units[idx].currentNodeId = oldTo
+        units[idx].toNodeId = oldFrom
+        units[idx].progress = max(0.02, min(0.98, 1.0 - units[idx].progress))
+        units[idx].pendingMetroUTurn = false
+        units[idx].metroReturnNodeId = nil
+        if let dest = rerouteTo, dest != oldFrom {
+            units[idx].targetQueue = shortestPath(from: oldFrom, to: dest, for: units[idx].role, transport: mode)
+        } else {
+            units[idx].targetQueue = []
+        }
+        emit(.toast("방향 전환!"))
+        return true
+    }
+
     @discardableResult
     public func orderUnit(unitId: Int, to targetNodeId: Int, transport: TransportMode? = nil, isManual: Bool = false) -> Bool {
         guard !isFinished, let idx = unitIndex(id: unitId), nodeMap[targetNodeId] != nil else {
@@ -1001,6 +1110,12 @@ public final class ChaseEngine: @unchecked Sendable {
             manualOverrideTimers[unitId] = 2.5
         }
         let unit = units[idx]
+
+        // Smart manual reversal: tapping back toward the origin node mid-edge triggers U-turn logic!
+        if isManual && unit.isMoving && targetNodeId == unit.currentNodeId {
+            return executeUTurn(unitId: unitId)
+        }
+
         let chosenTransport: TransportMode
         if let transport {
             chosenTransport = transport
@@ -1008,19 +1123,22 @@ public final class ChaseEngine: @unchecked Sendable {
             chosenTransport = unit.role == .police ? .car : .walk
         }
 
-        // Charge transport cost if changing/booking a paid mode for thief
-        if unit.role == .thief && chosenTransport.cost > 0 {
-            if !thiefLedger.spend(chosenTransport.cost) {
+        // Charge fare for thief only when switching into a paid mode or starting a paid trip while stopped
+        let fare = transportCost(for: chosenTransport, role: unit.role)
+        let needsCharge = (unit.role == .thief && fare > 0 && (unit.transport != chosenTransport || !unit.isMoving))
+        if needsCharge {
+            if !thiefLedger.spend(fare) {
                 emit(.toast("잔액이 부족해 도보로 이동합니다."))
                 units[idx].transport = .walk
             } else {
                 units[idx].transport = chosenTransport
             }
-        } else if unit.role == .police {
-            units[idx].transport = chosenTransport == .walk ? .walk : chosenTransport
         } else {
             units[idx].transport = chosenTransport
         }
+        units[idx].pendingMetroUTurn = false
+        units[idx].metroReturnNodeId = nil
+
         if unit.role == .thief && units[idx].transport == .metro && isHotPursuitActive {
             endHotPursuit(escaped: true)
         }
@@ -1623,6 +1741,7 @@ public final class ChaseEngine: @unchecked Sendable {
         if let relicId = spot.relicId, !claimedRelicIds.contains(relicId) {
             claimedRelicIds.append(relicId)
         }
+        replenishUTurnTicket(for: u.role)
         emit(.treasureClaimed(spotTitle: spot.title, by: u.role, relicId: spot.relicId))
     }
 
@@ -1991,10 +2110,23 @@ public final class ChaseEngine: @unchecked Sendable {
                 }
 
                 if units[idx].progress >= 1.0 {
+                    let arrivedFrom = units[idx].currentNodeId
                     units[idx].currentNodeId = toId
                     units[idx].edgeId = nil
                     units[idx].toNodeId = nil
                     units[idx].progress = 0
+
+                    // Execute queued subway next-station U-turn automatically on arrival!
+                    if units[idx].pendingMetroUTurn {
+                        let returnTarget = units[idx].metroReturnNodeId ?? arrivedFrom
+                        units[idx].pendingMetroUTurn = false
+                        units[idx].metroReturnNodeId = nil
+                        if returnTarget != toId {
+                            units[idx].targetQueue = [returnTarget]
+                        }
+                        emit(.uTurnExecuted(unitId: units[idx].id, role: units[idx].role, isMetro: true, point: unitPosition(units[idx]), remainingTickets: uTurnTickets(for: units[idx].role)))
+                        emit(.toast("지하철 다음 역 유턴 완료!"))
+                    }
 
                     // Check Field Tactical Item pickup
                     if let dIdx = fieldItemDrops.firstIndex(where: { $0.nodeId == toId }) {
@@ -2027,8 +2159,8 @@ public final class ChaseEngine: @unchecked Sendable {
                     units[idx].progress = 0
                     units[idx].targetQueue.removeFirst()
                     if units[idx].role == .thief && edge.roadKind == .alley {
-                        // Narrow secret passage: leave taxi behind & slip in with vanish!
-                        if units[idx].transport == .taxi {
+                        // Narrow secret passage: leave car/taxi behind & slip in with vanish!
+                        if units[idx].transport == .taxi || units[idx].transport == .allyCar {
                             units[idx].transport = .walk
                         }
                         triggerThiefVanish(duration: 2.8, reason: "비밀 통로 · 슉!", clearSightings: true)

@@ -1130,4 +1130,81 @@ final class GagaCoreTests: XCTestCase {
             return false
         }, "Expected .clutchSurgeTriggered(.thief) event!")
     }
+
+    // MARK: - 32. 4-Mode Role Transport, Vehicle U-Turn Tickets & Metro Next-Station U-Turn
+
+    func testFourTransportModesVehicleUTurnTicketsAndMetroNextStationUTurn() {
+        XCTAssertEqual(TransportMode.policeSelectable, [.car, .moto, .metro, .walk])
+        XCTAssertEqual(TransportMode.thiefSelectable, [.walk, .taxi, .metro, .allyCar])
+
+        let ch = DaeguScenarios.ch01Junggu
+        // 1) Police can freely pick .moto / .metro / .walk / .car and U-turn with tickets
+        let pEng = ChaseEngine(chapter: ch, playerRole: .police, difficulty: .standard, seed: 3001)
+        let officer = pEng.policeUnits[0]
+        let origin = officer.currentNodeId
+        let neighbor = ch.edges.first(where: { $0.from == origin || $0.to == origin })!.otherNode(from: origin)!
+        XCTAssertTrue(pEng.orderUnit(unitId: officer.id, to: neighbor, transport: .moto, isManual: true))
+        XCTAssertEqual(pEng.unit(id: officer.id)?.transport, .moto)
+        pEng.step(rawDelta: 1.0)
+        XCTAssertTrue(pEng.unit(id: officer.id)!.isMoving)
+        XCTAssertEqual(pEng.uTurnTickets(for: .police), ChaseEngine.initialUTurnTickets)
+
+        let beforeTo = pEng.unit(id: officer.id)!.toNodeId!
+        let beforeFrom = pEng.unit(id: officer.id)!.currentNodeId
+        XCTAssertTrue(pEng.executeUTurn(unitId: officer.id))
+        XCTAssertEqual(pEng.uTurnTickets(for: .police), ChaseEngine.initialUTurnTickets - 1)
+        XCTAssertEqual(pEng.unit(id: officer.id)!.currentNodeId, beforeTo)
+        XCTAssertEqual(pEng.unit(id: officer.id)!.toNodeId, beforeFrom)
+        let pEvents = pEng.consumeEvents()
+        XCTAssertTrue(pEvents.contains {
+            if case .uTurnExecuted(_, role: .police, isMetro: false, _, remainingTickets: ChaseEngine.initialUTurnTickets - 1) = $0 { return true }
+            return false
+        })
+
+        // Exhaust remaining tickets & verify vehicle mid-road U-turn is blocked at 0 tickets
+        XCTAssertTrue(pEng.executeUTurn(unitId: officer.id))
+        XCTAssertTrue(pEng.executeUTurn(unitId: officer.id))
+        XCTAssertEqual(pEng.uTurnTickets(for: .police), 0)
+        XCTAssertFalse(pEng.executeUTurn(unitId: officer.id))
+
+        // 2) Thief .allyCar works & pays fare + speed > walk
+        let tEng = ChaseEngine(chapter: ch, playerRole: .thief, difficulty: .standard, seed: 3002)
+        let thief = tEng.thiefUnit
+        let tOrigin = thief.currentNodeId
+        let tNeighbor = ch.edges.first(where: { $0.from == tOrigin || $0.to == tOrigin })!.otherNode(from: tOrigin)!
+        let beforeCash = tEng.thiefLedger.available
+        XCTAssertTrue(tEng.orderUnit(unitId: thief.id, to: tNeighbor, transport: .allyCar, isManual: true))
+        XCTAssertEqual(tEng.unit(id: thief.id)?.transport, .allyCar)
+        XCTAssertEqual(tEng.thiefLedger.available, beforeCash - tEng.transportCost(for: .allyCar, role: .thief))
+        XCTAssertGreaterThan(TransportMode.allyCar.speedMultiplier, TransportMode.walk.speedMultiplier)
+
+        // 3) Metro next-station U-turn costs 0 tickets and reverses on arrival!
+        let mEng = ChaseEngine(chapter: ch, playerRole: .police, difficulty: .standard, seed: 3003)
+        let mOff = mEng.policeUnits[0]
+        let mOrigin = mOff.currentNodeId
+        let mNeighbor = ch.edges.first(where: { $0.from == mOrigin || $0.to == mOrigin })!.otherNode(from: mOrigin)!
+        XCTAssertTrue(mEng.orderUnit(unitId: mOff.id, to: mNeighbor, transport: .metro, isManual: true))
+        mEng.step(rawDelta: 0.4)
+        XCTAssertTrue(mEng.executeUTurn(unitId: mOff.id))
+        XCTAssertEqual(mEng.uTurnTickets(for: .police), ChaseEngine.initialUTurnTickets, "Metro U-turn must not consume road vehicle tickets!")
+        XCTAssertTrue(mEng.unit(id: mOff.id)!.pendingMetroUTurn)
+        XCTAssertTrue(mEng.consumeEvents().contains {
+            if case .metroUTurnQueued(unitId: mOff.id, _) = $0 { return true }
+            return false
+        })
+
+        // Advance until metro arrives at next station & automatically executes return U-turn
+        var sawMetroUTurn = false
+        for _ in 0..<240 {
+            mEng.step(rawDelta: 0.1)
+            for ev in mEng.consumeEvents() {
+                if case .uTurnExecuted(unitId: mOff.id, role: .police, isMetro: true, _, _) = ev {
+                    sawMetroUTurn = true
+                }
+            }
+            if sawMetroUTurn { break }
+        }
+        XCTAssertTrue(sawMetroUTurn, "Expected automatic .uTurnExecuted(isMetro: true) on arriving at next station!")
+        XCTAssertFalse(mEng.unit(id: mOff.id)!.pendingMetroUTurn)
+    }
 }

@@ -322,6 +322,10 @@ public enum TransportMode: String, Codable, Sendable, CaseIterable, Equatable {
     case moto
     case taxi
     case car
+    case allyCar
+
+    public static let policeSelectable: [TransportMode] = [.car, .moto, .metro, .walk]
+    public static let thiefSelectable: [TransportMode] = [.walk, .taxi, .metro, .allyCar]
 
     public var label: String {
         switch self {
@@ -331,7 +335,21 @@ public enum TransportMode: String, Codable, Sendable, CaseIterable, Equatable {
         case .metro: return "지하철"
         case .moto: return "오토바이"
         case .taxi: return "택시"
-        case .car: return "순찰·차량"
+        case .car: return "경찰차"
+        case .allyCar: return "동료 자동차"
+        }
+    }
+
+    public var shortDockLabel: String {
+        switch self {
+        case .walk: return "도보"
+        case .bike: return "자전거"
+        case .bus: return "버스"
+        case .metro: return "지하철"
+        case .moto: return "오토바이"
+        case .taxi: return "택시"
+        case .car: return "경찰차"
+        case .allyCar: return "동료차"
         }
     }
 
@@ -344,19 +362,21 @@ public enum TransportMode: String, Codable, Sendable, CaseIterable, Equatable {
         case .moto: return "scooter"
         case .taxi: return "car.side.fill"
         case .car: return "car.fill"
+        case .allyCar: return "car.2.fill"
         }
     }
 
-    /// Cost in 만 원 (10,000 KRW units) per order/boarding.
+    /// Cost in 만 원 (10,000 KRW units) per order/boarding for thief.
     public var cost: Int {
         switch self {
         case .walk: return 0
         case .bike: return 5
         case .bus: return 10
         case .metro: return 15
-        case .moto: return 25
+        case .moto: return 0
         case .taxi: return 35
         case .car: return 0
+        case .allyCar: return 45
         }
     }
 
@@ -366,17 +386,26 @@ public enum TransportMode: String, Codable, Sendable, CaseIterable, Equatable {
         case .walk: return 1.00
         case .bike: return 1.38
         case .bus: return 1.55
-        case .metro: return 2.15
-        case .moto: return 1.95
+        case .car: return 1.78
+        case .moto: return 1.98
         case .taxi: return 2.05
-        case .car: return 1.75
+        case .metro: return 2.20
+        case .allyCar: return 2.28
         }
     }
 
     /// Whether using this transport temporarily reduces street-level sighting exposure.
     public var hidesSight: Bool {
         switch self {
-        case .metro, .taxi: return true
+        case .metro, .taxi, .allyCar: return true
+        default: return false
+        }
+    }
+
+    /// Whether this mode is a road vehicle requiring a U-Turn ticket for mid-road reversals.
+    public var isRoadVehicle: Bool {
+        switch self {
+        case .car, .moto, .taxi, .allyCar: return true
         default: return false
         }
     }
@@ -1377,6 +1406,8 @@ public struct UnitState: Codable, Sendable, Equatable, Identifiable {
     public var decoyBagTimer: Double
     public var stamina: Double
     public var portraitOverride: String?
+    public var pendingMetroUTurn: Bool
+    public var metroReturnNodeId: Int?
 
     public var resolvedPortraitAssetName: String {
         portraitOverride ?? speaker.portraitAssetName
@@ -1390,7 +1421,9 @@ public struct UnitState: Codable, Sendable, Equatable, Identifiable {
         currentNodeId: Int,
         transport: TransportMode = .walk,
         disguiseCharges: Int = 1,
-        portraitOverride: String? = nil
+        portraitOverride: String? = nil,
+        pendingMetroUTurn: Bool = false,
+        metroReturnNodeId: Int? = nil
     ) {
         self.id = id
         self.role = role
@@ -1416,6 +1449,8 @@ public struct UnitState: Codable, Sendable, Equatable, Identifiable {
         self.decoyBagTimer = 0
         self.stamina = 1.0
         self.portraitOverride = portraitOverride
+        self.pendingMetroUTurn = pendingMetroUTurn
+        self.metroReturnNodeId = metroReturnNodeId
     }
 
     public var isMoving: Bool { edgeId != nil && toNodeId != nil }
@@ -1923,5 +1958,7 @@ public enum EngineEvent: Codable, Sendable, Equatable {
     case disguiseSlipPast(officerId: Int, nodeId: Int)
     case mediatorQBroadcast(headline: String, detail: String)
     case clutchSurgeTriggered(role: GameRole, headline: String, detail: String, point: NormPoint)
+    case uTurnExecuted(unitId: Int, role: GameRole, isMetro: Bool, point: NormPoint, remainingTickets: Int)
+    case metroUTurnQueued(unitId: Int, nextStationName: String)
     case matchEnded(MatchOutcome)
 }

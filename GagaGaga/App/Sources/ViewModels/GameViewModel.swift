@@ -108,6 +108,11 @@ final class GameViewModel: ObservableObject {
     @Published var clutchWindowRemaining: Double = 0
     @Published var isClutchWindowOpen: Bool = false
     @Published var finisherBanner: (title: String, subtitle: String, isWin: Bool)?
+    @Published var uTurnTickets: Int = ChaseEngine.initialUTurnTickets
+    @Published var canExecuteUTurn: Bool = false
+    @Published var isSelectedUnitMoving: Bool = false
+    @Published var isSelectedUnitMetroUTurnPending: Bool = false
+    @Published var selectedUnitActiveTransport: TransportMode = .car
     private var hitStopRemaining: Double = 0
     private var lastSurroundMilestone: Int = 0
     private let lightSnapHaptic = UIImpactFeedbackGenerator(style: .light)
@@ -412,6 +417,11 @@ final class GameViewModel: ObservableObject {
                 scene.triggerCameraShake(amplitude: 10.5, duration: 0.30)
                 scene.triggerSpeedLines(colorHex: hex, duration: 0.85)
                 scene.spawnFloatingPop(text: headline, subtext: detail, colorHex: hex, at: pt, scale: 1.25)
+            case .uTurnExecuted(let unitId, let role, let isMetro, let pt, let rem):
+                scene.triggerUTurnVFX(unitId: unitId, isMetro: isMetro, isPolice: role == .police, normPoint: pt, remainingTickets: rem)
+                audio.play(isMetro ? .uiConfirm : .nearMissWhoosh, volumeScale: 0.95, haptic: .heavy)
+            case .metroUTurnQueued(_, _):
+                audio.play(.uiConfirm, volumeScale: 0.75, haptic: .medium)
             case .mindGameCutIn(let speaker, let headline, let detail, let isPlayerWin):
                 audio.play(isPlayerWin ? .cutInObjection : .uiAlert, haptic: .heavy)
                 scene.triggerCameraShake(amplitude: 6.0, duration: 0.20)
@@ -662,12 +672,20 @@ final class GameViewModel: ObservableObject {
 
     func handleOrder(unitId: Int, targetNodeId: Int) {
         guard let engine else { return }
-        let transport: TransportMode = engine.playerRole == .police
-            ? (selectedTransport == .walk ? .walk : .car)
-            : selectedTransport
-        if engine.orderUnit(unitId: unitId, to: targetNodeId, transport: transport, isManual: true) {
+        if engine.orderUnit(unitId: unitId, to: targetNodeId, transport: selectedTransport, isManual: true) {
             audio.playOrderWhoosh(volumeScale: 0.72, haptic: .medium)
             scene.triggerUnitOrderPop(unitId: unitId, targetNodeId: targetNodeId, isPolice: engine.playerRole == .police)
+            drainEngineEvents(engine)
+        }
+        refreshHUDFromEngine()
+    }
+
+    func triggerUTurn() {
+        guard let engine else { return }
+        if engine.executeUTurn(unitId: selectedUnitId) {
+            drainEngineEvents(engine)
+        } else {
+            drainEngineEvents(engine)
         }
         refreshHUDFromEngine()
     }
@@ -936,6 +954,13 @@ final class GameViewModel: ObservableObject {
         hotPursuitRemaining = engine.hotPursuitTimer
         clutchWindowRemaining = engine.clutchWindowRemaining
         isClutchWindowOpen = engine.isClutchWindowOpen
+        uTurnTickets = engine.uTurnTickets(for: engine.playerRole)
+        canExecuteUTurn = engine.canExecuteUTurn(unitId: selectedUnitId)
+        if let u = engine.unit(id: selectedUnitId) {
+            isSelectedUnitMoving = u.isMoving
+            isSelectedUnitMetroUTurnPending = u.pendingMetroUTurn
+            selectedUnitActiveTransport = u.transport
+        }
 
         if surroundPercent < 20 {
             lastSurroundMilestone = 0
@@ -1081,6 +1106,40 @@ final class GameViewModel: ObservableObject {
                 scene.syncState(engine: eng, selectedUnitId: selectedUnitId, highlightedNodeId: qAdvice.highlightedNodeId, blockMode: false, taxiMode: false)
                 scene.triggerSpeedLines(colorHex: "#FACC15", duration: 6.0)
                 scene.spawnFloatingPop(text: "+150만 블러핑!", subtext: "COMBO ×1.5", colorHex: "#FACC15", at: eng.unitPosition(eng.thiefUnit), scale: 1.18)
+            }
+        case "v19_police_moto_uturn":
+            persistence.setFullGameUnlocked(true); progressSnapshot = persistence.progress
+            selectedRole = .police
+            selectedDifficulty = .standard
+            let seoul = NationalScenarios.chapter(id: "seoul_finale")
+            launchEngine(chapter: seoul, role: .police, mode: .campaign, skipIntro: true)
+            selectedTransport = .moto
+            if let eng = engine, let officer = eng.policeUnits.first {
+                if let neighbor = seoul.edges.first(where: { $0.from == officer.currentNodeId || $0.to == officer.currentNodeId })?.otherNode(from: officer.currentNodeId) {
+                    _ = eng.orderUnit(unitId: officer.id, to: neighbor, transport: .moto, isManual: true)
+                    eng.step(rawDelta: 1.6)
+                    _ = eng.executeUTurn(unitId: officer.id)
+                }
+                drainEngineEvents(eng)
+                refreshHUDFromEngine()
+                scene.syncState(engine: eng, selectedUnitId: selectedUnitId, highlightedNodeId: qAdvice.highlightedNodeId, blockMode: false, taxiMode: false)
+            }
+        case "v19_thief_allycar_metro":
+            persistence.setFullGameUnlocked(true); progressSnapshot = persistence.progress
+            selectedRole = .thief
+            selectedDifficulty = .standard
+            let ch = DaeguScenarios.ch01Junggu
+            launchEngine(chapter: ch, role: .thief, mode: .campaign, skipIntro: true)
+            selectedTransport = .allyCar
+            if let eng = engine {
+                let thief = eng.thiefUnit
+                if let neighbor = ch.edges.first(where: { $0.from == thief.currentNodeId || $0.to == thief.currentNodeId })?.otherNode(from: thief.currentNodeId) {
+                    _ = eng.orderUnit(unitId: thief.id, to: neighbor, transport: .allyCar, isManual: true)
+                    eng.step(rawDelta: 1.6)
+                }
+                drainEngineEvents(eng)
+                refreshHUDFromEngine()
+                scene.syncState(engine: eng, selectedUnitId: selectedUnitId, highlightedNodeId: qAdvice.highlightedNodeId, blockMode: false, taxiMode: false)
             }
         case "police_q_separation":
             selectedRole = .police

@@ -73,6 +73,9 @@ final class DioramaMapScene: SKScene {
     // Dynamic node caches
     private var unitNodes: [Int: SKNode] = [:]
     private var unitCarNodes: [Int: SKNode] = [:]
+    private var unitMotoNodes: [Int: SKNode] = [:]
+    private var unitAllyCarNodes: [Int: SKNode] = [:]
+    private var unitMetroHaloNodes: [Int: SKNode] = [:]
     private var unitPortraitGroups: [Int: SKNode] = [:]
     private var unitLightbarRed: [Int: SKShapeNode] = [:]
     private var unitLightbarBlue: [Int: SKShapeNode] = [:]
@@ -1273,6 +1276,9 @@ final class DioramaMapScene: SKScene {
 
         unitNodes.removeAll()
         unitCarNodes.removeAll()
+        unitMotoNodes.removeAll()
+        unitAllyCarNodes.removeAll()
+        unitMetroHaloNodes.removeAll()
         unitPortraitGroups.removeAll()
         unitLightbarRed.removeAll()
         unitLightbarBlue.removeAll()
@@ -2456,19 +2462,44 @@ final class DioramaMapScene: SKScene {
                 unitStealthRings[unit.id]?.isHidden = true
             }
 
-            // Switch between top-down Police Patrol Car / Yellow Taxi and circular portrait
-            let showVehicle: Bool = (unit.role == .police && unit.transport == .car)
+            // Switch between Police Patrol Car / Police Moto / Yellow Taxi / Ally Getaway Car / Subway Rider / Foot
+            let showPrimaryCar: Bool = (unit.role == .police && unit.transport == .car)
                 || (unit.role == .thief && unit.transport == .taxi)
-            if let carNode = unitCarNodes[unit.id], let portrait = unitPortraitGroups[unit.id] {
-                carNode.isHidden = !showVehicle
-                portrait.isHidden = showVehicle
-                if showVehicle {
-                    if let heading = engine.unitHeading(for: unit) {
-                        let angle = atan2(-CGFloat(heading.y) * mapRect.height, CGFloat(heading.x) * mapRect.width)
-                        lastUnitHeadings[unit.id] = angle
-                        carNode.zRotation = angle
-                    } else if let saved = lastUnitHeadings[unit.id] {
-                        carNode.zRotation = saved
+            let showMoto: Bool = (unit.role == .police && unit.transport == .moto)
+            let showAllyCar: Bool = (unit.role == .thief && unit.transport == .allyCar)
+            let showMetroRider: Bool = (unit.transport == .metro)
+            let showAnyVehicle = showPrimaryCar || showMoto || showAllyCar
+
+            let targetAngle: CGFloat? = {
+                if let heading = engine.unitHeading(for: unit) {
+                    let a = atan2(-CGFloat(heading.y) * mapRect.height, CGFloat(heading.x) * mapRect.width)
+                    lastUnitHeadings[unit.id] = a
+                    return a
+                }
+                return lastUnitHeadings[unit.id]
+            }()
+
+            if let carNode = unitCarNodes[unit.id] {
+                carNode.isHidden = !showPrimaryCar
+                if showPrimaryCar, let a = targetAngle { carNode.zRotation = a }
+            }
+            if let motoNode = unitMotoNodes[unit.id] {
+                motoNode.isHidden = !showMoto
+                if showMoto, let a = targetAngle { motoNode.zRotation = a }
+            }
+            if let allyNode = unitAllyCarNodes[unit.id] {
+                allyNode.isHidden = !showAllyCar
+                if showAllyCar, let a = targetAngle { allyNode.zRotation = a }
+            }
+            if let portrait = unitPortraitGroups[unit.id] {
+                portrait.isHidden = showAnyVehicle
+            }
+            if let metroHalo = unitMetroHaloNodes[unit.id] {
+                metroHalo.isHidden = !showMetroRider
+                if showMetroRider {
+                    metroHalo.setScale(CGFloat(1.0 + 0.12 * sin(pulseTime * 7.0)))
+                    if let sub = metroHalo.childNode(withName: "metroUTurnPill") {
+                        sub.isHidden = !unit.pendingMetroUTurn
                     }
                 }
             }
@@ -2777,6 +2808,25 @@ final class DioramaMapScene: SKScene {
         container.addChild(carNode)
         unitCarNodes[unit.id] = carNode
 
+        // Secondary role vehicles: Police Motorcycle & Thief Ally Getaway Car
+        if unit.role == .police {
+            let moto = makePoliceMotoNode(timeOfDay: activeTimeOfDay)
+            moto.isHidden = (unit.transport != .moto)
+            container.addChild(moto)
+            unitMotoNodes[unit.id] = moto
+        } else {
+            let allyCar = makeAllyCarNode(timeOfDay: activeTimeOfDay)
+            allyCar.isHidden = (unit.transport != .allyCar)
+            container.addChild(allyCar)
+            unitAllyCarNodes[unit.id] = allyCar
+        }
+
+        // Subway rider pulsing transit ring + "역유턴" badge when next-station U-turn is armed
+        let metroHalo = makeMetroRiderHalo(isPolice: unit.role == .police)
+        metroHalo.isHidden = (unit.transport != .metro)
+        container.addChild(metroHalo)
+        unitMetroHaloNodes[unit.id] = metroHalo
+
         let badge = SKShapeNode(rectOf: CGSize(width: unit.role == .police ? 26 : 22, height: 11), cornerRadius: 4)
         badge.position = CGPoint(x: 0, y: -16)
         badge.zPosition = 2.0
@@ -3006,6 +3056,246 @@ final class DioramaMapScene: SKScene {
         }
 
         return taxi
+    }
+
+    private func makePoliceMotoNode(timeOfDay: TimeOfDay) -> SKNode {
+        let moto = SKNode()
+
+        // Single tight additive pursuit headlight beam
+        let conePath = CGMutablePath()
+        conePath.move(to: CGPoint(x: 11, y: 0))
+        conePath.addLine(to: CGPoint(x: 46, y: 10))
+        conePath.addLine(to: CGPoint(x: 46, y: -10))
+        conePath.closeSubpath()
+        let cone = SKShapeNode(path: conePath)
+        cone.fillColor = UIColor(red: 0.72, green: 0.92, blue: 1.0, alpha: timeOfDay == .day ? 0.14 : 0.30)
+        cone.strokeColor = .clear
+        cone.blendMode = .add
+        moto.addChild(cone)
+
+        // Contact shadow
+        let shadow = SKShapeNode(rectOf: CGSize(width: 24, height: 10), cornerRadius: 4)
+        shadow.position = CGPoint(x: 0, y: -1.5)
+        shadow.fillColor = UIColor.black.withAlphaComponent(0.42)
+        shadow.strokeColor = .clear
+        moto.addChild(shadow)
+
+        // Sleek narrow police fairing body
+        let body = SKShapeNode(rectOf: CGSize(width: 22, height: 8.6), cornerRadius: 4)
+        body.fillColor = uiColor(hex: "#F8FAFC")
+        body.strokeColor = uiColor(hex: "#1E3A8A")
+        body.lineWidth = 1.6
+        moto.addChild(body)
+
+        // Blue side stripes
+        let stripe = SKShapeNode(rectOf: CGSize(width: 14, height: 4.4), cornerRadius: 2)
+        stripe.fillColor = uiColor(hex: "#1D4ED8")
+        stripe.strokeColor = .clear
+        moto.addChild(stripe)
+
+        // Wide pursuit handlebars
+        let bar = SKShapeNode(rectOf: CGSize(width: 2.2, height: 14), cornerRadius: 1)
+        bar.position = CGPoint(x: 6.5, y: 0)
+        bar.fillColor = uiColor(hex: "#94A3B8")
+        bar.strokeColor = .clear
+        moto.addChild(bar)
+
+        // Officer white helmet
+        let helmet = SKShapeNode(circleOfRadius: 4.2)
+        helmet.position = CGPoint(x: -1, y: 0)
+        helmet.fillColor = uiColor(hex: "#FFFFFF")
+        helmet.strokeColor = uiColor(hex: "#0F172A")
+        helmet.lineWidth = 1.2
+        moto.addChild(helmet)
+
+        // Mini rear red/blue strobe pods
+        let redPod = SKShapeNode(circleOfRadius: 2.0)
+        redPod.position = CGPoint(x: -9.5, y: 2.8)
+        redPod.fillColor = uiColor(hex: "#EF4444")
+        redPod.strokeColor = .clear
+        moto.addChild(redPod)
+
+        let bluePod = SKShapeNode(circleOfRadius: 2.0)
+        bluePod.position = CGPoint(x: -9.5, y: -2.8)
+        bluePod.fillColor = uiColor(hex: "#38BDF8")
+        bluePod.strokeColor = .clear
+        moto.addChild(bluePod)
+
+        return moto
+    }
+
+    private func makeAllyCarNode(timeOfDay: TimeOfDay) -> SKNode {
+        let coupe = SKNode()
+
+        // Twin wide xenon headlight cones
+        for sy in [CGFloat(5.5), CGFloat(-5.5)] {
+            let cp = CGMutablePath()
+            cp.move(to: CGPoint(x: 15, y: sy))
+            cp.addLine(to: CGPoint(x: 56, y: sy + 9))
+            cp.addLine(to: CGPoint(x: 56, y: sy - 9))
+            cp.closeSubpath()
+            let cone = SKShapeNode(path: cp)
+            cone.fillColor = UIColor(red: 1.0, green: 0.90, blue: 0.56, alpha: timeOfDay == .day ? 0.14 : 0.30)
+            cone.strokeColor = .clear
+            cone.blendMode = .add
+            coupe.addChild(cone)
+        }
+
+        // Shadow
+        let shadow = SKShapeNode(rectOf: CGSize(width: 32, height: 18), cornerRadius: 6)
+        shadow.position = CGPoint(x: 0, y: -2)
+        shadow.fillColor = UIColor.black.withAlphaComponent(0.50)
+        shadow.strokeColor = .clear
+        coupe.addChild(shadow)
+
+        // Sleek dark obsidian & crimson getaway body
+        let body = SKShapeNode(rectOf: CGSize(width: 30, height: 15.2), cornerRadius: 5.5)
+        body.fillColor = uiColor(hex: "#18181B")
+        body.strokeColor = uiColor(hex: "#F59E0B")
+        body.lineWidth = 1.6
+        coupe.addChild(body)
+
+        // Racing crimson center stripe
+        let stripe = SKShapeNode(rectOf: CGSize(width: 28, height: 3.4), cornerRadius: 1)
+        stripe.fillColor = uiColor(hex: "#DC2626")
+        stripe.strokeColor = .clear
+        coupe.addChild(stripe)
+
+        // Tinted windshield & cabin roof
+        let glass = SKShapeNode(rectOf: CGSize(width: 11, height: 11.4), cornerRadius: 2.5)
+        glass.position = CGPoint(x: 1.5, y: 0)
+        glass.fillColor = uiColor(hex: "#09090B")
+        glass.strokeColor = uiColor(hex: "#52525B")
+        glass.lineWidth = 0.8
+        coupe.addChild(glass)
+
+        // Full-width glowing crimson rear lightbar
+        let tailbar = SKShapeNode(rectOf: CGSize(width: 2.0, height: 11.8), cornerRadius: 1)
+        tailbar.position = CGPoint(x: -14.2, y: 0)
+        tailbar.fillColor = uiColor(hex: "#EF4444")
+        tailbar.strokeColor = .clear
+        tailbar.glowWidth = 2.0
+        coupe.addChild(tailbar)
+
+        // Twin amber LED headlights
+        for ly in [CGFloat(4.5), CGFloat(-4.5)] {
+            let hl = SKShapeNode(circleOfRadius: 1.5)
+            hl.position = CGPoint(x: 14.2, y: ly)
+            hl.fillColor = uiColor(hex: "#FEF08A")
+            hl.strokeColor = .clear
+            coupe.addChild(hl)
+        }
+
+        return coupe
+    }
+
+    private func makeMetroRiderHalo(isPolice: Bool) -> SKNode {
+        let holder = SKNode()
+        let ringPath = CGMutablePath()
+        ringPath.addEllipse(in: CGRect(x: -20, y: -20, width: 40, height: 40))
+        let ring = SKShapeNode(path: ringPath.copy(dashingWithPhase: 0, lengths: [6, 4]))
+        ring.strokeColor = isPolice ? uiColor(hex: "#38BDF8") : uiColor(hex: "#2DD4BF")
+        ring.fillColor = (isPolice ? uiColor(hex: "#0284C7") : uiColor(hex: "#0D9488")).withAlphaComponent(0.16)
+        ring.lineWidth = 2.2
+        holder.addChild(ring)
+
+        let badge = SKShapeNode(circleOfRadius: 7.5)
+        badge.position = CGPoint(x: 14, y: 14)
+        badge.fillColor = uiColor(hex: "#7C3AED")
+        badge.strokeColor = .white
+        badge.lineWidth = 1.2
+        let mLbl = SKLabelNode(fontNamed: "AppleSDGothicNeo-Heavy")
+        mLbl.text = "M"
+        mLbl.fontSize = 8.5
+        mLbl.fontColor = .white
+        mLbl.verticalAlignmentMode = .center
+        badge.addChild(mLbl)
+        holder.addChild(badge)
+
+        let pill = SKShapeNode(rectOf: CGSize(width: 44, height: 15), cornerRadius: 6)
+        pill.name = "metroUTurnPill"
+        pill.position = CGPoint(x: 0, y: 24)
+        pill.fillColor = uiColor(hex: "#0F172A").withAlphaComponent(0.92)
+        pill.strokeColor = uiColor(hex: "#2DD4BF")
+        pill.lineWidth = 1.2
+        let pLbl = SKLabelNode(fontNamed: "AppleSDGothicNeo-Heavy")
+        pLbl.text = "역유턴"
+        pLbl.fontSize = 8.5
+        pLbl.fontColor = uiColor(hex: "#5EEAD4")
+        pLbl.verticalAlignmentMode = .center
+        pill.addChild(pLbl)
+        pill.isHidden = true
+        holder.addChild(pill)
+
+        return holder
+    }
+
+    func triggerUTurnVFX(unitId: Int, isMetro: Bool, isPolice: Bool, normPoint: NormPoint, remainingTickets: Int) {
+        let pt = scenePoint(normX: normPoint.x, normY: normPoint.y)
+        let fxRoot = SKNode()
+        fxRoot.position = pt
+        fxRoot.zPosition = 38
+        effectLayer.addChild(fxRoot)
+
+        if isMetro {
+            for idx in 0..<2 {
+                let ring = SKShapeNode(circleOfRadius: 16)
+                ring.fillColor = .clear
+                ring.strokeColor = uiColor(hex: "#2DD4BF")
+                ring.lineWidth = 3.0
+                fxRoot.addChild(ring)
+                ring.run(SKAction.sequence([
+                    SKAction.wait(forDuration: Double(idx) * 0.12),
+                    SKAction.group([SKAction.scale(to: 3.4, duration: 0.55), SKAction.fadeOut(withDuration: 0.55)]),
+                    SKAction.removeFromParent()
+                ]))
+            }
+            spawnFloatingPop(text: "다음 역 유턴! 🚇", subtext: "반대 노선 전환", colorHex: "#2DD4BF", at: normPoint, scale: 1.12)
+        } else {
+            // Curved tire skid arc
+            let arc = CGMutablePath()
+            arc.addArc(center: .zero, radius: 18, startAngle: 0.2, endAngle: .pi + 0.2, clockwise: false)
+            let skid = SKShapeNode(path: arc)
+            skid.strokeColor = UIColor.black.withAlphaComponent(0.72)
+            skid.lineWidth = 4.2
+            skid.lineCap = .round
+            fxRoot.addChild(skid)
+            skid.run(SKAction.sequence([SKAction.wait(forDuration: 0.8), SKAction.fadeOut(withDuration: 0.6), SKAction.removeFromParent()]))
+
+            // Drift tire smoke puffs
+            for i in 0..<6 {
+                let ang = CGFloat(i) * (.pi / 3.0)
+                let puff = SKShapeNode(circleOfRadius: 7.5 + CGFloat(i % 2) * 2.5)
+                puff.fillColor = UIColor(white: 0.92, alpha: 0.55)
+                puff.strokeColor = .clear
+                fxRoot.addChild(puff)
+                puff.run(SKAction.sequence([
+                    SKAction.group([
+                        SKAction.moveBy(x: cos(ang) * 26, y: sin(ang) * 26, duration: 0.48),
+                        SKAction.scale(to: 1.9, duration: 0.48),
+                        SKAction.fadeOut(withDuration: 0.48)
+                    ]),
+                    SKAction.removeFromParent()
+                ]))
+            }
+
+            if let uNode = unitNodes[unitId] {
+                uNode.removeAction(forKey: "uturnPop")
+                uNode.run(SKAction.sequence([
+                    SKAction.scale(to: 1.26, duration: 0.08),
+                    SKAction.scale(to: 1.0, duration: 0.14)
+                ]), withKey: "uturnPop")
+            }
+            triggerCameraShake(amplitude: 6.5, duration: 0.22)
+            spawnFloatingPop(
+                text: "유턴! ↩",
+                subtext: "남은 유턴권 \(remainingTickets)장",
+                colorHex: isPolice ? "#38BDF8" : "#FACC15",
+                at: normPoint,
+                scale: 1.15
+            )
+        }
+        fxRoot.run(SKAction.sequence([SKAction.wait(forDuration: 1.5), SKAction.removeFromParent()]))
     }
 
     func triggerThiefVanishEffect(normPoint: NormPoint, reason: String) {
