@@ -1023,4 +1023,111 @@ final class GagaCoreTests: XCTestCase {
             XCTAssertTrue(ch.mapBaseAsset.hasPrefix("map_"), "Unexpected mapBaseAsset '\(ch.mapBaseAsset)' in \(ch.id)")
         }
     }
+
+    // MARK: - 30. Full Cast Portraits, Q Unmasking Spoiler Guard & Zero Sitcom Leftovers
+
+    func testFullCastPortraitsAndZeroSitcomLeftovers() {
+        let distinctCast: [CharacterSpeaker: String] = [
+            .baeChairman: "portrait_bae_chairman",
+            .professor: "portrait_professor",
+            .sora: "portrait_sora",
+            .pilgu: "portrait_pilgu",
+            .mincheol: "portrait_mincheol",
+            .chobora: "portrait_chobora",
+            .chaDaeri: "portrait_cha_daeri",
+            .miran: "portrait_miran",
+            .bomi: "portrait_bomi"
+        ]
+        for (speaker, expectedAsset) in distinctCast {
+            XCTAssertEqual(speaker.portraitAssetName, expectedAsset)
+        }
+        // Identical twin Taeo keeps Taesu's portrait
+        XCTAssertEqual(CharacterSpeaker.taeo.portraitAssetName, "portrait_taesu")
+
+        // Verify distinct non-narrator, non-twin speakers all map uniquely
+        let uniqueSpeakers = CharacterSpeaker.allCases.filter { $0 != .narrator && $0 != .taeo }
+        let uniqueAssets = uniqueSpeakers.map(\.portraitAssetName)
+        XCTAssertEqual(Set(uniqueAssets).count, uniqueSpeakers.count, "Every distinct speaker must have a unique portrait!")
+
+        // Verify spoiler-safe Q unmasking ONLY in seoul_finale
+        var seoulUnmaskedCount = 0
+        for ch in NationalScenarios.allChapters {
+            let beats = ch.policeOpeningCutscene + ch.thiefOpeningCutscene +
+                ch.policeTwistCutscene + ch.thiefTwistCutscene +
+                ch.policeWinCutscene + ch.policeLoseCutscene +
+                ch.thiefWinCutscene + ch.thiefLoseCutscene +
+                ch.cookieCutscene
+            let unmasked = beats.filter { $0.portraitOverride == "portrait_q_unmasked" }
+            if ch.id == "seoul_finale" {
+                seoulUnmaskedCount += unmasked.count
+            } else {
+                XCTAssertTrue(unmasked.isEmpty, "Spoiler leak: portrait_q_unmasked used in \(ch.id)!")
+            }
+        }
+        XCTAssertGreaterThanOrEqual(seoulUnmaskedCount, 2, "Expected portrait_q_unmasked on seoul_finale reveal beats!")
+
+        // Verify ZERO banned sitcom/wedding/pork/cycling leftovers across all 75 chapters + dossiers + threads
+        let banned = ["결혼식", "축의금", "식권", "자전거 모임", "자전거 협찬", "성장 동영상", "제육", "신부 측", "폐백", "돌잔치", "상견례", "학부모", "바자회", "김치", "ㅎㅎ"]
+        for ch in NationalScenarios.allChapters {
+            let beats = ch.policeOpeningCutscene + ch.thiefOpeningCutscene +
+                ch.policeTwistCutscene + ch.thiefTwistCutscene +
+                ch.policeWinCutscene + ch.policeLoseCutscene +
+                ch.thiefWinCutscene + ch.thiefLoseCutscene +
+                ch.cookieCutscene
+            let text = ([ch.subtitle, ch.gimmickSummary] + beats.map(\.text)).joined(separator: " ")
+            for word in banned {
+                XCTAssertFalse(text.contains(word), "Banned sitcom phrase '\(word)' found in chapter \(ch.id)")
+            }
+        }
+        for d in StoryCatalog.allEpisodeDossiers {
+            let text = [d.title, d.tagline, d.policePerspectiveSummary, d.thiefPerspectiveSummary, d.twistSummary, d.keyQuote, d.lifeStageNote].joined(separator: " ")
+            for word in banned {
+                XCTAssertFalse(text.contains(word), "Banned sitcom phrase '\(word)' found in dossier \(d.id)")
+            }
+        }
+        for t in StoryCatalog.allForeshadowThreads {
+            let text = [t.clueTitle, t.setupDetail, t.payoffDetail].joined(separator: " ")
+            for word in banned {
+                XCTAssertFalse(text.contains(word), "Banned sitcom phrase '\(word)' found in thread \(t.id)")
+            }
+        }
+    }
+
+    // MARK: - 31. Real-Time Clutch Surge Window & Surround Cap Invariant
+
+    func testClutchSurgeWindowMechanicsAndSurroundCap() {
+        // Police side: window opens cleanly, triggers once, respects 80% solo cap, increments combo, emits event
+        let pEng = ChaseEngine(chapter: DaeguScenarios.ch01Junggu, playerRole: .police, difficulty: .story, seed: 2028)
+        XCTAssertFalse(pEng.isClutchWindowOpen)
+        XCTAssertFalse(pEng.triggerClutchSurge())
+
+        pEng.openClutchWindowForTesting()
+        XCTAssertTrue(pEng.isClutchWindowOpen)
+        let beforeCombo = pEng.comboMultiplier
+        XCTAssertTrue(pEng.triggerClutchSurge())
+        XCTAssertFalse(pEng.isClutchWindowOpen)
+        XCTAssertEqual(pEng.clutchCooldown, ChaseEngine.clutchCooldownDuration, accuracy: 0.01)
+        XCTAssertGreaterThan(pEng.comboMultiplier, beforeCombo)
+        XCTAssertLessThanOrEqual(pEng.surroundPercent, ChaseEngine.surroundSingleCap, "Solo police clutch surge must not exceed 80% cap!")
+
+        let pEvents = pEng.consumeEvents()
+        XCTAssertTrue(pEvents.contains {
+            if case .clutchSurgeTriggered(role: .police, _, _, _) = $0 { return true }
+            return false
+        }, "Expected .clutchSurgeTriggered(.police) event!")
+
+        // Second tap during cooldown must fail
+        XCTAssertFalse(pEng.triggerClutchSurge())
+
+        // Thief side: breaks surround by 22% & grants 1.8s speed boost
+        let tEng = ChaseEngine(chapter: DaeguScenarios.ch01Junggu, playerRole: .thief, difficulty: .standard, seed: 2029)
+        tEng.openClutchWindowForTesting()
+        XCTAssertTrue(tEng.triggerClutchSurge())
+        XCTAssertGreaterThanOrEqual(tEng.thiefUnit.speedBoostTimer, 1.79)
+        let tEvents = tEng.consumeEvents()
+        XCTAssertTrue(tEvents.contains {
+            if case .clutchSurgeTriggered(role: .thief, _, _, _) = $0 { return true }
+            return false
+        }, "Expected .clutchSurgeTriggered(.thief) event!")
+    }
 }

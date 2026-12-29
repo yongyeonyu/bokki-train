@@ -105,6 +105,12 @@ final class GameViewModel: ObservableObject {
     @Published var isHotPursuitActive: Bool = false
     @Published var hotPursuitRemaining: Double = 0
     @Published var bridgeOpen: Bool = true
+    @Published var clutchWindowRemaining: Double = 0
+    @Published var isClutchWindowOpen: Bool = false
+    @Published var finisherBanner: (title: String, subtitle: String, isWin: Bool)?
+    private var hitStopRemaining: Double = 0
+    private var lastSurroundMilestone: Int = 0
+    private let lightSnapHaptic = UIImpactFeedbackGenerator(style: .light)
 
     // Drama Cutscene & Signature B&W Slash Overlay
     @Published var cutsceneQueue: [CutsceneBeat] = []
@@ -161,6 +167,13 @@ final class GameViewModel: ObservableObject {
         scene.onCommandOrder = { [weak self] unitId, nodeId in Task { @MainActor in self?.handleOrder(unitId: unitId, targetNodeId: nodeId) } }
         scene.onCommandBlockEdge = { [weak self] unitId, edgeId in Task { @MainActor in self?.handleBlockEdge(unitId: unitId, edgeId: edgeId) } }
         scene.onSlowMoChanged = { [weak self] active in Task { @MainActor in self?.handleSlowMo(active) } }
+        scene.onHoverNodeChanged = { [weak self] nodeId in
+            Task { @MainActor in
+                guard let self, nodeId != nil else { return }
+                self.lightSnapHaptic.impactOccurred()
+                self.audio.playUITap(volumeScale: 0.35)
+            }
+        }
     }
 
     // MARK: - Loadout Deck Helpers
@@ -313,6 +326,12 @@ final class GameViewModel: ObservableObject {
         let rawDt = lastFrameTimestamp.map { min(0.1, max(0, now.timeIntervalSince($0))) } ?? (1.0 / 30.0)
         lastFrameTimestamp = now
 
+        // Brief real-time Hit-Stop impact freeze (~100ms) for tactile dopamine punch!
+        if hitStopRemaining > 0 {
+            hitStopRemaining = max(0, hitStopRemaining - rawDt)
+            return
+        }
+
         accumulator += rawDt
         let fixedStep = 1.0 / 30.0
         while accumulator >= fixedStep && !engine.isFinished {
@@ -369,16 +388,30 @@ final class GameViewModel: ObservableObject {
                 default: break
                 }
             case .nearMiss(let delta, let nodeId):
+                hitStopRemaining = 0.09
                 audio.play(.nearMissWhoosh, haptic: .heavy)
                 let pt = engine.chapter.node(id: nodeId).map { NormPoint(x: $0.x, y: $0.y) }
                 scene.triggerClutchZoomPunch(normPoint: pt, intensity: 1.14)
                 scene.triggerCameraShake(amplitude: 7.5, duration: 0.24)
+                scene.triggerSpeedLines(colorHex: "#F59E0B", duration: 0.65)
+                if let pt {
+                    scene.spawnFloatingPop(text: String(format: "간발의 차 %.1f초!", delta), colorHex: "#FACC15", at: pt, scale: 1.12)
+                }
                 showNearMiss(String(format: "간발의 차! %.1f초 차이로 엇갈렸다!", delta))
             case .clutchHitStop(let title):
+                hitStopRemaining = 0.10
                 audio.play(.cutInObjection, haptic: .heavy)
                 scene.triggerClutchZoomPunch(normPoint: engine.unitPosition(engine.thiefUnit), intensity: 1.18)
                 scene.triggerCameraShake(amplitude: 9.0, duration: 0.28)
                 triggerSlashFlash(title: title)
+            case .clutchSurgeTriggered(let role, let headline, let detail, let pt):
+                hitStopRemaining = 0.11
+                let hex = role == .police ? "#38BDF8" : "#FACC15"
+                audio.play(.cutInObjection, volumeScale: 1.0, haptic: .heavy)
+                scene.triggerClutchZoomPunch(normPoint: pt, intensity: 1.18)
+                scene.triggerCameraShake(amplitude: 10.5, duration: 0.30)
+                scene.triggerSpeedLines(colorHex: hex, duration: 0.85)
+                scene.spawnFloatingPop(text: headline, subtext: detail, colorHex: hex, at: pt, scale: 1.25)
             case .mindGameCutIn(let speaker, let headline, let detail, let isPlayerWin):
                 audio.play(isPlayerWin ? .cutInObjection : .uiAlert, haptic: .heavy)
                 scene.triggerCameraShake(amplitude: 6.0, duration: 0.20)
@@ -389,6 +422,7 @@ final class GameViewModel: ObservableObject {
             case .sprintActivated(let unitId, _):
                 let isPolice = engine.unit(id: unitId)?.role == .police
                 scene.triggerSprintBurst(unitId: unitId, isPolice: isPolice)
+                scene.triggerSpeedLines(colorHex: isPolice ? "#38BDF8" : "#FACC15", duration: 0.60)
                 audio.playOrderWhoosh(volumeScale: 1.0, haptic: .heavy)
             case .fieldItemSpawned:
                 audio.play(.radarWarm, volumeScale: 0.45)
@@ -401,9 +435,12 @@ final class GameViewModel: ObservableObject {
                 }
             case .fieldItemActivated(let role, let item, let pt):
                 scene.triggerFieldItemVFX(role: role, item: item, normPoint: pt)
+                scene.triggerSpeedLines(colorHex: role == .police ? "#22D3EE" : "#F59E0B", duration: 0.55)
                 audio.play(.cutInObjection, volumeScale: 0.75, haptic: .heavy)
             case .hotPursuitStarted(_, _):
+                hitStopRemaining = 0.10
                 scene.triggerHotPursuitFlash(normPoint: engine.unitPosition(engine.thiefUnit))
+                scene.triggerSpeedLines(colorHex: "#EF4444", duration: 0.90)
                 audio.play(.sirenPulse, volumeScale: 1.0, haptic: .heavy)
                 audio.setBGMState(.climax)
             case .hotPursuitEnded(let escaped):
@@ -419,6 +456,9 @@ final class GameViewModel: ObservableObject {
             case .comboChanged(let mult):
                 if mult > 1.0 {
                     audio.play(.comboUp, haptic: .medium)
+                    if mult >= 1.5, let pUnit = engine.unit(id: selectedUnitId) ?? engine.units.first(where: { $0.role == engine.playerRole }) {
+                        scene.spawnFloatingPop(text: String(format: "COMBO ×%.1f!", mult), colorHex: "#FACC15", at: engine.unitPosition(pUnit), scale: min(1.3, 0.95 + CGFloat(mult) * 0.12))
+                    }
                 }
             case .actChanged(let act, let label):
                 currentAct = act
@@ -448,6 +488,16 @@ final class GameViewModel: ObservableObject {
                 triggerSlashFlash(title: title)
             case .treasureClaimed(let spotTitle, let by, let relicId):
                 audio.play(.treasureFound, haptic: .heavy)
+                if let spot = engine.treasureSpots.first(where: { $0.title == spotTitle }),
+                   let node = engine.chapter.node(id: spot.nodeId) {
+                    scene.spawnFloatingPop(
+                        text: by == .police ? "+200만 유물 확보!" : "+500만 보물 탈취!",
+                        subtext: spotTitle,
+                        colorHex: "#FACC15",
+                        at: NormPoint(x: node.x, y: node.y),
+                        scale: 1.18
+                    )
+                }
                 if let relicId {
                     persistence.recordOutcome(
                         chapterId: engine.chapter.id,
@@ -465,6 +515,9 @@ final class GameViewModel: ObservableObject {
                 showToast("택시 배차 감지! \(fName) → \(tName)")
                 audio.play(.taxiDispatch, haptic: .medium)
             case .bluffResult(let success, let detail):
+                if success {
+                    scene.spawnFloatingPop(text: "블러핑 성공!", subtext: "경찰 교란", colorHex: "#F59E0B", at: engine.unitPosition(engine.thiefUnit), scale: 1.15)
+                }
                 showToast(success ? "블러핑 성공! \(detail)" : detail)
                 audio.play(success ? .bluffCancel : .uiAlert, haptic: .medium)
             case .gimmickShift(let msg):
@@ -498,10 +551,25 @@ final class GameViewModel: ObservableObject {
         replayShowTruth = true
 
         let endingBeats = engine.chapter.endingCutscene(role: engine.playerRole, won: outcome.won)
-        if !endingBeats.isEmpty {
-            presentCutscene(endingBeats) { [weak self] in self?.openReplay(autoHighlight: true) }
+        let proceed = { [weak self] in
+            self?.finisherBanner = nil
+            if !endingBeats.isEmpty {
+                self?.presentCutscene(endingBeats) { [weak self] in self?.openReplay(autoHighlight: true) }
+            } else {
+                self?.openReplay(autoHighlight: true)
+            }
+        }
+        if route == .match {
+            let title = outcome.winner == .police ? "검거 완료!" : "완벽 탈출!"
+            finisherBanner = (title: title, subtitle: outcome.reason, isWin: outcome.won)
+            scene.triggerSpeedLines(colorHex: outcome.winner == .police ? "#38BDF8" : "#FACC15", duration: 0.90)
+            scene.triggerClutchZoomPunch(normPoint: engine.unitPosition(engine.thiefUnit), intensity: 1.16)
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(850))
+                proceed()
+            }
         } else {
-            openReplay(autoHighlight: true)
+            proceed()
         }
     }
 
@@ -598,10 +666,18 @@ final class GameViewModel: ObservableObject {
             ? (selectedTransport == .walk ? .walk : .car)
             : selectedTransport
         if engine.orderUnit(unitId: unitId, to: targetNodeId, transport: transport, isManual: true) {
-            audio.playOrderWhoosh(volumeScale: 0.85, haptic: .light)
-            scene.triggerDispatchRipple(nodeId: targetNodeId, isPolice: engine.playerRole == .police)
+            audio.playOrderWhoosh(volumeScale: 0.72, haptic: .medium)
+            scene.triggerUnitOrderPop(unitId: unitId, targetNodeId: targetNodeId, isPolice: engine.playerRole == .police)
         }
         refreshHUDFromEngine()
+    }
+
+    func triggerClutchSurge() {
+        guard let engine else { return }
+        if engine.triggerClutchSurge() {
+            drainEngineEvents(engine)
+            refreshHUDFromEngine()
+        }
     }
 
     func handleBlockEdge(unitId: Int, edgeId: Int) {
@@ -858,6 +934,20 @@ final class GameViewModel: ObservableObject {
         isPincerLocked = engine.isPincerLocked
         isHotPursuitActive = engine.isHotPursuitActive
         hotPursuitRemaining = engine.hotPursuitTimer
+        clutchWindowRemaining = engine.clutchWindowRemaining
+        isClutchWindowOpen = engine.isClutchWindowOpen
+
+        if surroundPercent < 20 {
+            lastSurroundMilestone = 0
+        } else if surroundPercent >= 80 && !isPincerLocked && lastSurroundMilestone < 80 {
+            lastSurroundMilestone = 80
+            scene.spawnFloatingPop(text: "80% 상한!", subtext: "다른 길목 협공!", colorHex: "#F59E0B", at: engine.unitPosition(engine.thiefUnit), scale: 1.08)
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        } else if surroundPercent >= 50 && lastSurroundMilestone < 50 {
+            lastSurroundMilestone = 50
+            scene.spawnFloatingPop(text: "포위 50%!", subtext: "결정타 찬스!", colorHex: "#EF4444", at: engine.unitPosition(engine.thiefUnit), scale: 1.05)
+            lightSnapHaptic.impactOccurred()
+        }
         let prevBridgeOpen = bridgeOpen
         bridgeOpen = engine.bridgeOpen
         if prevBridgeOpen && !bridgeOpen && engine.chapter.gimmick == .bridgeLift {
@@ -920,6 +1010,27 @@ final class GameViewModel: ObservableObject {
             selectedRole = .police
             selectedDifficulty = .standard
             route = .campaign
+        case "paywall_v17":
+            route = .home
+            showPaywall = true
+        case "vault_story_v17":
+            persistence.setFullGameUnlocked(true)
+            let sampleOutcome = MatchOutcome(won: true, winner: .police, reason: "검거 완료", elapsedSeconds: 90, scoreCash: 500, treasuresFound: 1, bluffsSucceeded: 1)
+            for ch in NationalScenarios.allChapters {
+                persistence.recordOutcome(chapterId: ch.id, role: .police, mode: .campaign, outcome: sampleOutcome, relicIdsClaimed: [])
+            }
+            progressSnapshot = persistence.progress
+            vaultInitialTab = 2
+            route = .vault
+        case "cutscene_seoul_reveal_v17":
+            persistence.setFullGameUnlocked(true)
+            progressSnapshot = persistence.progress
+            let seoulFinale = NationalScenarios.chapter(id: "seoul_finale")
+            launchEngine(chapter: seoulFinale, role: .police, mode: .campaign, skipIntro: true)
+            presentCutscene(seoulFinale.policeOpeningCutscene, onComplete: {})
+            if seoulFinale.policeOpeningCutscene.count > 1 {
+                cutsceneIndex = 1
+            }
         case "ingame_act3_ulleung":
             persistence.setFullGameUnlocked(true); progressSnapshot = persistence.progress
             launchEngine(chapter: NationalScenarios.chapter(id: "ulleung_dokdo"), role: .police, mode: .campaign, skipIntro: true)
@@ -928,6 +1039,49 @@ final class GameViewModel: ObservableObject {
             persistence.setFullGameUnlocked(true); progressSnapshot = persistence.progress
             launchEngine(chapter: NationalScenarios.chapter(id: "seoul_finale"), role: .police, mode: .campaign, skipIntro: true)
             engine?.step(rawDelta: 8.0); refreshHUDFromEngine()
+        case "juice_pursuit_v18":
+            persistence.setFullGameUnlocked(true); progressSnapshot = persistence.progress
+            selectedRole = .police
+            selectedDifficulty = .standard
+            let seoul = NationalScenarios.chapter(id: "seoul_finale")
+            launchEngine(chapter: seoul, role: .police, mode: .campaign, skipIntro: true)
+            if let eng = engine {
+                eng.step(rawDelta: 6.0)
+                eng.openClutchWindowForTesting()
+                comboMultiplier = 2.0
+                isHotPursuitActive = true
+                hotPursuitRemaining = 2.6
+                surroundPercent = 62
+                refreshHUDFromEngine()
+                comboMultiplier = 2.0
+                isHotPursuitActive = true
+                hotPursuitRemaining = 2.6
+                surroundPercent = 62
+                isClutchWindowOpen = true
+                clutchWindowRemaining = 1.9
+                scene.syncState(engine: eng, selectedUnitId: selectedUnitId, highlightedNodeId: qAdvice.highlightedNodeId, blockMode: false, taxiMode: false)
+                scene.triggerSpeedLines(colorHex: "#38BDF8", duration: 6.0)
+                scene.spawnFloatingPop(text: "⚡ 결정타! +18%!", subtext: "COMBO ×2.0", colorHex: "#38BDF8", at: eng.unitPosition(eng.thiefUnit), scale: 1.25)
+            }
+        case "juice_day_v18":
+            persistence.setFullGameUnlocked(true); progressSnapshot = persistence.progress
+            selectedRole = .thief
+            selectedDifficulty = .standard
+            let haeundae = NationalScenarios.chapter(id: "busan_haeundae")
+            launchEngine(chapter: haeundae, role: .thief, mode: .campaign, skipIntro: true)
+            if let eng = engine {
+                eng.step(rawDelta: 5.0)
+                _ = eng.triggerUrgentSprint(unitId: eng.thiefUnit.id)
+                eng.step(rawDelta: 1.2)
+                eng.openClutchWindowForTesting()
+                refreshHUDFromEngine()
+                comboMultiplier = 1.5
+                isClutchWindowOpen = true
+                clutchWindowRemaining = 2.0
+                scene.syncState(engine: eng, selectedUnitId: selectedUnitId, highlightedNodeId: qAdvice.highlightedNodeId, blockMode: false, taxiMode: false)
+                scene.triggerSpeedLines(colorHex: "#FACC15", duration: 6.0)
+                scene.spawnFloatingPop(text: "+150만 블러핑!", subtext: "COMBO ×1.5", colorHex: "#FACC15", at: eng.unitPosition(eng.thiefUnit), scale: 1.18)
+            }
         case "police_q_separation":
             selectedRole = .police
             selectedDifficulty = .story

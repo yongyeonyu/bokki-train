@@ -281,15 +281,15 @@ public enum StoryCatalog {
             id: "thread_03_wedding_invite",
             fromProvinceId: "gyeongnam",
             toProvinceId: "gwangju",
-            clueTitle: "개인전 초대장 앞뒷면",
-            setupDetail: "배 회장 차에 실린 '아들 결혼식 겸 신작 개인전' 초대장 구석에 '마이크', 뒷면 광고 모델에 자전거 동호인이 찍혀 있다.",
-            payoffDetail: "그림의 원주인은 소라, 뒷면 모델은 전남 여수 밤바다의 '초보라살살'(배 회장의 딸)로 회수된다."
+            clueTitle: "VIP 자선 경매 초대장 앞뒷면",
+            setupDetail: "배 회장 차에 실린 'VIP 자선 경매 겸 신작 개인전' 초대장 구석에 '마이크', 뒷면 협찬란에 야간 해상 추적 코드가 찍혀 있다.",
+            payoffDetail: "그림의 원주인은 소라, 뒷면 코드의 주인은 전남 여수 밤바다의 '초보라살살'(배 회장의 딸)로 회수된다."
         ),
         ForeshadowThread(
             id: "thread_04_two_calls",
             fromProvinceId: "gwangju",
             toProvinceId: "daejeon",
-            clueTitle: "예식장의 두 통화",
+            clueTitle: "전시장의 두 통화",
             setupDetail: "광주 무대감독 해진이 '또 제자 이름 빼셨어요?' 전화하고, 엄마에게 '액자만 얼마 받는지 물어봐라' 문자를 받는다.",
             payoffDetail: "해진의 은사는 태수의 대학 교수였고, 액자 값을 묻던 엄마는 경북의 고미술 감정인 명자였다."
         ),
@@ -307,39 +307,39 @@ public enum StoryCatalog {
             toProvinceId: "jeju",
             clueTitle: "제주 왕관 연주 예약표",
             setupDetail: "인천 엔딩 뒤 태오의 다음 일정표에 '제주 왕관 제작 기념 연주, 세공 담당 명자'가 적혀 있고 토끼 스티커 카메라가 스친다.",
-            payoffDetail: "이혼 직후 제주 화해 여행과 과거 결혼식 촬영을 한 줄로 이어 붙인다."
+            payoffDetail: "결별 직후 제주 해안 추격과 과거 방송실 촬영 테이프를 한 줄로 이어 붙인다."
         ),
         ForeshadowThread(
             id: "thread_07_crown_engraving",
             fromProvinceId: "jeju",
             toProvinceId: "gyeongbuk",
             clueTitle: "왕관 안쪽 '明' 각인",
-            setupDetail: "해진이 잃어버린 결혼반지가 왕관 안쪽에 박혀 있었고, 여행은 딸 봄이가 예약했다.",
-            payoffDetail: "외할머니 명자가 반지를 끼워 두고 기획한 화해 여행이었으며, 이혼의 진짜 사연은 경기에서 밝혀진다."
+            setupDetail: "해진이 잃어버린 옛 증표 반지가 왕관 안쪽에 박혀 있었고, 배표는 딸 봄이가 남겨 두었다.",
+            payoffDetail: "외할머니 명자가 반지를 끼워 두고 설계한 접선이었으며, 결별의 진짜 사연은 경기에서 밝혀진다."
         ),
         ForeshadowThread(
             id: "thread_08_guest_circle",
             fromProvinceId: "gyeongbuk",
             toProvinceId: "gyeongnam",
-            clueTitle: "하객 명단의 동그라미",
-            setupDetail: "경북 엔딩 뒤 과거의 명자가 사위 측 하객 명단 '강필구'에 동그라미를 친다.",
-            payoffDetail: "진해 결혼식에서 헬멧을 쓴 축의금 절도범이 배 회장을 모시던 군대 동기 강필구로 드러난다."
+            clueTitle: "VIP 명단의 동그라미",
+            setupDetail: "경북 엔딩 뒤 과거의 명자가 부두 출입 명단 '강필구'에 동그라미를 친다.",
+            payoffDetail: "진해 부두에서 헬멧을 쓰고 비자금 가방을 빼돌린 인물이 배 회장을 모시던 군대 동기 강필구로 드러난다."
         ),
         ForeshadowThread(
             id: "thread_09_three_fingers",
             fromProvinceId: "gyeongnam",
             toProvinceId: "seoul",
             clueTitle: "마이크 두 번 · 손가락 세 번",
-            setupDetail: "결혼식에서 해진이 폐백실 구석의 두 번째 카메라를 보고 손가락을 세 번 접으며 촬영 중단 신호를 보낸다.",
+            setupDetail: "통영 접선소에서 해진이 구석의 두 번째 카메라를 보고 손가락을 세 번 접으며 촬영 중단 신호를 보낸다.",
             payoffDetail: "서울 생방송에서 민철의 보조 카메라 원본이 공개되며 해진이 명단을 넘긴 죄책감과 진심이 2단 반전으로 터진다."
         ),
         ForeshadowThread(
             id: "thread_10_swapped_video",
             fromProvinceId: "jeonbuk",
             toProvinceId: "jeonnam",
-            clueTitle: "잘못 튼 성장 동영상과 자전거",
+            clueTitle: "바뀐 증거 테이프와 해상 코드",
             setupDetail: "전북 증거 테이프 끝에 '아역 나미란, 촬영 구○희'가 스치고, 익명의 스폰서가 여수 항구에 자금을 댄다.",
-            payoffDetail: "자전거 협찬인은 전남 '초보라살살'이며, 촬영자 빈칸에 '영'이 들어가 구영희의 이름이 완성된다."
+            payoffDetail: "자금 지원책은 전남 '초보라살살'이며, 촬영자 빈칸에 '영'이 들어가 구영희의 이름이 완성된다."
         ),
         ForeshadowThread(
             id: "thread_11_ledger_printer",
@@ -361,9 +361,9 @@ public enum StoryCatalog {
             id: "thread_13_pork_receipt",
             fromProvinceId: "chungnam",
             toProvinceId: "seoul",
-            clueTitle: "'순찰차 두 분, 제육 둘, 포장'",
-            setupDetail: "충남 정산 장부에서 대구 첫 사건 날짜 전표가 나온다. '익명의 의뢰인이 값을 전부 치렀다.'",
-            payoffDetail: "서울 최종전에서 뒷문 경찰차가 동구를 잡으러 온 게 아니라 Q가 주문한 제육 두 그릇을 받으러 왔음이 폭로된다."
+            clueTitle: "교동 야간 순찰차 교대 영수증",
+            setupDetail: "충남 정산 장부에서 대구 첫 사건 날짜 전표가 나온다. '익명의 의뢰인이 허위 신고로 교대차를 세웠다.'",
+            payoffDetail: "서울 최종전에서 뒷문 순찰차가 동구를 잡으러 온 게 아니라 Q가 위장 신고로 불러 세운 빈 교대차였음이 폭로된다."
         ),
         ForeshadowThread(
             id: "thread_14_heart_note",

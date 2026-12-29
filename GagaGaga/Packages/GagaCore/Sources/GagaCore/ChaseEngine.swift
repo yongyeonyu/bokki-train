@@ -68,6 +68,8 @@ public final class ChaseEngine: @unchecked Sendable {
     public static let hotPursuitCooldownDuration: Double = 7.5
     public static let mediatorQCooldownDuration: Double = 18.0
     public static let allyStipendInterval: Double = 25.0
+    public static let clutchWindowDuration: Double = 2.4
+    public static let clutchCooldownDuration: Double = 16.0
     public static let comboSteps: [Double] = [1.0, 1.5, 2.0, 2.5, 3.0]
     public static let act2StartSeconds: Double = 75.0
     public static let act3StartSeconds: Double = 165.0
@@ -135,6 +137,9 @@ public final class ChaseEngine: @unchecked Sendable {
     public private(set) var hotPursuitTimer: Double = 0
     public private(set) var hotPursuitOfficerIds: Set<Int> = []
     private var hotPursuitCooldown: Double = 0
+    public private(set) var clutchWindowRemaining: Double = 0
+    public private(set) var clutchCooldown: Double = 0
+    public var isClutchWindowOpen: Bool { clutchWindowRemaining > 0 && !isFinished }
     private var manualOverrideTimers: [Int: Double] = [:]
     private var pursuitRetargetTimer: Double = 0
     private var disguiseSlipCooldown: Double = 0
@@ -1621,6 +1626,51 @@ public final class ChaseEngine: @unchecked Sendable {
         emit(.treasureClaimed(spotTitle: spot.title, by: u.role, relicId: spot.relicId))
     }
 
+    /// Executes the real-time Clutch Surge action while its timing window is open.
+    @discardableResult
+    public func triggerClutchSurge() -> Bool {
+        guard isClutchWindowOpen else { return false }
+        clutchWindowRemaining = 0
+        clutchCooldown = Self.clutchCooldownDuration
+        bumpCombo()
+        let pt = unitPosition(thiefUnit)
+        if playerRole == .police {
+            if isPincerLocked {
+                surroundPercent = min(99.0, surroundPercent + 18.0)
+            } else {
+                surroundPercent = min(Self.surroundSingleCap, max(surroundPercent, surroundPercent + 18.0))
+            }
+            empSlowTimer = max(empSlowTimer, 0.9)
+            emit(.clutchSurgeTriggered(
+                role: .police,
+                headline: "⚡ 결정타! 포위 급가속!",
+                detail: "+18% 포위 압박 · 콤보 UP",
+                point: pt
+            ))
+            emit(.clutchHitStop(title: "결정타! 포위 급가속!"))
+        } else {
+            surroundPercent = max(0, surroundPercent - 22.0)
+            if let tIdx = unitIndex(id: thiefUnit.id) {
+                units[tIdx].speedBoostTimer = max(units[tIdx].speedBoostTimer, 1.8)
+            }
+            emit(.clutchSurgeTriggered(
+                role: .thief,
+                headline: "⚡ 역전 돌파!",
+                detail: "포위 -22% · 1.8초 질주 · 콤보 UP",
+                point: pt
+            ))
+            emit(.clutchHitStop(title: "역전 돌파! 포위망 균열!"))
+        }
+        return true
+    }
+
+    /// Forces the Clutch Surge timing window open for deterministic testing / QA captures.
+    public func openClutchWindowForTesting() {
+        guard !isFinished else { return }
+        clutchCooldown = 0
+        clutchWindowRemaining = Self.clutchWindowDuration
+    }
+
     private func bumpCombo() {
         if comboIndex < Self.comboSteps.count - 1 {
             comboIndex += 1
@@ -1673,6 +1723,22 @@ public final class ChaseEngine: @unchecked Sendable {
         hotPursuitCooldown = max(0, hotPursuitCooldown - dt)
         mediatorQCooldown = max(0, mediatorQCooldown - dt)
         disguiseSlipCooldown = max(0, disguiseSlipCooldown - dt)
+        clutchCooldown = max(0, clutchCooldown - dt)
+        clutchWindowRemaining = max(0, clutchWindowRemaining - dt)
+
+        // Open real-time Clutch Surge timing window during heated chases!
+        if !isFinished && clutchWindowRemaining <= 0 && clutchCooldown <= 0 {
+            let shouldOpen: Bool = {
+                if playerRole == .police {
+                    return surroundPercent >= 45 || (isHotPursuitActive && surroundPercent >= 25)
+                } else {
+                    return surroundPercent >= 45 || isHotPursuitActive
+                }
+            }()
+            if shouldOpen {
+                clutchWindowRemaining = Self.clutchWindowDuration
+            }
+        }
 
         // Thief ally stipend (syndicate tier supports thief every 22s!)
         if difficultyProfile.allyStipendAmount > 0 {

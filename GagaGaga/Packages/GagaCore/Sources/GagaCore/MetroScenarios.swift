@@ -742,7 +742,7 @@ public enum MetroScenarios {
             CutsceneBeat(id: "bsf_tl2", speaker: .taesik, text: "배 회장 장부, 이제 니 책상 위에 올려 놔라. 내 몫까지 갚아 도라.", mood: .warm)
         ],
         cookieBeats: [
-            CutsceneBeat(id: "bsf_ck1", speaker: .baeChairman, text: "휠체어? 내 다리 멀쩡하네… 아들 결혼식 초대장 하나만 도로 주게.", mood: .twist),
+            CutsceneBeat(id: "bsf_ck1", speaker: .baeChairman, text: "휠체어? 내 다리 멀쩡하네… VIP 자선 경매 초대장 하나만 도로 주게.", mood: .twist),
             CutsceneBeat(id: "bsf_ck2", speaker: .narrator, text: "'수'와 '오' 봉투 두 장이 대전행 열차 시간표 위에 놓였다.", mood: .twist)
         ]
     )
@@ -1161,7 +1161,7 @@ public enum MetroScenarios {
             CutsceneBeat(id: "djf_tl1", speaker: .taesu, text: "대전 전역 수송차 두 대, 전부 세웠습니다. 이제 남의 연구로 도망 못 갑니다.", mood: .tense),
             CutsceneBeat(id: "djf_tl2", speaker: .professor, text: "결국 정시 퇴근엔 실패했군… 인용은 꼭 '한태수 외 0명'으로 해 주게.", mood: .warm)
         ],
-        cookieBeats: [CutsceneBeat(id: "djf_ck1", speaker: .sora, text: "태수야, 고교 방송반 첫사랑 잊은 건 아니지? 내 결혼식 사회 좀 봐 줘. 장소는 광주야.", mood: .warm)]
+        cookieBeats: [CutsceneBeat(id: "djf_ck1", speaker: .sora, text: "태수야, 고교 방송반 시절 잊은 건 아니지? 내 광주 전시장 경매 진행 좀 봐 줘. 함정이 기다린다.", mood: .warm)]
     )
 
     // MARK: - 광주광역시 (5 Chapters, Indices 18...22)
@@ -1224,8 +1224,8 @@ public enum MetroScenarios {
         loseLine: "예술의거리 좁은 골목 끝, 그림자 하나가 대인시장 인파에 녹아들었다.",
         cookieLine: "필름 모서리의 연필 글씨: '양림동 펭귄마을, 시계가 거꾸로 도는 골목.'",
         policeOpening: [
-            CutsceneBeat(id: "gjd_po1", speaker: .narrator, text: "고교 첫사랑 소라의 결혼식 사회 날. \"신부님, 잠깐만요!\" 하자 하객 전원이 일어나 박수를 쳤다.", mood: .warm, cutsceneImageName: "cutscene_gwangju_acc"),
-            CutsceneBeat(id: "gjd_po2", speaker: .haejin, text: "신부 잡으실 거예요, 결혼하실 거예요? 조명 달라요.", mood: .twist, cutsceneImageName: "cutscene_gwangju_acc"),
+            CutsceneBeat(id: "gjd_po1", speaker: .narrator, text: "광주 VIP 전시장 개막일. \"작가님, 잠깐만요!\" 외치자 검은 정장들이 일제히 출구를 막았다.", mood: .warm, cutsceneImageName: "cutscene_gwangju_acc"),
+            CutsceneBeat(id: "gjd_po2", speaker: .haejin, text: "위작을 잡으실 거예요, 관장을 잡으실 거예요? 조명 각도가 달라요.", mood: .twist, cutsceneImageName: "cutscene_gwangju_acc"),
             CutsceneBeat(id: "gjd_po3", speaker: .taesu, text: "피아니스트가 왜 우리 교가를 치는데…! 일단 저 옆 전시장 드레스부터 잡습니다.", mood: .tense)
         ],
         thiefOpening: [
@@ -1237,7 +1237,7 @@ public enum MetroScenarios {
         thiefTwist: [
             CutsceneBeat(id: "gjd_tt1", speaker: .sora, text: "부케에 물감 묻은 쪽이 진짜 나야, 태수야! …첫사랑 체포하는 기분 어때?", mood: .twist, triggerBlackAndWhiteSlash: true)
         ],
-        policeWin: [CutsceneBeat(id: "gjd_pw1", speaker: .sora, text: "경찰차 타기 전에 축의금부터 돌려준다. 결혼은 취소야.", mood: .warm)],
+        policeWin: [CutsceneBeat(id: "gjd_pw1", speaker: .sora, text: "호송차 타기 전에 비자금 봉투부터 돌려준다. 이번 거래는 취소야.", mood: .warm)],
         policeLose: [
             CutsceneBeat(id: "gjd_pl1", speaker: .narrator, text: "대인시장 인파 속으로 흰 드레스 두 벌이 갈라지며 붓자국도 사라졌다.", mood: .tense),
             CutsceneBeat(id: "gjd_pl2", speaker: .haejin, text: "손가락 세 번 접었을 때 잡았어야죠. 조명 꺼졌어요, 마이크.", mood: .tense)
@@ -1311,7 +1311,7 @@ public enum MetroScenarios {
         loseLine: "광주천 물안개 너머, 발자국은 이미 백운광장 외곽으로 흩어졌다.",
         cookieLine: "괘종시계 속에서 나온 봉투엔 '상무지구 5·18기념공원 야간 접속 코드'가 적혀 있었다.",
         policeOpening: [
-            CutsceneBeat(id: "gjn_po1", speaker: .haejin, text: "결혼식 무전기 아직 안 돌려줬네요? 사직공원 조명은 제가 잡을게요.", mood: .warm, cutsceneImageName: "cutscene_gwangju_acc"),
+            CutsceneBeat(id: "gjn_po1", speaker: .haejin, text: "현장 무전기 아직 안 돌려줬네요? 사직공원 조명은 제가 잡을게요.", mood: .warm, cutsceneImageName: "cutscene_gwangju_acc"),
             CutsceneBeat(id: "gjn_po2", speaker: .taesu, text: "무대감독님이 경찰보다 동선을 잘 보시네. 3분 느린 시계부터 맞춥니다.", mood: .tense)
         ],
         thiefOpening: [
@@ -1326,9 +1326,9 @@ public enum MetroScenarios {
         policeWin: [CutsceneBeat(id: "gjn_pw1", speaker: .haejin, text: "손가락 세 번 접으면 멈추기로 했잖아요. 오늘 촬영은 여기까지예요.", mood: .warm)],
         policeLose: [
             CutsceneBeat(id: "gjn_pl1", speaker: .narrator, text: "양림동 벽돌담 안개 사이로 괘종시계만 멈춘 채 필름이 사라졌다.", mood: .tense),
-            CutsceneBeat(id: "gjn_pl2", speaker: .sora, text: "3분 늦은 시계도 못 맞추면 결혼식 사회는 다음에도 낙제야, 태수야.", mood: .warm)
+            CutsceneBeat(id: "gjn_pl2", speaker: .sora, text: "3분 늦은 시계도 못 맞추면 이번 수사는 다음에도 낙제야, 태수야.", mood: .warm)
         ],
-        thiefWin: [CutsceneBeat(id: "gjn_tw1", speaker: .sora, text: "펭귄마을 시계 뒤 필름은 챙겼어. 축의금은 계좌로 쏜다!", mood: .warm)],
+        thiefWin: [CutsceneBeat(id: "gjn_tw1", speaker: .sora, text: "펭귄마을 시계 뒤 필름은 챙겼어. 세탁 대금은 계좌로 쏜다!", mood: .warm)],
         thiefLose: [
             CutsceneBeat(id: "gjn_tl1", speaker: .haejin, text: "사직공원 조명 잡았어요. 소라 씨, 펭귄마을 시계 필름 이리 주세요.", mood: .warm),
             CutsceneBeat(id: "gjn_tl2", speaker: .sora, text: "무대감독님 눈썰미가 경찰보다 무섭네. 태수야, 이 사람 놓치지 마라.", mood: .warm)
@@ -1412,12 +1412,12 @@ public enum MetroScenarios {
             CutsceneBeat(id: "gjs_pl1", speaker: .narrator, text: "양동시장 네온 뒤로 검은 세단이 고속버스 사이를 뚫고 사라졌다.", mood: .tense),
             CutsceneBeat(id: "gjs_pl2", speaker: .taesu, text: "강필구 옛 가명까지 나왔는데… 광천터미널 카메라 틈을 못 막았다.", mood: .tense)
         ],
-        thiefWin: [CutsceneBeat(id: "gjs_tw1", speaker: .sora, text: "내 그림은 내가 지켜. 다음엔 교가 말고 정상적인 결혼식 행진곡 부탁해!", mood: .warm)],
+        thiefWin: [CutsceneBeat(id: "gjs_tw1", speaker: .sora, text: "내 그림은 내가 지켜. 다음엔 위작 감정 말고 정상적인 송신 암호를 부탁해!", mood: .warm)],
         thiefLose: [
             CutsceneBeat(id: "gjs_tl1", speaker: .taesu, text: "상무대로 스캔 주기 딱 맞췄다. 소라야, 배 회장 액자 뒤에 숨을 데 없다.", mood: .tense),
             CutsceneBeat(id: "gjs_tl2", speaker: .sora, text: "그래도 오리탕은 먹고 조서 써라. 첫사랑한테 굶기는 법이 어딨냐.", mood: .warm)
         ],
-        cookieBeats: [CutsceneBeat(id: "gjs_ck1", speaker: .baeChairman, text: "아들 결혼식 액자 하나 찾는데 뭐 이렇게 시끄럽노?", mood: .twist)]
+        cookieBeats: [CutsceneBeat(id: "gjs_ck1", speaker: .baeChairman, text: "VIP 자선 경매 액자 하나 찾는데 뭐 이렇게 시끄럽노?", mood: .twist)]
     )
 
     public static let gwangjuBukgu: ChapterDefinition = makeChapter(
@@ -1485,7 +1485,7 @@ public enum MetroScenarios {
             CutsceneBeat(id: "gjb_to1", speaker: .sora, text: "하객들 박수 소리 아직도 귀에 울려. 말바우시장 쪽 상자가 진짜 내 그림이다.", mood: .tense, cutsceneImageName: "cutscene_gwangju_acc")
         ],
         policeTwist: [
-            CutsceneBeat(id: "gjb_pt1", speaker: .haejin, text: "전남대 상자 열었더니… 결혼식 대역 신부 부케만 들어 있네요.", mood: .twist, triggerBlackAndWhiteSlash: true)
+            CutsceneBeat(id: "gjb_pt1", speaker: .haejin, text: "전남대 상자 열었더니… 대역 거래용 가짜 감정서만 들어 있네요.", mood: .twist, triggerBlackAndWhiteSlash: true)
         ],
         thiefTwist: [
             CutsceneBeat(id: "gjb_tt1", speaker: .sora, text: "액자 뒤에 배 회장 사인이 또 있어. 이 집안, 다 얽혀 있구나.", mood: .twist, triggerBlackAndWhiteSlash: true)
@@ -1578,14 +1578,14 @@ public enum MetroScenarios {
             CutsceneBeat(id: "gjf_pl1", speaker: .narrator, text: "빛의 광장 천장이 꺼지자 서해안 고속도로 끝으로 인천행 신호가 점멸했다.", mood: .tense),
             CutsceneBeat(id: "gjf_pl2", speaker: .haejin, text: "강필구 인장과 엄마 경매장 거래처… 빛고을서 못 닫은 문이 인천으로 열려요.", mood: .tense)
         ],
-        thiefWin: [CutsceneBeat(id: "gjf_tw1", speaker: .sora, text: "축의금 돌려줬으니 빚진 거 없지? 인천에서 똑같은 얼굴 보고 놀라지나 마.", mood: .warm)],
+        thiefWin: [CutsceneBeat(id: "gjf_tw1", speaker: .sora, text: "비자금 돌려줬으니 빚진 거 없지? 인천에서 똑같은 얼굴 보고 놀라지나 마.", mood: .warm)],
         thiefLose: [
             CutsceneBeat(id: "gjf_tl1", speaker: .taesu, text: "송정역과 광주역 교차선 닫았다. 소라야, 이제 네 이름표 돌려받을 차례야.", mood: .warm),
-            CutsceneBeat(id: "gjf_tl2", speaker: .sora, text: "고마워, 마이크. 축의금은 다 갚았으니까 인천 가서 해진 씨 손 꼭 잡아.", mood: .warm)
+            CutsceneBeat(id: "gjf_tl2", speaker: .sora, text: "고마워, 마이크. 비자금은 다 갚았으니까 인천 가서 해진 씨 손 꼭 잡아.", mood: .warm)
         ],
         cookieBeats: [
             CutsceneBeat(id: "gjf_ck1", speaker: .myeongja, text: "해진아, 너 오늘 그 형사 때문에 웃었지? 다음엔 인천공항서 보자.", mood: .warm),
-            CutsceneBeat(id: "gjf_ck2", speaker: .haejin, text: "손가락 세 번 접는 거… 혹시 나중에 우리 결혼하면 그땐 끊지 마요.", mood: .warm)
+            CutsceneBeat(id: "gjf_ck2", speaker: .haejin, text: "손가락 세 번 접는 거… 혹시 나중에 우리 다시 마주치면 그땐 끊지 마요.", mood: .warm)
         ]
     )
 
@@ -1756,7 +1756,7 @@ public enum MetroScenarios {
             CutsceneBeat(id: "icm_tl1", speaker: .taesu, text: "내 얼굴 빌려 밀반출한 대가, 이자 쳐서 수갑으로 갚아 준다.", mood: .tense),
             CutsceneBeat(id: "icm_tl2", speaker: .taeo, text: "쌍둥이 형제한테도 자비가 없네. 알았어, 장부 원본은 네가 챙겨.", mood: .tense)
         ],
-        cookieBeats: [CutsceneBeat(id: "icm_ck1", speaker: .haejin, text: "녹화 기사 손에 토끼 스티커 카메라 봤어요. 우리 결혼하면 저걸로 찍어 달라고 할까요?", mood: .warm)]
+        cookieBeats: [CutsceneBeat(id: "icm_ck1", speaker: .haejin, text: "녹화 기사 손에 토끼 스티커 카메라 봤어요. 우리 다음 작전에서도 저걸로 찍어 달라고 할까요?", mood: .warm)]
     )
 
     public static let incheonBupyeong: ChapterDefinition = makeChapter(
@@ -1913,7 +1913,7 @@ public enum MetroScenarios {
         thiefTwist: [
             CutsceneBeat(id: "icy_tt1", speaker: .taeo, text: "그 카메라 주인이 내 다음 연주도 예약했어. 세공 담당… 윤해진 엄마 명자.", mood: .twist, triggerBlackAndWhiteSlash: true)
         ],
-        policeWin: [CutsceneBeat(id: "icy_pw1", speaker: .taesu, text: "명단 확보. 해진아, 우리 결혼할 때 저 카메라는 절대 쓰지 말자.", mood: .warm)],
+        policeWin: [CutsceneBeat(id: "icy_pw1", speaker: .taesu, text: "명단 확보. 해진아, 다음 작전엔 저 카메라는 절대 쓰지 말자.", mood: .warm)],
         policeLose: [
             CutsceneBeat(id: "icy_pl1", speaker: .narrator, text: "송도 수로 조명이 꺼지자 인천대교 안개 속으로 흰 선박이 미끄러졌다.", mood: .tense),
             CutsceneBeat(id: "icy_pl2", speaker: .haejin, text: "토끼 스티커 카메라 든 녹화 기사… 대구 옥분 이모네 물건 맞았어요.", mood: .tense)
@@ -1994,7 +1994,7 @@ public enum MetroScenarios {
             CutsceneBeat(id: "icf_pt1", speaker: .taesu, text: "어머니 영상통화 또 왔다. 30초 빗질 끝 — '둘 다 큰형한테 만 원 보내라'.", mood: .twist, triggerBlackAndWhiteSlash: true)
         ],
         thiefTwist: [
-            CutsceneBeat(id: "icf_tt1", speaker: .q, text: "제주 왕관 세공 담당 명자, 그리고 결혼식 카메라의 토끼 스티커까지. 이제 마지막 도시 서울입니다.", mood: .twist, triggerBlackAndWhiteSlash: true)
+            CutsceneBeat(id: "icf_tt1", speaker: .q, text: "제주 왕관 세공 담당 명자, 그리고 현장 카메라의 토끼 스티커까지. 이제 마지막 도시 서울입니다.", mood: .twist, triggerBlackAndWhiteSlash: true)
         ],
         policeWin: [CutsceneBeat(id: "icf_pw1", speaker: .taesu, text: "왼손 활로 딱 들켰네, 태오야. 그래도 내 얼굴 닮아서 잘생겼다.", mood: .warm)],
         policeLose: [
@@ -2007,7 +2007,7 @@ public enum MetroScenarios {
             CutsceneBeat(id: "icf_tl2", speaker: .taeo, text: "알았어, 형. 단톡방에 '큰형 만 원 입금 완료'라고 먼저 올려 둘게.", mood: .warm)
         ],
         cookieBeats: [
-            CutsceneBeat(id: "icf_ck1", speaker: .haejin, text: "우리 결혼하면 저 토끼 스티커 카메라로 찍어 달라고 할까요?", mood: .warm),
+            CutsceneBeat(id: "icf_ck1", speaker: .haejin, text: "다음 접선에선 저 토끼 스티커 카메라로 기록해 달라고 할까요?", mood: .warm),
             CutsceneBeat(id: "icf_ck2", speaker: .narrator, text: "열차 승차권이 남산을 가리킨다 — 최종장, 서울이 열린다.", mood: .twist)
         ]
     )
@@ -2156,7 +2156,7 @@ public enum MetroScenarios {
         loseLine: "한남대교 위 빗물 보라색 네온 속으로 검은 그림자가 스며들었다.",
         cookieLine: "필름 뒷면에 적힌 다음 접선지: '홍대입구 연남동, 마포대교 북단.'",
         policeOpening: [
-            CutsceneBeat(id: "sly_po1", speaker: .taesu, text: "제육 두 그릇 포장… 순찰차가 왜 우리 뒷문에 섰는지 이제 알았다.", mood: .tense, cutsceneImageName: "cutscene_seoul_namsan"),
+            CutsceneBeat(id: "sly_po1", speaker: .taesu, text: "야간 순찰차 교대 영수증… 그 순찰차가 왜 우리 뒷문에 섰는지 이제 알았다.", mood: .tense, cutsceneImageName: "cutscene_seoul_namsan"),
             CutsceneBeat(id: "sly_po2", speaker: .donggu, text: "그날 화면을 5초만 더 틀었으면, 경찰 두 명이 흰 봉지 들고 나오는 게 보였을 텐데.", mood: .twist)
         ],
         thiefOpening: [
@@ -2176,7 +2176,7 @@ public enum MetroScenarios {
         ],
         thiefWin: [CutsceneBeat(id: "sly_tw1", speaker: .donggu, text: "해진 씨한테 녹음 사본 보냈다. 이제 마포 방송국으로 간다!", mood: .warm)],
         thiefLose: [
-            CutsceneBeat(id: "sly_tl1", speaker: .taesu, text: "남산 비탈길, 어릴 때보다 숨 차네. 동구야, 제육 두 그릇 얘기 다 듣자.", mood: .warm),
+            CutsceneBeat(id: "sly_tl1", speaker: .taesu, text: "남산 비탈길, 어릴 때보다 숨 차네. 동구야, 교동 뒷문 순찰차 얘기 다 듣자.", mood: .warm),
             CutsceneBeat(id: "sly_tl2", speaker: .donggu, text: "그래… 잡혔으니까 이제 말하자. 우린 둘 다 속아서 서른 해를 뛰었다.", mood: .warm)
         ],
         cookieBeats: [CutsceneBeat(id: "sly_ck1", speaker: .okbun, text: "정산 장부 첫 장 빛에 비춰 봐. '동구 1, 태수 1' 밑에… 칼로 긁어 지운 이름 하나.", mood: .twist)]
@@ -2244,7 +2244,7 @@ public enum MetroScenarios {
             CutsceneBeat(id: "slm_po2", speaker: .taesu, text: "내가 먼저 메일 보냈잖아. 안 보냈으면 어쩔 뻔했노?", mood: .tense)
         ],
         thiefOpening: [
-            CutsceneBeat(id: "slm_to1", speaker: .mincheol, text: "결혼식 폐백실 구석 두 번째 카메라, 내가 찍어 둔 거 아직 안 지웠어!", mood: .tense, cutsceneImageName: "cutscene_seoul_namsan")
+            CutsceneBeat(id: "slm_to1", speaker: .mincheol, text: "접선소 구석 두 번째 카메라, 내가 찍어 둔 거 아직 안 지웠어!", mood: .tense, cutsceneImageName: "cutscene_seoul_namsan")
         ],
         policeTwist: [
             CutsceneBeat(id: "slm_pt1", speaker: .q, text: "폴더 이름? '한태수_합격하면_보여줄것'. 그 옆엔 '불합격하면_보여줄것'까지 있지.", mood: .twist, triggerBlackAndWhiteSlash: true)
@@ -2262,7 +2262,7 @@ public enum MetroScenarios {
             CutsceneBeat(id: "slm_tl1", speaker: .taesu, text: "내 인생으로 드라마를 찍었으니 출연료는 줘야지. 민철이 테이프 넘겨라.", mood: .tense),
             CutsceneBeat(id: "slm_tl2", speaker: .mincheol, text: "잡혔으니까 원본 통째로 줄게! 토끼 스티커 카메라, 아직 안 지웠어.", mood: .warm)
         ],
-        cookieBeats: [CutsceneBeat(id: "slm_ck1", speaker: .pilgu, text: "태수야, 나 오늘도 니 대신 뛰고 있다! 축의금 30만 원 더 넣은 건 안 잊었제?", mood: .warm)]
+        cookieBeats: [CutsceneBeat(id: "slm_ck1", speaker: .pilgu, text: "태수야, 나 오늘도 니 대신 뛰고 있다! 비자금 30만 원 채워 넣은 건 안 잊었제?", mood: .warm)]
     )
 
     public static let seoulGangnam: ChapterDefinition = makeChapter(
@@ -2330,7 +2330,7 @@ public enum MetroScenarios {
             CutsceneBeat(id: "slg_to1", speaker: .donggu, text: "테헤란로 CCTV가 미쳐 돈다. 서버 카드만 뽑으면 구영희 편집본 다 깐다.", mood: .tense, cutsceneImageName: "cutscene_seoul_namsan")
         ],
         policeTwist: [
-            CutsceneBeat(id: "slg_pt1", speaker: .q, text: "나한테 당신 지인들을 누가 다 소개해 줬게요? …그 결혼식 무전기 내려놓지.", mood: .twist, triggerBlackAndWhiteSlash: true)
+            CutsceneBeat(id: "slg_pt1", speaker: .q, text: "나한테 당신 지인들을 누가 다 소개해 줬게요? …그 현장 무전기 내려놓지.", mood: .twist, triggerBlackAndWhiteSlash: true)
         ],
         thiefTwist: [
             CutsceneBeat(id: "slg_tt1", speaker: .haejin, text: "동창, 직장, 군대까지 다 넘겼어요. 미안해요… 우리 집에까지 카메라 달 줄은 몰랐어.", mood: .twist, triggerBlackAndWhiteSlash: true)
@@ -2416,7 +2416,7 @@ public enum MetroScenarios {
             CutsceneBeat(id: "sls_pt1", speaker: .miran, text: "둘이 놀았다고? 그럼 화면은 누가 찍었는데? — '경찰 준비. 도둑 준비. 자, 큐!'", mood: .twist, triggerBlackAndWhiteSlash: true)
         ],
         thiefTwist: [
-            CutsceneBeat(id: "sls_tt1", speaker: .okbun, text: "신부 측 구영희 모친 봉투에 넣어 둔 메모리 카드… 인자 꺼낼 때 됐다.", mood: .twist, triggerBlackAndWhiteSlash: true)
+            CutsceneBeat(id: "sls_tt1", speaker: .okbun, text: "옥분 이모가 14년간 보관한 원본 봉투 속 메모리 카드… 인자 꺼낼 때 됐다.", mood: .twist, triggerBlackAndWhiteSlash: true)
         ],
         policeWin: [CutsceneBeat(id: "sls_pw1", speaker: .taesu, text: "마지막 조각 맞았다. 이제 남산으로 가자 — 세 번째 아이 이름 부르러.", mood: .warm)],
         policeLose: [
@@ -2483,19 +2483,19 @@ public enum MetroScenarios {
         spotA: (3, "광화문 마지막 지령", "세종대로 지하 통로 끝, Q가 남긴 마지막 카메라 메모리."),
         spotB: (11, "팔각정 새벽 메모", "대구 중구 교동 야간 거점으로 향하는 두 장의 기차표."),
         openingPolice: "대구 중구의 새벽 다섯 시 이십 분부터 시작된 긴 밤이 이곳 서울에서 끝난다.",
-        openingThief: "트로피 밑판의 2초 원본, 제육 두 그릇 포장 순찰차, 그리고 구영희의 진짜 이름.",
+        openingThief: "트로피 밑판의 2초 원본, 위장 신고로 불러 세운 빈 교대 순찰차, 그리고 구영희의 진짜 이름.",
         twistLine: "Q의 정체는 옥분이네 딸 구영희 — 해진의 명단, 민철의 두 번째 카메라, 옥분 이모의 메모리 카드가 동시에 열린다!",
         winLine: "야, 영희야. 인자 니가 해라.",
         loseLine: "새벽빛이 한강을 가르는 사이, 세 그릇 값이 옥분의 계좌에 조용히 입금됐다.",
         cookieLine: "아빠, 끝났어. 이제 밥 먹자.",
         policeOpening: [
-            CutsceneBeat(id: "slf_po1", speaker: .donggu, text: "태수야, 트로피 밑판 틀어 봐. 그날 제육 두 그릇 포장 순찰차였어. \"지원 불러 놓고 혼자 왔다고 거짓말할 순 없잖아요.\"", mood: .twist, cutsceneImageName: "cutscene_seoul_namsan"),
-            CutsceneBeat(id: "slf_po2", speaker: .q, text: "그날 둘이 밥 먹고 화해하면, 나는 또 빠지잖아. …Q, 옥분 이모 딸 구영희야.", mood: .twist, triggerBlackAndWhiteSlash: true, cutsceneImageName: "cutscene_seoul_namsan"),
+            CutsceneBeat(id: "slf_po1", speaker: .donggu, text: "태수야, 트로피 밑판 틀어 봐. 그날 뒷문 순찰차는 Q가 위장 신고로 불러 세운 빈 교대차였어. \"지원 불러 놓고 혼자 왔다고 거짓말할 순 없잖아요.\"", mood: .twist, cutsceneImageName: "cutscene_seoul_namsan"),
+            CutsceneBeat(id: "slf_po2", speaker: .q, text: "그날 둘이 밥 먹고 화해하면, 나는 또 빠지잖아. …Q, 옥분 이모 딸 구영희야.", mood: .twist, triggerBlackAndWhiteSlash: true, cutsceneImageName: "cutscene_seoul_namsan", portraitOverride: "portrait_q_unmasked"),
             CutsceneBeat(id: "slf_po3", speaker: .taesu, text: "동구야, 30년 오해 오늘 다 푼다. 영희가 보낸 다리 메시지 믿고 뛸지, 3분 전 블랙박스로 우회할지 지금 정한다!", mood: .tense)
         ],
         thiefOpening: [
             CutsceneBeat(id: "slf_to1", speaker: .donggu, text: "방송국 앞에서 기다렸다가 해진 씨한테 녹음 사본 보냈다. 이제 구영희 본방 화면에 원본을 겹친다!", mood: .tense, cutsceneImageName: "cutscene_seoul_namsan"),
-            CutsceneBeat(id: "slf_to2", speaker: .q, text: "너거 둘은 30년 동안 나한테 한 번이라도 물어봤나? 나도 한 판 껴 줄까, 그 말 한 번을 안 하더라.", mood: .twist, triggerBlackAndWhiteSlash: true)
+            CutsceneBeat(id: "slf_to2", speaker: .q, text: "너거 둘은 30년 동안 나한테 한 번이라도 물어봤나? 나도 한 판 껴 줄까, 그 말 한 번을 안 하더라.", mood: .twist, triggerBlackAndWhiteSlash: true, portraitOverride: "portrait_q_unmasked")
         ],
         policeTwist: [
             CutsceneBeat(id: "slf_pt1", speaker: .haejin, text: "1단 · 동창, 직장, 군대 명단을 넘긴 건 나였어요. 미안해요, 이혼은 그대로 남아요.", mood: .twist, triggerBlackAndWhiteSlash: true, cutsceneImageName: "cutscene_seoul_namsan"),

@@ -2,6 +2,16 @@ import SwiftUI
 import SpriteKit
 import GagaCore
 
+/// Crisp springy press feedback for tactile mobile "손맛".
+struct TactilePressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.90 : 1.0)
+            .brightness(configuration.isPressed ? 0.08 : 0.0)
+            .animation(.spring(response: 0.16, dampingFraction: 0.62), value: configuration.isPressed)
+    }
+}
+
 /// Full-bleed (>90% visible diorama map!) commercial tactical HUD with 7 dopamine layers.
 struct MatchHUDView: View {
     @ObservedObject var vm: GameViewModel
@@ -81,6 +91,34 @@ struct MatchHUDView: View {
                 }
                 .allowsHitTesting(false)
                 .transition(.opacity)
+            }
+
+            // 0.85s Cinematic Finisher Slam Banner ("검거 완료!" / "완벽 탈출!")
+            if let finisher = vm.finisherBanner {
+                let finColor = finisher.isWin ? NoirTheme.gold : NoirTheme.crimson
+                ZStack {
+                    Color.black.opacity(0.45).ignoresSafeArea()
+                    VStack(spacing: 6) {
+                        Text(finisher.title)
+                            .font(.system(size: 40, weight: .black))
+                            .foregroundStyle(.white)
+                            .shadow(color: finColor, radius: 18)
+                        Text(finisher.subtitle)
+                            .font(.system(size: 14, weight: .bold))
+                            .foregroundStyle(finColor)
+                    }
+                    .padding(.horizontal, 44)
+                    .padding(.vertical, 18)
+                    .background(
+                        Rectangle()
+                            .fill(NoirTheme.abyss.opacity(0.94))
+                            .overlay(VStack { Rectangle().fill(finColor).frame(height: 4); Spacer(); Rectangle().fill(finColor).frame(height: 4) })
+                    )
+                    .rotationEffect(.degrees(-3.5))
+                    .shadow(color: finColor.opacity(0.75), radius: 24)
+                }
+                .allowsHitTesting(false)
+                .transition(.scale.combined(with: .opacity))
             }
 
             // Floating HUD overlays (keeps center map >90% clear!)
@@ -185,7 +223,13 @@ struct MatchHUDView: View {
                 HStack(alignment: .bottom, spacing: 10) {
                     leftQRadioPanel
                     Spacer(minLength: 8)
-                    rightCommandDock
+                    VStack(alignment: .trailing, spacing: 8) {
+                        if vm.isClutchWindowOpen {
+                            clutchSurgeButton
+                                .transition(.scale.combined(with: .opacity))
+                        }
+                        rightCommandDock
+                    }
                 }
                 .padding(.horizontal, 12)
                 .padding(.bottom, 10)
@@ -332,9 +376,10 @@ struct MatchHUDView: View {
                 }
             }
 
-            // Combo Multiplier Badge
+            // Combo Multiplier Badge with subtle dopamine glow
             if vm.comboMultiplier > 1.0 {
-                NoirStampBadge(text: String(format: "x%.1f", vm.comboMultiplier), color: NoirTheme.gold)
+                NoirStampBadge(text: String(format: "🔥 ×%.1f", vm.comboMultiplier), color: NoirTheme.gold)
+                    .shadow(color: NoirTheme.gold.opacity(0.75), radius: 8)
             }
 
             Divider().frame(height: 14).overlay(NoirTheme.border)
@@ -789,6 +834,58 @@ struct MatchHUDView: View {
         }
     }
 
+    // MARK: - Real-Time Interactive Clutch Surge Timing Button
+
+    private var clutchSurgeButton: some View {
+        let isPolice = vm.selectedRole == .police
+        let accent = isPolice ? NoirTheme.sirenBlue : NoirTheme.gold
+        let progress = max(0, min(1, vm.clutchWindowRemaining / ChaseEngine.clutchWindowDuration))
+        let label = isPolice ? "⚡ 결정타! 지금 탭!" : "⚡ 역전 돌파! 지금 탭!"
+        return TimelineView(.animation(minimumInterval: 0.06)) { tl in
+            let pulse = 1.0 + 0.06 * sin(tl.date.timeIntervalSinceReferenceDate * 18.0)
+            Button { vm.triggerClutchSurge() } label: {
+                HStack(spacing: 10) {
+                    ZStack {
+                        Circle().stroke(accent.opacity(0.28), lineWidth: 3.5)
+                        Circle()
+                            .trim(from: 0, to: progress)
+                            .stroke(accent, style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
+                            .rotationEffect(.degrees(-90))
+                        Image(systemName: "bolt.fill")
+                            .font(.system(size: 13, weight: .black))
+                            .foregroundStyle(accent)
+                    }
+                    .frame(width: 30, height: 30)
+
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(label)
+                            .font(.system(size: 13, weight: .black))
+                            .foregroundStyle(.white)
+                        Text(String(format: "%.1f초 내 입력 · 콤보 UP", max(0, vm.clutchWindowRemaining)))
+                            .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                            .monospacedDigit()
+                            .foregroundStyle(accent)
+                    }
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .background(
+                    Capsule().fill(
+                        LinearGradient(
+                            colors: [NoirTheme.abyss.opacity(0.95), accent.opacity(0.28)],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                    )
+                )
+                .overlay(Capsule().strokeBorder(accent, lineWidth: 2.2))
+                .shadow(color: accent.opacity(0.85), radius: 14)
+                .scaleEffect(pulse)
+            }
+            .buttonStyle(TactilePressStyle())
+        }
+    }
+
     // MARK: - Bottom-Right Dynamic 2-Slot Loadout Command Dock
 
     private var rightCommandDock: some View {
@@ -869,9 +966,10 @@ struct MatchHUDView: View {
                     .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Color.white, lineWidth: 1.5))
                     .shadow(color: (vm.selectedRole == .police ? Color.cyan : NoirTheme.gold).opacity(0.75), radius: 8)
                 }
+                .buttonStyle(TactilePressStyle())
             }
 
-            // 1-Tap Urgent Sprint / Boost Button
+            // 1-Tap Urgent Sprint / Boost Button (with ready-pulse glow)
             let sprintCD = vm.sprintCooldown
             let sprintReady = sprintCD <= 0
             Button { vm.triggerUrgentSprint() } label: {
@@ -883,8 +981,10 @@ struct MatchHUDView: View {
                 .foregroundStyle(sprintReady ? NoirTheme.abyss : NoirTheme.mutedText)
                 .frame(width: 50, height: 42)
                 .background(RoundedRectangle(cornerRadius: 9).fill(sprintReady ? (vm.selectedRole == .police ? NoirTheme.sirenBlue : NoirTheme.gold) : NoirTheme.panel))
-                .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(sprintReady ? Color.white.opacity(0.7) : NoirTheme.border.opacity(0.4), lineWidth: 1.0))
+                .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(sprintReady ? Color.white.opacity(0.85) : NoirTheme.border.opacity(0.4), lineWidth: sprintReady ? 1.4 : 1.0))
+                .shadow(color: sprintReady ? (vm.selectedRole == .police ? NoirTheme.sirenBlue : NoirTheme.gold).opacity(0.65) : .clear, radius: 7)
             }
+            .buttonStyle(TactilePressStyle())
             .disabled(!sprintReady)
 
             if vm.selectedRole == .thief {
@@ -897,6 +997,7 @@ struct MatchHUDView: View {
                     .frame(width: 52, height: 42)
                     .background(RoundedRectangle(cornerRadius: 9).fill(vm.canDisguise ? NoirTheme.magentaClue : NoirTheme.panel))
                 }
+                .buttonStyle(TactilePressStyle())
                 .disabled(!vm.canDisguise)
             }
         }
@@ -932,6 +1033,7 @@ struct MatchHUDView: View {
             .background(RoundedRectangle(cornerRadius: 9).fill(isActive ? activeColor : NoirTheme.panel.opacity(0.95)))
             .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(isActive ? activeColor : NoirTheme.border.opacity(0.55), lineWidth: 1))
         }
+        .buttonStyle(TactilePressStyle())
     }
 
     private func equipButton(_ kind: EquipmentKind, active: Bool) -> some View {
@@ -947,6 +1049,7 @@ struct MatchHUDView: View {
             .background(RoundedRectangle(cornerRadius: 9).fill(active ? NoirTheme.amber : NoirTheme.panel.opacity(0.95)))
             .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(active ? NoirTheme.gold : NoirTheme.border.opacity(0.55), lineWidth: 1))
         }
+        .buttonStyle(TactilePressStyle())
         .disabled(onCooldown)
     }
 

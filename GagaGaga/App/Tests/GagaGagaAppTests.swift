@@ -128,10 +128,13 @@ final class GagaGagaAppTests: XCTestCase {
             XCTAssertEqual(pack.id, ch.regionPackId)
         }
 
-        // All 43 K-Noir key art assets (10 painterly portraits + 13 cutscenes + 20 unique bespoke relics)
+        // All 56 K-Noir key art assets (20 painterly portraits + 13 cutscenes + 23 unique bespoke relics)
         let requiredArt = [
             "portrait_taesu", "portrait_donggu", "portrait_okbun", "portrait_q", "portrait_haejin", "portrait_culprit",
             "portrait_taesik", "portrait_myeongja", "portrait_taesu_intense", "portrait_donggu_smirk",
+            "portrait_bae_chairman", "portrait_professor", "portrait_sora", "portrait_pilgu",
+            "portrait_mincheol", "portrait_chobora", "portrait_cha_daeri", "portrait_miran",
+            "portrait_bomi", "portrait_q_unmasked",
             "cutscene_ch1_reveal", "cutscene_treasure_found", "cutscene_daegu_finale",
             "cutscene_busan_bridge", "cutscene_gyeongju_hanok",
             "cutscene_daejeon_hanbit", "cutscene_gwangju_acc", "cutscene_incheon_bridge", "cutscene_seoul_namsan",
@@ -143,7 +146,7 @@ final class GagaGagaAppTests: XCTestCase {
             "relic_chungnam_baekje_seal", "relic_gangwon_radio", "relic_gyeonggi_gate_map", "relic_jeju_basalt_compass",
             "relic_ulsan_whale_ledger", "relic_sejong_brt_seal", "relic_ulleung_dokdo_beacon"
         ]
-        XCTAssertEqual(requiredArt.count, 46)
+        XCTAssertEqual(requiredArt.count, 56)
         for assetName in requiredArt {
             XCTAssertNotNil(UIImage(named: assetName, in: appBundle, compatibleWith: nil), "Missing image asset: \(assetName)")
         }

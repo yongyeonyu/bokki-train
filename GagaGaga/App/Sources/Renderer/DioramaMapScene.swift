@@ -13,6 +13,7 @@ final class DioramaMapScene: SKScene {
     var onCommandOrder: ((Int, Int) -> Void)?       // (unitId, targetNodeId)
     var onCommandBlockEdge: ((Int, Int) -> Void)?   // (unitId, edgeId)
     var onSlowMoChanged: ((Bool) -> Void)?
+    var onHoverNodeChanged: ((Int?) -> Void)?
 
     private weak var engine: ChaseEngine?
     private var selectedUnitId: Int = 0
@@ -49,7 +50,16 @@ final class DioramaMapScene: SKScene {
     private let unitLayer = SKNode()
     private let dragLayer = SKNode()
     private let vignetteLayer = SKNode()
+    private let cityBloomLayer = SKNode()
+    private let rainSplashLayer = SKNode()
+    private let speedLinesLayer = SKNode()
     private var rainEmitter: SKEmitterNode?
+    private var rainMistEmitter: SKEmitterNode?
+    private var cityBloomNodes: [(node: SKSpriteNode, baseAlpha: CGFloat, phase: Double, speed: Double)] = []
+    private var lastRainSplashTime: TimeInterval = 0
+    private var lastLightningTime: TimeInterval = 0
+    private var dragPathGlowNode: SKShapeNode?
+    private var dragReticleNode: SKNode?
     private var activeTimeOfDay: TimeOfDay = .nightRain
     private var dawnFogNodes: [(node: SKShapeNode, speed: CGFloat, baseY: CGFloat)] = []
     private var cloudShadowNodes: [(node: SKShapeNode, speed: CGFloat, baseY: CGFloat)] = []
@@ -179,9 +189,11 @@ final class DioramaMapScene: SKScene {
         tilePolyLayer.zPosition = 2
         tileRoadLayer.zPosition = 3
         trafficLayer.zPosition = 4
+        cityBloomLayer.zPosition = 5.5
         tileBuildingLayer.zPosition = 6
         tintOverlay.zPosition = 8
         atmosphereLayer.zPosition = 9
+        rainSplashLayer.zPosition = 10.5
         roadLayer.zPosition = 12
         edgeOverlayLayer.zPosition = 14
         heatTrailLayer.zPosition = 16
@@ -201,9 +213,11 @@ final class DioramaMapScene: SKScene {
         mapRoot.addChild(tilePolyLayer)
         mapRoot.addChild(tileRoadLayer)
         mapRoot.addChild(trafficLayer)
+        mapRoot.addChild(cityBloomLayer)
         mapRoot.addChild(tileBuildingLayer)
         mapRoot.addChild(tintOverlay)
         mapRoot.addChild(atmosphereLayer)
+        mapRoot.addChild(rainSplashLayer)
         mapRoot.addChild(roadLayer)
         mapRoot.addChild(edgeOverlayLayer)
         mapRoot.addChild(heatTrailLayer)
@@ -222,6 +236,9 @@ final class DioramaMapScene: SKScene {
         flash.zPosition = 60
         addChild(flash)
         hitStopFlashNode = flash
+
+        speedLinesLayer.zPosition = 52
+        addChild(speedLinesLayer)
     }
 
     override func didChangeSize(_ oldSize: CGSize) {
@@ -525,6 +542,9 @@ final class DioramaMapScene: SKScene {
         activeTimeOfDay = timeOfDay
         rainEmitter?.removeFromParent()
         rainEmitter = nil
+        rainMistEmitter?.removeFromParent()
+        rainMistEmitter = nil
+        rainSplashLayer.removeAllChildren()
         atmosphereLayer.removeAllChildren()
         dawnFogNodes.removeAll()
         cloudShadowNodes.removeAll()
@@ -781,29 +801,53 @@ final class DioramaMapScene: SKScene {
     }
 
     private func addRainEffect() {
-        let emitter = SKEmitterNode()
-        emitter.particleBirthRate = 115
-        emitter.particleLifetime = 1.05
-        emitter.particleLifetimeRange = 0.25
-        emitter.particlePositionRange = CGVector(dx: size.width * 1.4, dy: 40)
-        emitter.position = CGPoint(x: size.width * 0.55, y: size.height + 20)
-        emitter.emissionAngle = -.pi * 0.62
-        emitter.emissionAngleRange = 0.05
-        emitter.particleSpeed = 620
-        emitter.particleSpeedRange = 140
-        emitter.particleAlpha = 0.24
-        emitter.particleAlphaRange = 0.12
-        emitter.particleScale = 0.85
-        emitter.particleColor = UIColor(red: 0.68, green: 0.84, blue: 1.0, alpha: 1.0)
-        emitter.particleColorBlendFactor = 1.0
-        emitter.zPosition = 42
-
         let streak = UIGraphicsImageRenderer(size: CGSize(width: 2, height: 22)).image { ctx in
             UIColor.white.setFill()
-            ctx.fill(CGRect(x: 0, y: 0, width: 1.5, height: 22))
+            ctx.fill(CGRect(x: 0, y: 0, width: 1.6, height: 22))
         }
-        emitter.particleTexture = SKTexture(image: streak)
+        let streakTex = SKTexture(image: streak)
+
+        // Distant soft mist-rain layer for atmospheric parallax depth
+        let mist = SKEmitterNode()
+        mist.particleBirthRate = 75
+        mist.particleLifetime = 1.45
+        mist.particleLifetimeRange = 0.30
+        mist.particlePositionRange = CGVector(dx: size.width * 1.45, dy: 40)
+        mist.position = CGPoint(x: size.width * 0.55, y: size.height + 24)
+        mist.emissionAngle = -.pi * 0.62
+        mist.emissionAngleRange = 0.06
+        mist.particleSpeed = 420
+        mist.particleSpeedRange = 90
+        mist.particleAlpha = 0.12
+        mist.particleAlphaRange = 0.06
+        mist.particleScale = 0.62
+        mist.particleColor = UIColor(red: 0.62, green: 0.78, blue: 0.96, alpha: 1.0)
+        mist.particleColorBlendFactor = 1.0
+        mist.particleTexture = streakTex
+        mist.zRotation = -0.32
+        mist.zPosition = 41
+        addChild(mist)
+        rainMistEmitter = mist
+
+        // Foreground crisp diagonal rain streaks
+        let emitter = SKEmitterNode()
+        emitter.particleBirthRate = 140
+        emitter.particleLifetime = 0.95
+        emitter.particleLifetimeRange = 0.22
+        emitter.particlePositionRange = CGVector(dx: size.width * 1.45, dy: 40)
+        emitter.position = CGPoint(x: size.width * 0.55, y: size.height + 24)
+        emitter.emissionAngle = -.pi * 0.62
+        emitter.emissionAngleRange = 0.05
+        emitter.particleSpeed = 680
+        emitter.particleSpeedRange = 150
+        emitter.particleAlpha = 0.28
+        emitter.particleAlphaRange = 0.12
+        emitter.particleScale = 0.92
+        emitter.particleColor = UIColor(red: 0.72, green: 0.88, blue: 1.0, alpha: 1.0)
+        emitter.particleColorBlendFactor = 1.0
+        emitter.particleTexture = streakTex
         emitter.zRotation = -0.32
+        emitter.zPosition = 42
         addChild(emitter)
         rainEmitter = emitter
     }
@@ -1181,6 +1225,51 @@ final class DioramaMapScene: SKScene {
         routeChevronLayer.removeAllChildren()
         trailLayer.removeAllChildren()
         dragLayer.removeAllChildren()
+        cityBloomLayer.removeAllChildren()
+        cityBloomNodes.removeAll()
+        dragPathGlowNode = nil
+        dragReticleNode = nil
+
+        // Procedural city-light bloom pools (wet-asphalt K-Noir glow at night/dawn, crisp sparkle at day)
+        let palette: [UIColor] = [
+            UIColor(red: 0.96, green: 0.62, blue: 0.04, alpha: 1.0), // sodium amber
+            UIColor(red: 0.13, green: 0.83, blue: 0.93, alpha: 1.0), // electric cyan
+            uiColor(hex: chapter.transitLineHex),                     // transit line signature
+            UIColor(red: 0.93, green: 0.28, blue: 0.60, alpha: 1.0)  // subtle magenta neon
+        ]
+        for (idx, n) in chapter.nodes.enumerated() {
+            let pt = scenePoint(normX: n.x, normY: n.y)
+            let isMajor = (n.kind == .gate || n.kind == .station || idx % 3 == 0)
+            switch chapter.timeOfDay {
+            case .nightRain, .dawn:
+                let glow = SKSpriteNode(texture: Self.radialGlowTexture)
+                let diameter: CGFloat = isMajor ? 116 : 78
+                glow.size = CGSize(width: diameter, height: diameter)
+                glow.position = pt
+                glow.color = n.kind == .gate ? palette[3] : (n.kind == .station ? palette[2] : palette[idx % 2])
+                glow.colorBlendFactor = 1.0
+                glow.blendMode = .add
+                let baseAlpha: CGFloat = chapter.timeOfDay == .nightRain
+                    ? (isMajor ? 0.30 : 0.19)
+                    : (isMajor ? 0.17 : 0.10)
+                glow.alpha = baseAlpha
+                cityBloomLayer.addChild(glow)
+                cityBloomNodes.append((node: glow, baseAlpha: baseAlpha, phase: Double(idx) * 0.85, speed: 1.4 + Double(idx % 4) * 0.35))
+            case .day:
+                if isMajor {
+                    let glint = SKSpriteNode(texture: Self.radialGlowTexture)
+                    glint.size = CGSize(width: 44, height: 44)
+                    glint.position = CGPoint(x: pt.x + 12, y: pt.y + 10)
+                    glint.color = UIColor(red: 1.0, green: 0.96, blue: 0.82, alpha: 1.0)
+                    glint.colorBlendFactor = 1.0
+                    glint.blendMode = .add
+                    let baseAlpha: CGFloat = 0.20
+                    glint.alpha = baseAlpha
+                    cityBloomLayer.addChild(glint)
+                    cityBloomNodes.append((node: glint, baseAlpha: baseAlpha, phase: Double(idx) * 1.1, speed: 1.8))
+                }
+            }
+        }
 
         unitNodes.removeAll()
         unitCarNodes.removeAll()
@@ -2283,7 +2372,7 @@ final class DioramaMapScene: SKScene {
                 fieldDropNodes[drop.id] = holder
                 return holder
             }()
-            dNode.position = CGPoint(x: pt.x, y: pt.y - 16 + CGFloat(sin(pulseTime * 4.5) * 3.0))
+            dNode.position = CGPoint(x: pt.x + 18, y: pt.y + 18 + CGFloat(sin(pulseTime * 4.5) * 3.0))
             if let crate = dNode.childNode(withName: "crateBody") {
                 crate.zRotation = .pi / 4 + CGFloat(sin(pulseTime * 2.2) * 0.18)
             }
@@ -2470,11 +2559,23 @@ final class DioramaMapScene: SKScene {
                         let p = CGMutablePath()
                         p.move(to: hist[idx])
                         p.addLine(to: hist[idx + 1])
+                        let boosted = unit.speedBoostTimer > 0
                         let seg = SKShapeNode(path: p)
-                        seg.strokeColor = tColor.withAlphaComponent(frac * 0.42)
-                        seg.lineWidth = 1.5 + frac * 3.8
+                        seg.strokeColor = (boosted
+                            ? (unit.role == .police ? UIColor(red: 0.30, green: 0.92, blue: 1.0, alpha: 1.0) : UIColor(red: 1.0, green: 0.86, blue: 0.16, alpha: 1.0))
+                            : tColor).withAlphaComponent(frac * (boosted ? 0.85 : 0.42))
+                        seg.lineWidth = (1.5 + frac * 3.8) * (boosted ? 1.65 : 1.0)
                         seg.lineCap = .round
+                        if boosted { seg.blendMode = .add }
                         trailLayer.addChild(seg)
+                    }
+                    if unit.speedBoostTimer > 0, let lastPt = hist.last {
+                        let spark = SKShapeNode(circleOfRadius: 2.6)
+                        spark.position = CGPoint(x: lastPt.x + CGFloat.random(in: -7...7), y: lastPt.y + CGFloat.random(in: -7...7))
+                        spark.fillColor = unit.role == .police ? UIColor(red: 0.55, green: 0.95, blue: 1.0, alpha: 0.9) : UIColor(red: 1.0, green: 0.88, blue: 0.25, alpha: 0.9)
+                        spark.strokeColor = .clear
+                        spark.blendMode = .add
+                        trailLayer.addChild(spark)
                     }
                 }
             }
@@ -2570,6 +2671,14 @@ final class DioramaMapScene: SKScene {
 
     private func makeUnitToken(for unit: UnitState) -> SKNode {
         let container = SKNode()
+
+        // Soft 2.5D ground contact shadow
+        let shadow = SKShapeNode(ellipseOf: CGSize(width: 28, height: 12))
+        shadow.position = CGPoint(x: 0, y: -14)
+        shadow.fillColor = UIColor.black.withAlphaComponent(0.46)
+        shadow.strokeColor = .clear
+        shadow.zPosition = -2
+        container.addChild(shadow)
 
         let sel = SKShapeNode(circleOfRadius: 21)
         sel.name = "selRing"
@@ -3145,10 +3254,179 @@ final class DioramaMapScene: SKScene {
         )
     }
 
+    // MARK: - Dopamine VFX: Order Pop, Floating Pop-Ups & Radial Speed-Lines
+
+    func triggerUnitOrderPop(unitId: Int, targetNodeId: Int, isPolice: Bool) {
+        if let uNode = unitNodes[unitId] {
+            uNode.removeAction(forKey: "orderPop")
+            let squash = SKAction.group([SKAction.scaleX(to: 1.24, duration: 0.07), SKAction.scaleY(to: 0.82, duration: 0.07)])
+            let stretch = SKAction.group([SKAction.scaleX(to: 0.94, duration: 0.08), SKAction.scaleY(to: 1.12, duration: 0.08)])
+            let settle = SKAction.group([SKAction.scaleX(to: 1.0, duration: 0.09), SKAction.scaleY(to: 1.0, duration: 0.09)])
+            uNode.run(SKAction.sequence([squash, stretch, settle]), withKey: "orderPop")
+
+            let sparkColor = isPolice
+                ? UIColor(red: 0.22, green: 0.74, blue: 0.97, alpha: 0.95)
+                : UIColor(red: 0.98, green: 0.80, blue: 0.08, alpha: 0.95)
+            for i in 0..<5 {
+                let ang = CGFloat(i) * (.pi * 2.0 / 5.0) + CGFloat.random(in: -0.2...0.2)
+                let dot = SKShapeNode(circleOfRadius: 2.6)
+                dot.position = uNode.position
+                dot.fillColor = sparkColor
+                dot.strokeColor = .clear
+                dot.blendMode = .add
+                dot.zPosition = 33
+                effectLayer.addChild(dot)
+                let mv = SKAction.moveBy(x: cos(ang) * 20, y: sin(ang) * 20, duration: 0.28)
+                mv.timingMode = .easeOut
+                dot.run(SKAction.sequence([SKAction.group([mv, SKAction.fadeOut(withDuration: 0.28), SKAction.scale(to: 0.2, duration: 0.28)]), SKAction.removeFromParent()]))
+            }
+        }
+        triggerDispatchRipple(nodeId: targetNodeId, isPolice: isPolice)
+    }
+
+    func spawnFloatingPop(text: String, subtext: String? = nil, colorHex: String, at normPoint: NormPoint, scale: CGFloat = 1.0) {
+        let pt = scenePoint(normX: normPoint.x, normY: normPoint.y)
+        let accent = uiColor(hex: colorHex)
+        let holder = SKNode()
+        holder.position = CGPoint(x: pt.x, y: pt.y + 18)
+        holder.zPosition = 49
+        effectLayer.addChild(holder)
+
+        // Small additive star spark burst
+        for i in 0..<6 {
+            let ang = CGFloat(i) * (.pi / 3.0) + 0.25
+            let s = SKShapeNode(circleOfRadius: 2.8)
+            s.fillColor = accent
+            s.strokeColor = .clear
+            s.blendMode = .add
+            holder.addChild(s)
+            let mv = SKAction.moveBy(x: cos(ang) * 34 * scale, y: sin(ang) * 24 * scale, duration: 0.42)
+            mv.timingMode = .easeOut
+            s.run(SKAction.sequence([SKAction.group([mv, SKAction.fadeOut(withDuration: 0.42), SKAction.scale(to: 0.2, duration: 0.42)]), SKAction.removeFromParent()]))
+        }
+
+        let lbl = SKLabelNode(fontNamed: "AppleSDGothicNeo-Heavy")
+        lbl.text = text
+        lbl.fontSize = 14.5
+        lbl.fontColor = .white
+        lbl.verticalAlignmentMode = .center
+        lbl.horizontalAlignmentMode = .center
+
+        let pillW = max(100, lbl.frame.width + 26)
+        let pillH: CGFloat = subtext == nil ? 28 : 40
+        let bg = SKShapeNode(rectOf: CGSize(width: pillW, height: pillH), cornerRadius: pillH * 0.46)
+        bg.fillColor = UIColor(red: 0.04, green: 0.07, blue: 0.13, alpha: 0.94)
+        bg.strokeColor = accent
+        bg.lineWidth = 2.2
+        bg.glowWidth = 2.5
+        lbl.position = CGPoint(x: 0, y: subtext == nil ? 0 : 6.5)
+        bg.addChild(lbl)
+
+        if let subtext, !subtext.isEmpty {
+            let sub = SKLabelNode(fontNamed: "AppleSDGothicNeo-Bold")
+            sub.text = subtext
+            sub.fontSize = 9.5
+            sub.fontColor = accent
+            sub.verticalAlignmentMode = .center
+            sub.horizontalAlignmentMode = .center
+            sub.position = CGPoint(x: 0, y: -9.5)
+            bg.addChild(sub)
+        }
+        holder.addChild(bg)
+
+        holder.setScale(0.35)
+        let popIn = SKAction.scale(to: 1.22 * scale, duration: 0.11)
+        popIn.timingMode = .easeOut
+        let settle = SKAction.scale(to: 1.0 * scale, duration: 0.09)
+        let floatUp = SKAction.moveBy(x: 0, y: 38, duration: 1.15)
+        floatUp.timingMode = .easeOut
+        let fadeOut = SKAction.sequence([SKAction.wait(forDuration: 0.65), SKAction.fadeOut(withDuration: 0.50)])
+        holder.run(SKAction.sequence([
+            SKAction.group([SKAction.sequence([popIn, settle]), floatUp, fadeOut]),
+            SKAction.removeFromParent()
+        ]))
+    }
+
+    func triggerSpeedLines(colorHex: String, duration: Double = 0.75) {
+        speedLinesLayer.removeAllChildren()
+        guard size.width > 20, size.height > 20 else { return }
+        let accent = uiColor(hex: colorHex)
+        let cx = size.width * 0.5
+        let cy = size.height * 0.5
+        let outerR = hypot(cx, cy) * 1.08
+        let innerR = min(cx, cy) * 0.82
+        let count = 24
+        for i in 0..<count {
+            let ang = CGFloat(i) * (.pi * 2.0 / CGFloat(count)) + CGFloat.random(in: -0.05...0.05)
+            let w: CGFloat = (i % 3 == 0) ? 4.8 : 2.2
+            let nx = -sin(ang) * w * 0.5
+            let ny = cos(ang) * w * 0.5
+            let rIn = innerR + CGFloat.random(in: -14...26)
+            let p = CGMutablePath()
+            p.move(to: CGPoint(x: cx + cos(ang) * rIn, y: cy + sin(ang) * rIn))
+            p.addLine(to: CGPoint(x: cx + cos(ang) * outerR + nx, y: cy + sin(ang) * outerR + ny))
+            p.addLine(to: CGPoint(x: cx + cos(ang) * outerR - nx, y: cy + sin(ang) * outerR - ny))
+            p.closeSubpath()
+            let line = SKShapeNode(path: p)
+            line.fillColor = (i % 4 == 0 ? UIColor.white : accent).withAlphaComponent(i % 3 == 0 ? 0.52 : 0.28)
+            line.strokeColor = .clear
+            line.blendMode = .add
+            speedLinesLayer.addChild(line)
+        }
+        speedLinesLayer.alpha = 0
+        speedLinesLayer.removeAllActions()
+        speedLinesLayer.run(SKAction.sequence([
+            SKAction.fadeAlpha(to: 1.0, duration: 0.06),
+            SKAction.wait(forDuration: max(0.12, duration * 0.35)),
+            SKAction.fadeAlpha(to: 0.0, duration: duration * 0.59),
+            SKAction.run { [weak self] in self?.speedLinesLayer.removeAllChildren() }
+        ]))
+    }
+
     // MARK: - Frame Update (Living City Traffic + State Sync)
 
     override func update(_ currentTime: TimeInterval) {
         pulseTime = currentTime
+        // Breathe city-light bloom pools gently across the map
+        for item in cityBloomNodes {
+            let breath = 0.82 + 0.18 * sin(currentTime * item.speed + item.phase)
+            item.node.alpha = item.baseAlpha * CGFloat(breath)
+        }
+        // Wet-asphalt puddle splash rings & moody Act 3 distant lightning flickers
+        if activeTimeOfDay == .nightRain {
+            if (currentTime - lastRainSplashTime) >= 0.14 && mapRect.width > 40 {
+                lastRainSplashTime = currentTime
+                let count = 2
+                for _ in 0..<count {
+                    let rx = CGFloat.random(in: mapRect.minX...mapRect.maxX)
+                    let ry = CGFloat.random(in: mapRect.minY...mapRect.maxY)
+                    let splash = SKShapeNode(circleOfRadius: 2.0)
+                    splash.position = CGPoint(x: rx, y: ry)
+                    splash.fillColor = .clear
+                    splash.strokeColor = UIColor(red: 0.72, green: 0.90, blue: 1.0, alpha: 0.34)
+                    splash.lineWidth = 1.0
+                    rainSplashLayer.addChild(splash)
+                    splash.run(SKAction.sequence([
+                        SKAction.group([SKAction.scale(to: 5.5, duration: 0.38), SKAction.fadeOut(withDuration: 0.38)]),
+                        SKAction.removeFromParent()
+                    ]))
+                }
+            }
+            if ((engine?.currentAct ?? 1) >= 3 || (engine?.isFeverTime ?? false)) && (currentTime - lastLightningTime) >= 7.5 {
+                lastLightningTime = currentTime
+                hitStopFlashNode?.size = size
+                hitStopFlashNode?.position = CGPoint(x: size.width * 0.5, y: size.height * 0.5)
+                hitStopFlashNode?.color = UIColor(red: 0.78, green: 0.88, blue: 1.0, alpha: 1.0)
+                hitStopFlashNode?.removeAllActions()
+                hitStopFlashNode?.run(SKAction.sequence([
+                    SKAction.fadeAlpha(to: 0.11, duration: 0.04),
+                    SKAction.fadeAlpha(to: 0.01, duration: 0.06),
+                    SKAction.fadeAlpha(to: 0.08, duration: 0.04),
+                    SKAction.fadeAlpha(to: 0.0, duration: 0.24),
+                    SKAction.run { [weak self] in self?.hitStopFlashNode?.color = .white }
+                ]))
+            }
+        }
         // Animate drifting dawn mist ribbons & daytime cloud shadows
         let viewW = max(size.width, 1)
         for item in dawnFogNodes {
@@ -3215,7 +3493,11 @@ final class DioramaMapScene: SKScene {
         guard let touch = touches.first, let unitId = draggingUnitId, let engine, let unit = engine.unit(id: unitId) else { return }
         let loc = touch.location(in: self)
         let origin = scenePoint(normX: engine.unitPosition(unit).x, normY: engine.unitPosition(unit).y)
-        hoverTargetNodeId = nearestNode(to: loc, threshold: 36)
+        let nextHover = nearestNode(to: loc, threshold: 36)
+        if nextHover != hoverTargetNodeId {
+            hoverTargetNodeId = nextHover
+            onHoverNodeChanged?(nextHover)
+        }
         if let hId = hoverTargetNodeId, let hNode = engine.chapter.node(id: hId) {
             updateDragPreview(from: origin, to: scenePoint(normX: hNode.x, normY: hNode.y))
         } else {
@@ -3248,22 +3530,100 @@ final class DioramaMapScene: SKScene {
     }
 
     private func updateDragPreview(from: CGPoint, to: CGPoint) {
+        let isPolice = (engine?.playerRole ?? .police) == .police
+        let accent = isPolice
+            ? UIColor(red: 0.22, green: 0.74, blue: 0.97, alpha: 0.95)
+            : UIColor(red: 0.98, green: 0.80, blue: 0.08, alpha: 0.95)
+
         let path = CGMutablePath()
-        path.move(to: from)
-        path.addLine(to: to)
+        if let engine,
+           let unitId = draggingUnitId,
+           let unit = engine.unit(id: unitId),
+           let hId = hoverTargetNodeId {
+            let ids = engine.shortestPath(from: unit.currentNodeId, to: hId, for: unit.role, transport: unit.transport)
+            path.move(to: from)
+            if !ids.isEmpty {
+                for nid in ids {
+                    if let n = engine.chapter.node(id: nid) {
+                        path.addLine(to: scenePoint(normX: n.x, normY: n.y))
+                    }
+                }
+            } else {
+                path.addLine(to: to)
+            }
+        } else {
+            path.move(to: from)
+            path.addLine(to: to)
+        }
+
+        // Outer soft additive conduit glow
+        let glowLine = dragPathGlowNode ?? {
+            let g = SKShapeNode()
+            g.lineWidth = 9.0
+            g.lineCap = .round
+            g.lineJoin = .round
+            g.blendMode = .add
+            dragLayer.addChild(g)
+            dragPathGlowNode = g
+            return g
+        }()
+        glowLine.strokeColor = accent.withAlphaComponent(0.32)
+        glowLine.path = path
+        glowLine.isHidden = false
+
+        // Crisp flowing inner dashes
         let line = dragPreviewLine ?? {
             let s = SKShapeNode()
-            s.strokeColor = UIColor(red: 0.22, green: 0.74, blue: 0.97, alpha: 0.95)
-            s.lineWidth = 3.5
+            s.lineWidth = 3.2
+            s.lineCap = .round
+            s.lineJoin = .round
             dragLayer.addChild(s)
             dragPreviewLine = s
             return s
         }()
-        line.path = path.copy(dashingWithPhase: 0, lengths: [7, 5])
+        line.strokeColor = accent
+        line.path = path.copy(dashingWithPhase: CGFloat(-pulseTime * 42), lengths: [9, 6])
         line.isHidden = false
+
+        // Rotating 4-corner magnetic lock-on reticle on hovered node
+        if hoverTargetNodeId != nil {
+            let ret = dragReticleNode ?? {
+                let holder = SKNode()
+                let r: CGFloat = 20
+                let len: CGFloat = 6.5
+                let cornerPath = CGMutablePath()
+                for sx in [CGFloat(-1), CGFloat(1)] {
+                    for sy in [CGFloat(-1), CGFloat(1)] {
+                        cornerPath.move(to: CGPoint(x: sx * r, y: sy * (r - len)))
+                        cornerPath.addLine(to: CGPoint(x: sx * r, y: sy * r))
+                        cornerPath.addLine(to: CGPoint(x: sx * (r - len), y: sy * r))
+                    }
+                }
+                let shape = SKShapeNode(path: cornerPath)
+                shape.name = "reticleShape"
+                shape.lineWidth = 2.6
+                shape.lineCap = .round
+                shape.blendMode = .add
+                holder.addChild(shape)
+                dragLayer.addChild(holder)
+                dragReticleNode = holder
+                return holder
+            }()
+            ret.position = to
+            (ret.childNode(withName: "reticleShape") as? SKShapeNode)?.strokeColor = accent
+            ret.zRotation = CGFloat(pulseTime * 1.6)
+            ret.setScale(CGFloat(0.95 + 0.14 * sin(pulseTime * 9.0)))
+            ret.isHidden = false
+        } else {
+            dragReticleNode?.isHidden = true
+        }
     }
 
-    private func clearDragPreview() { dragPreviewLine?.isHidden = true }
+    private func clearDragPreview() {
+        dragPreviewLine?.isHidden = true
+        dragPathGlowNode?.isHidden = true
+        dragReticleNode?.isHidden = true
+    }
 
     private func nearestNode(to point: CGPoint, threshold: CGFloat) -> Int? {
         guard let engine else { return nil }

@@ -27,7 +27,7 @@ struct PaywallUnlockSheet: View {
                         NoirStampBadge(text: "일시불 영구 소유", color: NoirTheme.gold)
                     }
 
-                    Text("광고도, 소모성 결제도 없습니다.\n한 번의 구매로 대구편의 진실을 끝까지.")
+                    Text("광고도, 소모성 결제도 없습니다.\n한 번의 구매로 전국 4막 75챕터의 진실을 끝까지.")
                         .font(.system(size: 13.5, weight: .bold))
                         .foregroundStyle(NoirTheme.paperText)
                         .lineSpacing(3)
@@ -51,11 +51,11 @@ struct PaywallUnlockSheet: View {
                             }
                         }
 
-                        featureRow("CH.01 도둑(백동구) 진실 시점", icon: "theatermasks.fill", color: NoirTheme.amber)
-                        featureRow("CH.02~06 대구 전 구역 + 부산 영도 · 경주", icon: "map.fill", color: NoirTheme.sirenBlue)
-                        featureRow("3분 보물 레이드 & 금/은/동 메달", icon: "timer", color: NoirTheme.gold)
-                        featureRow("유물 6/6 수집 & Q 트루 엔딩", icon: "sparkles", color: NoirTheme.teal)
-                        featureRow("진실 복기 리플레이 & 공유 카드", icon: "camera.fill", color: NoirTheme.magentaClue)
+                        featureRow("전국 4막 · 18개 권역 · 75개 챕터 풀 캠페인", icon: "map.fill", color: NoirTheme.sirenBlue)
+                        featureRow("경찰(한태수) · 도둑(백동구) 양면 시점 & 19인 캐스트", icon: "theatermasks.fill", color: NoirTheme.amber)
+                        featureRow("전국 유물 23종 · 훈장 27종 · 명물 도장 75종 & 서울 트루 엔딩", icon: "sparkles", color: NoirTheme.teal)
+                        featureRow("3분 보물 습격전(레이드) & 금/은/동 메달", icon: "timer", color: NoirTheme.gold)
+                        featureRow("30초 진실 복기 리플레이 & 사건 보고서 공유 카드", icon: "camera.fill", color: NoirTheme.magentaClue)
 
                         if !vm.store.statusMessage.isEmpty {
                             Text(vm.store.statusMessage)

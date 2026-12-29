@@ -860,16 +860,16 @@ public enum CharacterSpeaker: String, Codable, Sendable, Equatable, CaseIterable
         case .myeongja: return "portrait_myeongja"
         case .culprit: return "portrait_culprit"
         case .narrator: return "portrait_q"
-        case .sora: return "portrait_haejin"
-        case .professor: return "portrait_culprit"
+        case .sora: return "portrait_sora"
+        case .professor: return "portrait_professor"
         case .taeo: return "portrait_taesu"
-        case .pilgu: return "portrait_donggu"
-        case .mincheol: return "portrait_culprit"
-        case .chaDaeri: return "portrait_taesik"
-        case .miran: return "portrait_myeongja"
-        case .bomi: return "portrait_q"
-        case .baeChairman: return "portrait_culprit"
-        case .chobora: return "portrait_haejin"
+        case .pilgu: return "portrait_pilgu"
+        case .mincheol: return "portrait_mincheol"
+        case .chaDaeri: return "portrait_cha_daeri"
+        case .miran: return "portrait_miran"
+        case .bomi: return "portrait_bomi"
+        case .baeChairman: return "portrait_bae_chairman"
+        case .chobora: return "portrait_chobora"
         }
     }
 
@@ -1175,6 +1175,7 @@ public struct CutsceneBeat: Codable, Sendable, Equatable, Identifiable {
     public let mood: CutsceneMood
     public let triggerBlackAndWhiteSlash: Bool
     public let cutsceneImageName: String?
+    public let portraitOverride: String?
 
     public init(
         id: String,
@@ -1182,7 +1183,8 @@ public struct CutsceneBeat: Codable, Sendable, Equatable, Identifiable {
         text: String,
         mood: CutsceneMood = .normal,
         triggerBlackAndWhiteSlash: Bool = false,
-        cutsceneImageName: String? = nil
+        cutsceneImageName: String? = nil,
+        portraitOverride: String? = nil
     ) {
         self.id = id
         self.speaker = speaker
@@ -1190,6 +1192,7 @@ public struct CutsceneBeat: Codable, Sendable, Equatable, Identifiable {
         self.mood = mood
         self.triggerBlackAndWhiteSlash = triggerBlackAndWhiteSlash
         self.cutsceneImageName = cutsceneImageName
+        self.portraitOverride = portraitOverride
     }
 }
 
@@ -1919,5 +1922,6 @@ public enum EngineEvent: Codable, Sendable, Equatable {
     case hotPursuitEnded(escaped: Bool)
     case disguiseSlipPast(officerId: Int, nodeId: Int)
     case mediatorQBroadcast(headline: String, detail: String)
+    case clutchSurgeTriggered(role: GameRole, headline: String, detail: String, point: NormPoint)
     case matchEnded(MatchOutcome)
 }

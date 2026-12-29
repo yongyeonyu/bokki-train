@@ -23,7 +23,7 @@ struct DramaCutsceneOverlay: View {
         if let beat = currentBeat {
             let isTwist = beat.triggerBlackAndWhiteSlash || beat.mood == .twist
             let speakerColor = NoirTheme.color(hex: beat.speaker.badgeColorHex)
-            let bustAsset = beat.speaker.portraitAssetName(for: beat.mood)
+            let bustAsset = beat.portraitOverride ?? beat.speaker.portraitAssetName(for: beat.mood)
             let visibleText = String(beat.text.prefix(max(0, revealedCount)))
 
             GeometryReader { geo in

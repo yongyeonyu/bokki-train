@@ -401,7 +401,7 @@ public enum ProvinceScenarios {
         twistLine: "증거 사진을 확대하자 선명하게 드러난 시계 각인 — '전역 D-1'!",
         winLine: "동해안 철의 도시에서 항만 감정 장부와 전역 시계의 연결을 확인했다.",
         loseLine: "구룡포 방파제 너머 파도 소리에 숨은 어선이 하객 명단째 사라졌다.",
-        cookieLine: "하객 명단 뒷장 메모: '배 회장 아들 결혼식 액자 감정 — 다음은 구미 공단'."
+        cookieLine: "VIP 명단 뒷장 메모: '배 회장 자선 경매 액자 감정 — 다음은 구미 공단'."
     ),
     policeOpening: [
         beat("gb_pohang_po1", .haejin, "한태수 씨, 엄마가 죽도시장 경매판 뒤에 액자 감정 장부를 숨겨 뒀대요.", .tense, img: "cutscene_gyeongju_hanok"),
@@ -409,7 +409,7 @@ public enum ProvinceScenarios {
         beat("gb_pohang_po3", .taesu, "필구랑은 군대 동기인데요? ……잠깐, 휠체어를 밀었다고요?", .tense, img: "cutscene_gyeongju_hanok")
     ],
     thiefOpening: [
-        beat("gb_pohang_to1", .myeongja, "배 회장 아들 결혼식 액자를 감정했던 날, 내 눈이 두 번 찍었다. 그 손목의 시계.", .tense, img: "cutscene_gyeongju_hanok"),
+        beat("gb_pohang_to1", .myeongja, "배 회장 자선 경매 액자를 감정했던 날, 내 눈이 두 번 찍었다. 그 손목의 시계.", .tense, img: "cutscene_gyeongju_hanok"),
         beat("gb_pohang_to2", .q, "영일만항 CCTV 스캔 주기에 맞춰 움직이세요. 15초마다 부두가 비어 있습니다.", .normal, img: "cutscene_gyeongju_hanok")
     ],
     policeTwist: [
@@ -522,7 +522,7 @@ public enum ProvinceScenarios {
         beat("gb_gumi_tw1", .myeongja, "위조 원장은 회수했다. 다음 접선지는 창원 부두, 배 회장이 직접 판을 깐다.", .tense)
     ],
     thiefLose: [
-        beat("gb_gumi_tl1", .haejin, "엄마, 이제 진짜 제 결혼식 준비하셔도 돼요. 이 사람 쓸 만해요.", .warm)
+        beat("gb_gumi_tl1", .haejin, "엄마, 이제 진짜 제 선택 존중해 주셔도 돼요. 이 사람, 끝까지 믿어도 돼요.", .warm)
     ],
     cookie: [
         beat("gb_gumi_ck1", .narrator, "장부 마지막 줄에 동그라미 쳐진 '강필구', 그리고 낯익은 한 줄 — '창원 · 배 회장님 휠체어 수리비 청구 건'.", .twist, slash: true, img: "cutscene_busan_bridge")
@@ -592,7 +592,7 @@ public enum ProvinceScenarios {
         twistLine: "창원광장 로터리 한복판에서 배 회장이 휠체어를 던지고 100미터 전력 질주를 시작했다!",
         winLine: "체포하자마자 배 회장이 수갑 영수증을 경비 처리해 달라고 요구했다.",
         loseLine: "창원터널을 빠져나간 배 회장이 불합격 문자를 보냈다 — '당사 재입사에 관심을…'",
-        cookieLine: "진해루에서 건진 초대장 뒷면 — 다음은 진해 결혼식 축의금 가방의 사나이, 강필구."
+        cookieLine: "진해루에서 건진 출입증 뒷면 — 다음은 진해 부두 비자금 가방의 사나이, 강필구."
     ),
     policeOpening: [
         beat("gn_changwon_po1", .narrator, "창원광장 CCTV. 휠체어에 앉아 있던 노인이 벌떡 일어나 금형 가방을 들고 뛰기 시작한다.", .tense, img: "cutscene_busan_bridge"),
@@ -626,7 +626,7 @@ public enum ProvinceScenarios {
         beat("gn_changwon_tl1", .taesu, "사장님, 밀린 퇴직금은 조사실 커피 값으로 퉁치진 않겠습니다.", .warm)
     ],
     cookie: [
-        beat("gn_changwon_ck1", .baeChairman, "금형 상자 밑에서 떨어진 초대장 하나 — '진해 결혼식 축의금 담당 · 강필구'. 걔 내 휠체어 밀던 놈 아니냐?", .twist, slash: true, img: "cutscene_yeosu_nightsea")
+        beat("gn_changwon_ck1", .baeChairman, "금형 상자 밑에서 떨어진 출입증 하나 — '진해 부두 비자금 수송 · 강필구'. 걔 내 휠체어 밀던 놈 아니냐?", .twist, slash: true, img: "cutscene_yeosu_nightsea")
     ])
 
     public static let gnJinju: ChapterDefinition = withCutscenes(MetroScenarios.makeChapter(
@@ -680,20 +680,20 @@ public enum ProvinceScenarios {
         relicSpot: (3, "촉석루 암호등 조각", "남강 물빛이 가장 짙은 촉석루 기둥 아래 묶인 등불 하나."),
         spotA: (4, "비빔밥집 보관함", "중앙시장 놋그릇 가게 벽장 속에 감춘 항로 수첩."),
         spotB: (11, "선학산 야경 메모", "유등 행렬을 한눈에 비추는 전망대 난간의 붉은 실."),
-        openingPolice: "진해 결혼식 축의금 가방을 들고 뛴 헬멧남! '야, 너 몇 월 군번이야?' 한마디에 관등성명이 터졌다!",
-        openingThief: "태수 결혼식인 줄 모르고 훔쳤다가 동기들 이름 보고 양심 찔려 내 돈 30만 원 더 넣었다!",
-        twistLine: "피해 신고액보다 회수된 축의금이 30만 원 더 많아 형사들이 수사를 처음부터 다시 한다!",
+        openingPolice: "진해 부두 비자금 가방을 들고 뛴 헬멧남! '야, 너 몇 월 군번이야?' 한마디에 관등성명이 터졌다!",
+        openingThief: "태수가 쫓는 사건인 줄 모르고 빼돌렸다가 동기 이름 보고 양심 찔려 내 비상금 30만 원까지 더 채워 넣었다!",
+        twistLine: "피해 신고액보다 회수된 비자금 가방이 30만 원 더 많아 형사들이 수사를 처음부터 다시 한다!",
         winLine: "강필구가 수갑 찬 채 단체 사진에 섰다. 옆에서 태수가 어이없어 웃었다.",
-        loseLine: "필구가 유등 물결 사이로 사라지며 외쳤다 — '결혼 축하한다, 동기야!'",
+        loseLine: "필구가 유등 물결 사이로 사라지며 외쳤다 — '빚 다 갚았다, 동기야!'",
         cookieLine: "진주성 등불 심지에 적힌 다음 접선지 — '통영항 · 보조 사회자 오민철'."
     ),
     policeOpening: [
-        beat("gn_jinju_po1", .narrator, "진해 결혼식에서 사라진 축의금 가방. 헬멧남이 남강 유등 행렬 속으로 뛴다.", .tense, img: "cutscene_yeosu_nightsea"),
+        beat("gn_jinju_po1", .narrator, "진해 부두에서 사라진 비자금 가방. 헬멧남이 남강 유등 행렬 속으로 뛴다.", .tense, img: "cutscene_yeosu_nightsea"),
         beat("gn_jinju_po2", .taesu, "무전 키고! 야, 너 몇 월 군번이야?!", .tense, img: "cutscene_yeosu_nightsea"),
         beat("gn_jinju_po3", .pilgu, "충성! ○○년 5월 군번 강필구입니다! ……아 망했다, 반사적으로 튀어나왔네!", .twist, slash: true, img: "cutscene_yeosu_nightsea")
     ],
     thiefOpening: [
-        beat("gn_jinju_to1", .pilgu, "내 전문이 결혼식 축의금이지, 동기 결혼식은 아니라고! 봉투 열었다가 죄책감 폭발해서 내 30만 원까지 쑤셔 넣었다.", .tense, img: "cutscene_yeosu_nightsea"),
+        beat("gn_jinju_to1", .pilgu, "내 전문이 비자금 빼돌리기지, 동기 등치는 게 아니라고! 장부 열었다가 죄책감 폭발해서 내 30만 원까지 쑤셔 넣었다.", .tense, img: "cutscene_yeosu_nightsea"),
         beat("gn_jinju_to2", .pilgu, "태수야, 나 오늘도 니 대신 뛰고 있다!", .warm, img: "cutscene_yeosu_nightsea")
     ],
     policeTwist: [
@@ -711,10 +711,10 @@ public enum ProvinceScenarios {
         beat("gn_jinju_pl1", .narrator, "꺼져 가는 유등 사이로 필구의 보트가 멀어졌다. 가방엔 '신랑 측 전우 일동 300,000원' 메모만 남았다.", .tense)
     ],
     thiefWin: [
-        beat("gn_jinju_tw1", .pilgu, "축의금 더 넣고 쫓기는 놈은 전국에 나뿐일 거다. 잘 살아라, 태수야!", .warm)
+        beat("gn_jinju_tw1", .pilgu, "비자금에 내 돈 더 넣고 쫓기는 놈은 전국에 나뿐일 거다. 살아남아라, 태수야!", .warm)
     ],
     thiefLose: [
-        beat("gn_jinju_tl1", .haejin, "필구 씨, 밥은 먹고 도망치세요. 신부 측 식권 한 장 남겨 놨어요.", .warm)
+        beat("gn_jinju_tl1", .haejin, "필구 씨, 이건 챙겨서 빠지세요. 도주용 선박 승선권 한 장 남겨 놨어요.", .warm)
     ],
     cookie: [
         beat("gn_jinju_ck1", .pilgu, "배 회장 수행기사 시절 명자 어머님께 받은 시계를 내려놓자, 축의대 옆 보조 사회자가 마이크를 두 번 친다. — '아아, 한태수의 편지를…'", .twist, slash: true, img: "cutscene_yeosu_nightsea")
@@ -788,7 +788,7 @@ public enum ProvinceScenarios {
         beat("gn_tongyeong_to2", .q, "중앙시장·동피랑 관광객 인파가 골목을 늦추고 목격 제보가 잦아집니다.", .normal, img: "cutscene_yeosu_nightsea")
     ],
     policeTwist: [
-        beat("gn_tongyeong_pt1", .haejin, "잠깐, 폐백실 구석에 두 번째 카메라가 돌고 있었어요. 손가락을 세 번 접었는데…… 안 꺼졌어요.", .twist, slash: true, img: "cutscene_yeosu_nightsea"),
+        beat("gn_tongyeong_pt1", .haejin, "잠깐, 접선소 구석에 두 번째 카메라가 돌고 있었어요. 손가락을 세 번 접었는데…… 안 꺼졌어요.", .twist, slash: true, img: "cutscene_yeosu_nightsea"),
         beat("gn_tongyeong_pt2", .mincheol, "토끼 귀 붙은 이 보조 카메라는 내 밥줄이라고! 안 놔!", .tense, img: "cutscene_yeosu_nightsea")
     ],
     thiefTwist: [
@@ -863,11 +863,11 @@ public enum ProvinceScenarios {
         spotA: (7, "멍게비빔밥 전표", "옥포 시장 새벽 경매대에서 건넨 선적 번호표."),
         spotB: (11, "해금강 등대 쪽지", "전남 여수 밤바다 구항으로 향하는 다음 바다의 초대장."),
         openingPolice: "진해·창원 길이 막히자 신혼여행 차가 유일한 픽업 차량이 됐다! 필구랑 배 회장, 오늘 둘 다 잡는다!",
-        openingThief: "휠체어에서 뛰어내린 배 회장과 축의금 더 넣은 필구. 신혼여행 차에 깡통 달고 거가대교로 밟는다!",
+        openingThief: "휠체어에서 뛰어내린 배 회장과 비상금 더 채워 넣은 필구. 위장 번호판 달고 거가대교로 밟는다!",
         twistLine: "거가대교 위에서 깡통 소리가 요란하게 울리고, 배 회장이 수갑 경비 처리를 요구하며 내달렸다!",
         winLine: "필구는 수갑 찬 채 단체 사진에 섰고, 배 회장은 수갑을 경비 처리했다.",
         loseLine: "신혼여행 차 뒤의 깡통 소리만 멀어졌다. 윤해진은 혼자 공항버스를 탔다.",
-        cookieLine: "유등 암호등 모스 부호 해석: '여수 밤바다 — 자전거 모임 거북이 번개 출동'."
+        cookieLine: "유등 암호등 모스 부호 해석: '여수 밤바다 — 야간 해상 추적망 거북이 출동'."
     ),
     policeOpening: [
         beat("gn_geoje_po1", .narrator, "경남 피날레. 진해·창원 도로가 통제되자 신혼여행 차가 유일한 도주 차량이 됐다.", .tense, img: "cutscene_yeosu_nightsea"),
@@ -876,7 +876,7 @@ public enum ProvinceScenarios {
     ],
     thiefOpening: [
         beat("gn_geoje_to1", .pilgu, "사장님, 왜 신혼여행 차 뒤에 깡통이 스무 개나 매달려 있습니까?!", .tense, img: "cutscene_yeosu_nightsea"),
-        beat("gn_geoje_to2", .baeChairman, "그래야 결혼식 분위기 나지! 밟아, 강 기사! 오늘 수갑은 경비 처리 안 한다!", .normal, img: "cutscene_yeosu_nightsea")
+        beat("gn_geoje_to2", .baeChairman, "그래야 이 판이 진짜 재밌지! 밟아, 강 기사! 오늘 수갑은 경비 처리 안 한다!", .normal, img: "cutscene_yeosu_nightsea")
     ],
     policeTwist: [
         beat("gn_geoje_pt1", .q, "거가대교와 거제대교 양쪽에서 수송차 비상등이 동시에 번쩍였습니다!", .twist, slash: true, img: "cutscene_yeosu_nightsea"),
@@ -900,7 +900,7 @@ public enum ProvinceScenarios {
         beat("gn_geoje_tl1", .taesu, "전역 D-1 시계랑 수갑 둘 다 확보했다. 이제 서쪽 남해로 간다.", .warm)
     ],
     cookie: [
-        beat("gn_geoje_ck1", .narrator, "암호등 모스 부호 해석: '전남 여수 밤바다 — 새벽 자전거 모임 거북이, 초보라살살 개인 최고 기록 갱신'.", .twist, slash: true, img: "cutscene_yeosu_nightsea")
+        beat("gn_geoje_ck1", .narrator, "암호등 모스 부호 해석: '전남 여수 밤바다 — 야간 해상 추적망 거북이, 초보라살살 개인 최고 기록 갱신'.", .twist, slash: true, img: "cutscene_yeosu_nightsea")
     ])
 
     public static let gyeongnamChapters: [ChapterDefinition] = [
@@ -963,7 +963,7 @@ public enum ProvinceScenarios {
         relicSpot: (4, "포차 항해 쪽지", "낭만포차 뒷골목 빗물 배수관 아래 비닐로 밀봉된 구항 출항 기록."),
         spotA: (2, "거북선 모형 단서", "이순신광장 조형물 뒷면에 적힌 세 자리 해상 주파수."),
         spotB: (11, "향일암 새벽 메모", "남해 수평선 너머로 번진 첫 햇살과 숨겨 둔 열쇠."),
-        openingPolice: "보석 전시장 강도 직후 자전거 모임 '거북이' 앱에 뜬 '초보라살살'의 개인 최고 기록!",
+        openingPolice: "보석 전시장 강도 직후 야간 해상 추적망 '거북이'에 뜬 '초보라살살'의 이동 기록!",
         openingThief: "맨날 자전거가 무겁다더니? 그날그날 금 시세에 따라 좀 달라요.",
         twistLine: "출발지 보석 전시장, 도착지 픽업 차량 옆! 언덕에서 태수가 등을 밀어 주던 그 회원이다!",
         winLine: "밤바다 해무를 뚫고 '초보라살살'의 페달 흔적을 붙잡았다.",
@@ -971,7 +971,7 @@ public enum ProvinceScenarios {
         cookieLine: "헬멧 안쪽 명패 — '배 회장님 차녀 · 후계자 시험 수험생'."
     ),
     policeOpening: [
-        beat("jn_yeosu_po1", .narrator, "여수 보석 전시장 도난 직후. 한태수의 새벽 자전거 모임 '거북이' 앱이 울렸다.", .tense, img: "cutscene_yeosu_nightsea"),
+        beat("jn_yeosu_po1", .narrator, "여수 보석 전시장 도난 직후. 한태수의 야간 해상 추적망 '거북이' 경보가 울렸다.", .tense, img: "cutscene_yeosu_nightsea"),
         beat("jn_yeosu_po2", .q, "알림: '초보라살살' 회원님이 개인 최고 기록(PR)을 달성했습니다! 출발지 전시장 → 도착지 픽업 차량 옆.", .twist, slash: true, img: "cutscene_yeosu_nightsea"),
         beat("jn_yeosu_po3", .taesu, "해무 속에서 내 뒤를 캐던 게 바로 배수진이었나! 오늘 항구 출구 전부 막는다!", .tense, img: "cutscene_yeosu_nightsea")
     ],
@@ -1375,7 +1375,7 @@ public enum ProvinceScenarios {
         beat("jb_jeonju_tl1", .taesu, "증거 테이프는 지켰다. 하지만 군산에 숨겨 둔 진짜 원본, 끝까지 파헤친다.", .tense)
     ],
     cookie: [
-        beat("jb_jeonju_ck1", .narrator, "바뀐 성장 동영상이 군산 철길마을로 넘어갔다. 거기에 중학교 방송실의 진짜 가해자가 찍혀 있었다.", .twist, slash: true, img: "cutscene_suwon_hwaseong")
+        beat("jb_jeonju_ck1", .narrator, "바뀐 증거 테이프가 군산 철길마을로 넘어갔다. 거기에 중학교 방송실의 진짜 가해자가 찍혀 있었다.", .twist, slash: true, img: "cutscene_suwon_hwaseong")
     ])
 
     public static let jbGunsan: ChapterDefinition = withCutscenes(MetroScenarios.makeChapter(
@@ -1429,12 +1429,12 @@ public enum ProvinceScenarios {
         relicSpot: (2, "철길 침목 밀봉함", "녹슨 철길 침목 사이에 감춰진 1990년대 공증 인장."),
         spotA: (4, "짬뽕집 번호표", "매운 불향이 퍼지는 계산대 아래 숨겨 둔 화물표."),
         spotB: (11, "사진관 현상 봉투", "흑백 필름 속에 남은 익산역 환승 플랫폼의 흔적."),
-        openingPolice: "바뀐 성장 동영상에서 밝혀진 원조 가해자! 중학교 때 민철의 편지를 먼저 읽은 건 태수였다!",
+        openingPolice: "바뀐 증거 테이프에서 밝혀진 원조 가해자! 중학교 때 민철의 편지를 먼저 읽은 건 태수였다!",
         openingThief: "내가 네한테 당한 게 얼만데! 그 빚, 오늘 원본 테이프 한 개로 전부 정산한다!",
-        twistLine: "성장 동영상 엔딩 크레딧에 스쳐 지나간 두 줄 — '아역 나미란 · 촬영 구○희'!",
+        twistLine: "증거 테이프 엔딩 크레딧에 스쳐 지나간 두 줄 — '아역 나미란 · 촬영 구○희'!",
         winLine: "시간이 멈춘 군산 철길에서 공증 인장과 진짜 엔딩 크레딧을 확보했다.",
         loseLine: "새만금 방조제 끝없는 직선 도로 너머로 민철의 그림자가 멀어졌다.",
-        cookieLine: "현상 봉투 뒷면 메모: '익산역 — 경품 자전거 협찬자가 기다린다'."
+        cookieLine: "현상 봉투 뒷면 메모: '익산역 — 익명의 자금 지원책이 기다린다'."
     ),
     policeOpening: [
         beat("jb_gunsan_po1", .narrator, "군산 초원사진관 앞. 바꿔치기된 원본 테이프가 잡음 속에서 재생된다.", .tense, img: "cutscene_suwon_hwaseong"),
@@ -1528,8 +1528,8 @@ public enum ProvinceScenarios {
         cookieLine: "한지 밀서에 나타난 다음 좌표 — '충북 청주 물류회사 · 차 대리'."
     ),
     policeOpening: [
-        beat("jb_iksan_po1", .sora, "경품 자전거 협찬? 아빠가 시켜서 온 거예요. ……어, 저거 왜 타고 도망가요?", .normal, img: "cutscene_suwon_hwaseong"),
-        beat("jb_iksan_po2", .taesu, "저 지퍼 목까지 올린 분, 여수 자전거 모임 '초보라살살' 아니야?! 민철아, 거기 서!", .twist, slash: true, img: "cutscene_suwon_hwaseong"),
+        beat("jb_iksan_po1", .sora, "운송 자금 지원책? 아빠가 시켜서 온 거예요. ……어, 저 화물차 왜 타고 도망가요?", .normal, img: "cutscene_suwon_hwaseong"),
+        beat("jb_iksan_po2", .taesu, "저 지퍼 목까지 올린 분, 여수 해상 추적망 '초보라살살' 아니야?! 민철아, 거기 서!", .twist, slash: true, img: "cutscene_suwon_hwaseong"),
         beat("jb_iksan_po3", .mincheol, "나 잡으면 원본 테이프랑 한지 밀서 둘 다 넘긴다! 쫓아와 봐라!", .tense, img: "cutscene_suwon_hwaseong")
     ],
     thiefOpening: [
@@ -2747,7 +2747,7 @@ public enum ProvinceScenarios {
         twistLine: "해진의 한마디 — '당신이 어디 있는지는 알아. 우리가 언제 못 만났는지 당신만 몰라.'",
         winLine: "사건은 해결돼 가는데, 두 사람 사이의 시간은 되돌릴 수 없었다.",
         loseLine: "신분당선 급행열차가 닫히며 해진의 손에서 얇은 서류 봉투가 스쳤다.",
-        cookieLine: "고양시 식탁 위에 놓인 봉투 — 3년 치 결혼기념일 식당 예약권과 이혼 서류."
+        cookieLine: "고양시 안가 탁자 위에 놓인 봉투 — 3년 치 비밀 접선 암호표와 결별 각서."
     ),
     policeOpening: [
         beat("gg_seongnam_po1", .taesu, "잡았다! 익명의 협박문 마지막에 '혼자 오세요♡' 찍혀 있었어! 말버릇 때문에 들킨 거지!", .warm, img: "cutscene_suwon_hwaseong"),
@@ -2779,7 +2779,7 @@ public enum ProvinceScenarios {
         beat("gg_seongnam_tl1", .haejin, "집에 와요. 식탁 위에 꺼내 둔 게 있어요.", .tense)
     ],
     cookie: [
-        beat("gg_seongnam_ck1", .narrator, "식탁 위엔 날짜만 세 번 고쳐 쓴 결혼기념일 식당 예약권과, 하얀 서류 봉투 하나가 놓여 있었다.", .twist, slash: true, img: "cutscene_suwon_hwaseong")
+        beat("gg_seongnam_ck1", .narrator, "탁자 위엔 날짜만 세 번 고쳐 쓴 비밀 접선 암호표와, 하얀 서류 봉투 하나가 놓여 있었다.", .twist, slash: true, img: "cutscene_suwon_hwaseong")
     ])
 
     public static let ggGoyang: ChapterDefinition = withCutscenes(MetroScenarios.makeChapter(
@@ -2833,7 +2833,7 @@ public enum ProvinceScenarios {
         relicSpot: (2, "호수공원 잠수함 표식", "달맞이섬 나무 다리 밑 방수 주머니 속의 북부 도로 지도."),
         spotA: (5, "열무국수집 전표", "라페스타 야간 골목 테이블 아래 붙어 있던 메모."),
         spotB: (11, "행주산성 강변 쪽지", "한강 건너 용인과 파주로 뻗어 나가는 마지막 연결선."),
-        openingPolice: "3년 치 결혼기념일 예약권 옆에 놓인 이혼 서류. '나 바람 안 피웠다니까.'",
+        openingPolice: "3년 치 비밀 접선 암호표 옆에 놓인 결별 각서. '나 배신 안 했다니까.'",
         openingThief: "'알아. 차라리 그랬으면 당신이 쉬는 날이 하루는 있었다는 거잖아.'",
         twistLine: "일산호수공원의 분수가 멈췄다. 세 번의 잠복과 세 번의 빈 식탁, 그게 이혼의 이유였다.",
         winLine: "북부 도로는 봉쇄했지만, 식탁 위의 이혼 서류는 접히지 않았다.",
@@ -2841,7 +2841,7 @@ public enum ProvinceScenarios {
         cookieLine: "서류 옆에 꽂힌 중고거래 사진 한 장 — 손잡이에 토끼 귀가 붙은 캠코더."
     ),
     policeOpening: [
-        beat("gg_goyang_po1", .narrator, "일산호수공원의 밤비. 3년 동안 날짜만 바꿔 쓴 결혼기념일 예약권과 이혼 서류가 나란히 놓였다.", .tense, img: "cutscene_suwon_hwaseong"),
+        beat("gg_goyang_po1", .narrator, "일산호수공원의 밤비. 3년 동안 날짜만 바꿔 쓴 비밀 접선 암호표와 결별 각서가 나란히 놓였다.", .tense, img: "cutscene_suwon_hwaseong"),
         beat("gg_goyang_po2", .taesu, "나 바람 안 피웠다니까.", .tense, img: "cutscene_suwon_hwaseong"),
         beat("gg_goyang_po3", .haejin, "알아. 차라리 그랬으면 당신이 쉬는 날이 하루는 있었다는 거잖아.", .twist, slash: true, img: "cutscene_suwon_hwaseong")
     ],
@@ -2942,14 +2942,14 @@ public enum ProvinceScenarios {
     ],
     policeTwist: [
         beat("gg_yongin_pt1", .narrator, "이혼 서류를 건넨 해진이 아무도 안 볼 때, 토끼 귀 캠코더 사진 한 장만 자기 휴대폰으로 몰래 보냈다.", .twist, slash: true, img: "cutscene_suwon_hwaseong"),
-        beat("gg_yongin_pt2", .haejin, "(작게) ……결혼식 날 그 계약서, 아직 버리지 말아야겠어.", .normal, img: "cutscene_suwon_hwaseong")
+        beat("gg_yongin_pt2", .haejin, "(작게) ……그날 그 비밀 각서, 아직 버리지 말아야겠어.", .normal, img: "cutscene_suwon_hwaseong")
     ],
     thiefTwist: [
         beat("gg_yongin_tt1", .miran, "비상등 켜진 빈 차들 사이로 빠져나갑니다! 테이프 원본은 꼭 지킬 거예요!", .twist, slash: true, img: "cutscene_suwon_hwaseong")
     ],
     policeWin: [
         beat("gg_yongin_pw1", .taesu, "파주 통행증 확보! 나미란 씨, 그 테이프 안에 대체 뭐가 찍혀 있습니까?", .tense),
-        beat("gg_yongin_pw2", .miran, "형사님 어린 시절이요. 그리고 두 분 결혼식에서 지워진 장면이요.", .warm)
+        beat("gg_yongin_pw2", .miran, "형사님 어린 시절이요. 그리고 두 분 옛 기록에서 지워진 장면이요.", .warm)
     ],
     policeLose: [
         beat("gg_yongin_pl1", .narrator, "죽전휴게소 불빛 뒤로 돌아 들어간 검은 차량이 토끼 귀 캠코더를 싣고 안개 속에 사라졌다.", .tense)
@@ -3015,7 +3015,7 @@ public enum ProvinceScenarios {
         relicSpot: (2, "수원화성 비밀도면", "임진각 바람개비 언덕 아래, 강철 통에 봉인된 수도권 최종 청사진."),
         spotA: (3, "출판도시 책갈피", "수만 권의 책 사이에 끼워 둔 제주행 항공권 사본."),
         spotB: (11, "오두산 전망대 메모", "최남단 섬, 현무암 나침반이 기다리는 마지막 바다의 이름."),
-        openingPolice: "수원·성남·고양·용인을 뚫고 마침내 파주 임진각이다. 오늘 이 사건과 결혼, 둘 다 마침표를 찍는다.",
+        openingPolice: "수원·성남·고양·용인을 뚫고 마침내 파주 임진각이다. 오늘 이 사건과 긴 밤, 둘 다 마침표를 찍는다.",
         openingThief: "바람개비가 미친 듯이 돈다. 잡히면 '잡혔어요♡', 도망치면 '먼저 갈게요♡'!",
         twistLine: "자유의 다리 앞에서 한태수가 결국 이혼 서류에 서명했다 — 그리고 두 사람의 휴대폰이 동시에 울렸다!",
         winLine: "'잡혔어요♡' — 수도권 비밀도면은 되찾았지만, 이혼 서류엔 서명이 남았다.",
@@ -3130,7 +3130,7 @@ public enum ProvinceScenarios {
         beat("jj_jejusi_po3", .haejin, "어머, 누구세요? 죄송한데 저 기억을 잃었어요.", .normal, img: "cutscene_jeju_basalt")
     ],
     thiefOpening: [
-        beat("jj_jejusi_to1", .haejin, "기억상실 연기 완벽하지? 이 왕관 안쪽에 결혼식 때 잃어버린 내 반지가 박혀 있다고!", .tense, img: "cutscene_jeju_basalt"),
+        beat("jj_jejusi_to1", .haejin, "기억상실 연기 완벽하지? 이 왕관 안쪽에 그날 잃어버린 내 옛 증표 반지가 박혀 있다고!", .tense, img: "cutscene_jeju_basalt"),
         beat("jj_jejusi_to2", .q, "거센 제주 해풍과 야간 안개로 CCTV 제보가 3분 지연됩니다.", .normal, img: "cutscene_jeju_basalt")
     ],
     policeTwist: [
@@ -3143,7 +3143,7 @@ public enum ProvinceScenarios {
     ],
     policeWin: [
         beat("jj_jejusi_pw1", .taesu, "우리가 어쩌다 이래 됐노?", .warm),
-        beat("jj_jejusi_pw2", .haejin, "결혼기념일 세 번 다 놓친 게 누구더라. 서귀포까지 잘 따라와 봐.", .warm)
+        beat("jj_jejusi_pw2", .haejin, "접선 약속 세 번 다 놓친 게 누구더라. 서귀포까지 잘 따라와 봐.", .warm)
     ],
     policeLose: [
         beat("jj_jejusi_pl1", .narrator, "애월 해안도로 검은 파도 너머로 왕관 쓴 전 부인이 콧노래를 부르며 멀어졌다. 양육비 독촉 문자만 한 통 도착했다.", .tense)
@@ -3155,7 +3155,7 @@ public enum ProvinceScenarios {
         beat("jj_jejusi_tl1", .taesu, "왕관 당장 벗지 마라. 그 안쪽에 뭐 박혀 있는지 나도 봤으니까.", .warm)
     ],
     cookie: [
-        beat("jj_jejusi_ck1", .narrator, "왕관 안쪽에서 반짝인 것은 결혼식 때 잃어버린 반지, 그리고 아주 작은 세공 각인 — '明'.", .twist, slash: true, img: "cutscene_jeju_basalt")
+        beat("jj_jejusi_ck1", .narrator, "왕관 안쪽에서 반짝인 것은 그날 잃어버린 증표 반지, 그리고 아주 작은 세공 각인 — '明'.", .twist, slash: true, img: "cutscene_jeju_basalt")
     ])
 
     public static let jjSeogwipo: ChapterDefinition = withCutscenes(MetroScenarios.makeChapter(
@@ -3209,16 +3209,16 @@ public enum ProvinceScenarios {
         relicSpot: (2, "천지연 바늘 케이스", "물보라에 젖은 현무암 계단 뒤, 나침반의 진짜 자성 바늘."),
         spotA: (3, "한라봉 상자 쪽지", "올레시장 노란 귤 상자 밑에 감춰진 일출봉 시각표."),
         spotB: (11, "송악산 바람 메모", "마라도가 보이는 절벽 끝에서 적은 마지막 만남의 시간."),
-        openingPolice: "왕관 안쪽의 결혼반지와 세공 각인 '明'! 해진의 엄마 명자가 만든 작품이었다!",
+        openingPolice: "왕관 안쪽의 증표 반지와 세공 각인 '明'! 해진의 엄마 명자가 만든 작품이었다!",
         openingThief: "'이혼해도 한 번은 같이 여행 가겠지.' 장모님과 손녀 봄이의 완벽한 공조였다!",
         twistLine: "해진이 왕관을 통째로 들고 나온 이유 — 그 반지, 아직도 못 잊었기 때문이다.",
-        winLine: "천지연 물보라 속에서 두 사람은 잃어버린 결혼반지와 명자의 속내를 마주했다.",
+        winLine: "천지연 물보라 속에서 두 사람은 잃어버린 증표 반지와 명자의 속내를 마주했다.",
         loseLine: "쇠소깍 에메랄드 물빛 너머로 해진의 발소리가 성산일출봉으로 향했다.",
         cookieLine: "명자의 음성 메시지: '봄이야, 둘이 같이 오긴 왔냐?'"
     ),
     policeOpening: [
-        beat("jj_seogwipo_po1", .narrator, "서귀포 천지연폭포. 왕관 안쪽 결혼반지 옆에 새겨진 한 글자 — '明'.", .tense, img: "cutscene_jeju_basalt"),
-        beat("jj_seogwipo_po2", .taesu, "明…… 장모님 명자 어머님 각인?! 분실된 결혼반지를 왕관에 끼워 두신 거야?", .twist, slash: true, img: "cutscene_jeju_basalt"),
+        beat("jj_seogwipo_po1", .narrator, "서귀포 천지연폭포. 왕관 안쪽 증표 반지 옆에 새겨진 한 글자 — '明'.", .tense, img: "cutscene_jeju_basalt"),
+        beat("jj_seogwipo_po2", .taesu, "明…… 명자 여사님 각인?! 분실된 증표 반지를 왕관에 끼워 두신 거야?", .twist, slash: true, img: "cutscene_jeju_basalt"),
         beat("jj_seogwipo_po3", .myeongja, "(음성 메모) 이혼해도 한 번은 같이 여행 가겠지. 애미가 머리 좀 썼다, 사위야.", .warm, img: "cutscene_gyeongju_hanok")
     ],
     thiefOpening: [

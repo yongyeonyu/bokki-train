@@ -1,7 +1,7 @@
 import SwiftUI
 import GagaCore
 
-/// Silver Bird 8-Relic Collector Vault + 12 Medals & 8 Regional Food Stamps gallery.
+/// Silver Bird 23-Relic Collector Vault + 27 Medals & 75 Regional Stamps gallery.
 struct TreasureVaultView: View {
     @ObservedObject var vm: GameViewModel
     @State private var selectedTab: Int = 0
@@ -129,15 +129,18 @@ struct TreasureVaultView: View {
 
                 HStack(spacing: 10) {
                     Image(systemName: "sparkles").foregroundStyle(NoirTheme.gold)
-                    Text(collected >= 6 ? "대구 진실 에필로그 해금! (전국 유물 \(collected)/\(NationalScenarios.allRelics.count))" : "대구 진실 에필로그까지 남은 유물 \(6 - collected)개")
+                    Text(collected >= 6 ? "트루 엔딩 해금! 전국 4막 유물 정복 \(collected)/\(NationalScenarios.allRelics.count)" : "1막 진실 에필로그까지 남은 유물 \(6 - collected)개 (전국 \(collected)/\(NationalScenarios.allRelics.count))")
                         .font(.system(size: 11.5, weight: .bold))
                         .foregroundStyle(NoirTheme.paperText)
                     GeometryReader { bar in
+                        let ratio: CGFloat = collected >= 6
+                            ? min(1.0, CGFloat(collected) / CGFloat(max(1, NationalScenarios.allRelics.count)))
+                            : min(1.0, CGFloat(collected) / 6.0)
                         ZStack(alignment: .leading) {
                             Capsule().fill(Color.white.opacity(0.12))
                             Capsule()
                                 .fill(LinearGradient(colors: [NoirTheme.teal, NoirTheme.gold], startPoint: .leading, endPoint: .trailing))
-                                .frame(width: bar.size.width * min(1.0, CGFloat(collected) / 6.0))
+                                .frame(width: bar.size.width * ratio)
                         }
                     }
                     .frame(height: 8)
@@ -301,7 +304,7 @@ struct TreasureVaultView: View {
                 }
 
                 // 18-Region Dual-Perspective Episode Dossiers
-                Text("전국 18부작 양면 시점 사건 기록 (형사 한태수 vs 도둑의 사연)")
+                Text("전국 4막 18부작 양면 시점 사건 기록 (형사 한태수 vs 도둑의 사연)")
                     .font(.system(size: 14, weight: .black))
                     .foregroundStyle(NoirTheme.gold)
 
@@ -309,6 +312,8 @@ struct TreasureVaultView: View {
                     ForEach(StoryCatalog.allEpisodeDossiers) { dossier in
                         let cleared = isProvinceCleared(dossier.provinceId)
                         let provKo = StoryCatalog.provinceDisplayName(for: dossier.provinceId)
+                        let act = StoryCatalog.storyAct(for: dossier.provinceId)
+                        let actColor = NoirTheme.color(hex: act.colorHex)
                         VStack(alignment: .leading, spacing: 6) {
                             HStack(spacing: 8) {
                                 Image(cleared ? dossier.suspectSpeaker.portraitAssetName : "portrait_q")
@@ -319,9 +324,18 @@ struct TreasureVaultView: View {
                                     .overlay(Circle().strokeBorder(cleared ? NoirTheme.color(hex: dossier.suspectSpeaker.badgeColorHex) : NoirTheme.mutedText.opacity(0.6), lineWidth: 1.5))
                                     .saturation(cleared ? 1.0 : 0.2)
                                 VStack(alignment: .leading, spacing: 1) {
-                                    Text("\(dossier.episodeCode) · \(cleared ? dossier.suspectName : "???")")
-                                        .font(.system(size: 9.5, weight: .heavy, design: .monospaced))
-                                        .foregroundStyle(cleared ? NoirTheme.amber : NoirTheme.mutedText)
+                                    HStack(spacing: 4) {
+                                        Text(act.shortTitle)
+                                            .font(.system(size: 8.5, weight: .black))
+                                            .foregroundStyle(actColor)
+                                            .padding(.horizontal, 5)
+                                            .padding(.vertical, 1.5)
+                                            .background(Capsule().fill(actColor.opacity(0.18)))
+                                        Text("\(dossier.episodeCode) · \(cleared ? dossier.suspectName : "???")")
+                                            .font(.system(size: 9.5, weight: .heavy, design: .monospaced))
+                                            .foregroundStyle(cleared ? NoirTheme.amber : NoirTheme.mutedText)
+                                            .lineLimit(1)
+                                    }
                                     Text(dossier.title)
                                         .font(.system(size: 11.5, weight: .black))
                                         .foregroundStyle(.white)
