@@ -68,6 +68,16 @@ struct TitleHomeView: View {
                             let alpha = 0.08 + Double(i % 3) * 0.05
                             ctx.stroke(p, with: .color(Color(red: 0.72, green: 0.86, blue: 1.0).opacity(alpha)), lineWidth: 1.1)
                         }
+                        // Floating K-Noir city bokeh embers (gold & cyan)
+                        for j in 0..<18 {
+                            let phase = Double(j) * 2.13
+                            let bx = ((Double(j) * 89.0 + sin(t * 0.35 + phase) * 26.0)).truncatingRemainder(dividingBy: max(1, Double(size.width)))
+                            let by = ((Double(j) * 61.0 - t * (10.0 + Double(j % 3) * 4.0) + Double(size.height) * 10)).truncatingRemainder(dividingBy: max(1, Double(size.height)))
+                            let rad = 3.0 + Double(j % 4) * 2.8
+                            let color = (j % 2 == 0) ? NoirTheme.gold : NoirTheme.sirenBlue
+                            let rect = CGRect(x: bx - rad, y: by - rad, width: rad * 2, height: rad * 2)
+                            ctx.fill(Path(ellipseIn: rect), with: .color(color.opacity(0.08 + 0.06 * abs(sin(t * 1.4 + phase)))))
+                        }
                     }
                 }
                 .allowsHitTesting(false)
@@ -90,6 +100,15 @@ struct TitleHomeView: View {
                             .font(.system(size: 14, weight: .semibold))
                             .foregroundStyle(NoirTheme.amber.opacity(0.92))
                             .tracking(0.6)
+
+                        // Sleek Studio Career Ribbon (minimal, read-only progression glance)
+                        HStack(spacing: 10) {
+                            careerPill(icon: "shield.fill", text: vm.progressSnapshot.policeCareerRank.koreanLabel, color: NoirTheme.sirenBlue)
+                            careerPill(icon: "map.fill", text: "전국 \(vm.progressSnapshot.clearedPoliceChapterIds.union(vm.progressSnapshot.clearedThiefChapterIds).count)/\(NationalScenarios.allChapters.count)", color: NoirTheme.teal)
+                            careerPill(icon: "sparkles", text: "유물 \(vm.progressSnapshot.collectedRelicIds.count)/\(NationalScenarios.allRelics.count)", color: NoirTheme.gold)
+                            careerPill(icon: "star.fill", text: "★ \(vm.progressSnapshot.bestStarsByChapter.values.reduce(0, +))", color: NoirTheme.amber)
+                        }
+                        .padding(.top, 8)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -163,6 +182,21 @@ struct TitleHomeView: View {
                 }
             }
         }
+    }
+
+    private func careerPill(icon: String, text: String, color: Color) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: icon)
+                .font(.system(size: 10, weight: .black))
+                .foregroundStyle(color)
+            Text(text)
+                .font(.system(size: 11, weight: .heavy, design: .monospaced))
+                .foregroundStyle(NoirTheme.paperText)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+        .background(Capsule().fill(NoirTheme.abyss.opacity(0.76)))
+        .overlay(Capsule().strokeBorder(color.opacity(0.50), lineWidth: 1.0))
     }
 
     private func menuTile(title: String, icon: String, accent: Color, action: @escaping () -> Void) -> some View {

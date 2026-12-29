@@ -143,6 +143,94 @@ public final class ChaseEngine: @unchecked Sendable {
     public private(set) var clutchCooldown: Double = 0
     public private(set) var policeUTurnTickets: Int = ChaseEngine.initialUTurnTickets
     public private(set) var thiefUTurnTickets: Int = ChaseEngine.initialUTurnTickets
+    public private(set) var activeCityEvent: ActiveCityEvent?
+    private var nextCityEventTime: Double = 38.0
+    private var triggeredCityEventsCount: Int = 0
+    private var tipBlitzPingTimer: Double = 0
+    public private(set) var playerTacticalActionsCount: Int = 0
+
+    public var isCityBlackoutActive: Bool { activeCityEvent?.kind == .cityBlackout }
+    public var bountyMultiplier: Int { activeCityEvent?.kind == .doubleBounty ? 2 : 1 }
+
+    public var missionStatuses: [MatchMissionStatus] {
+        let won = outcome?.won == true
+        let tacticDone = playerTacticalActionsCount >= 1 || (playerRole == .thief && bluffsSucceeded >= 1)
+        let masterDone = treasureSpots.contains(where: { $0.claimedBy == playerRole }) || comboPeak >= 1.5
+        return [
+            MatchMissionStatus(
+                id: "win",
+                title: playerRole == .police ? "용의자 검거 완료" : "포위망 돌파 탈출",
+                completed: won
+            ),
+            MatchMissionStatus(
+                id: "tactic",
+                title: playerRole == .police ? "유턴 · 검문 · 결정타 전술 성공" : "블러핑 · 유턴 · 돌파 전술 성공",
+                completed: tacticDone
+            ),
+            MatchMissionStatus(
+                id: "master",
+                title: "보물 확보 또는 콤보 ×1.5 달성",
+                completed: masterDone
+            )
+        ]
+    }
+
+    public var earnedStars: Int {
+        missionStatuses.filter(\.completed).count
+    }
+
+    public func triggerCityEventForTesting(_ kind: DynamicCityEventKind) {
+        startCityEvent(kind)
+    }
+
+    private func startCityEvent(_ kind: DynamicCityEventKind) {
+        activeCityEvent = ActiveCityEvent(kind: kind)
+        tipBlitzPingTimer = 2.0
+        if kind == .blackMarketDrop {
+            _ = spawnFieldDropIfPossible()
+            replenishUTurnTicket(for: playerRole)
+        } else if kind == .cityBlackout {
+            pings.removeAll { $0.kind == .cctv }
+        }
+        emit(.cityEventStarted(kind: kind, duration: kind.durationSeconds))
+        emit(.toast("돌발 이벤트: \(kind.title) — \(kind.detail)"))
+    }
+
+    private func updateCityEvents(dt: Double) {
+        if var ev = activeCityEvent {
+            ev.remainingSeconds = max(0, ev.remainingSeconds - dt)
+            if ev.kind == .citizenTipBlitz {
+                tipBlitzPingTimer -= dt
+                if tipBlitzPingTimer <= 0 {
+                    tipBlitzPingTimer = 3.2
+                    if thiefUnit.disguiseTimer <= 0 && thiefUnit.transport != .metro {
+                        addPing(nodeId: thiefUnit.currentNodeId, label: "시민 제보 쇄도!", kind: .sighting, ageLimit: 8.0, isExact: false)
+                    }
+                }
+            }
+            if ev.remainingSeconds <= 0 {
+                let ended = ev.kind
+                activeCityEvent = nil
+                if ended == .citizenTipBlitz && !isFinished {
+                    replenishUTurnTicket(for: .thief)
+                    thiefLedger.earn(40)
+                }
+                emit(.cityEventEnded(kind: ended))
+            } else {
+                activeCityEvent = ev
+            }
+            return
+        }
+
+        if mode == .campaign && !isFinished && triggeredCityEventsCount < 2 && elapsedTime >= nextCityEventTime {
+            let pool = DynamicCityEventKind.allCases
+            let picked = pool[rng.nextInt(in: 0..<pool.count)]
+            triggeredCityEventsCount += 1
+            nextCityEventTime = elapsedTime + 44.0
+            startCityEvent(picked)
+        }
+    }
+
     public var isClutchWindowOpen: Bool { clutchWindowRemaining > 0 && !isFinished }
 
     public func uTurnTickets(for role: GameRole) -> Int {
@@ -581,11 +669,12 @@ public final class ChaseEngine: @unchecked Sendable {
         let item = pool[rng.nextInt(in: 0..<pool.count)]
         if role == .police {
             heldPoliceFieldItem = item
-            policeLedger.earn(35)
+            policeLedger.earn(35 * bountyMultiplier)
         } else {
             heldThiefFieldItem = item
-            thiefLedger.earn(35)
+            thiefLedger.earn(35 * bountyMultiplier)
         }
+        if role == playerRole { playerTacticalActionsCount += 1 }
         replenishUTurnTicket(for: role)
         emit(.fieldItemPickedUp(role: role, item: item, nodeId: nodeId))
         emit(.sfx("treasure_claim"))
@@ -948,6 +1037,22 @@ public final class ChaseEngine: @unchecked Sendable {
                 cost *= 0.94
             }
         }
+        // Live dynamic city event road modifiers
+        if let evKind = activeCityEvent?.kind {
+            if evKind == .downpourSurge {
+                if transport.isRoadVehicle {
+                    cost *= 1.18
+                } else if transport == .metro || edge.roadKind == .alley {
+                    cost *= 0.86
+                }
+            } else if evKind == .rushHourGridlock {
+                if (transport == .car || transport == .taxi || transport == .allyCar) && (edge.roadKind == .arterial || edge.roadKind == .highway) {
+                    cost *= 1.30
+                } else if transport == .moto || transport == .metro {
+                    cost *= 0.88
+                }
+            }
+        }
         // Festival jam gimmick slows arterial/highway edges, while metro/alley bypasses cleanly!
         if chapter.gimmick == .festivalJam {
             if edge.roadKind == .arterial || edge.roadKind == .highway {
@@ -1081,6 +1186,7 @@ public final class ChaseEngine: @unchecked Sendable {
                 units[idx].targetQueue = []
             }
             let rem = uTurnTickets(for: role)
+            if role == playerRole { playerTacticalActionsCount += 1 }
             emit(.uTurnExecuted(unitId: unitId, role: role, isMetro: false, point: unitPosition(units[idx]), remainingTickets: rem))
             emit(.toast("유턴권 사용! 급유턴! (남은 유턴권 \(rem)장)"))
             return true
@@ -1751,6 +1857,7 @@ public final class ChaseEngine: @unchecked Sendable {
         guard isClutchWindowOpen else { return false }
         clutchWindowRemaining = 0
         clutchCooldown = Self.clutchCooldownDuration
+        playerTacticalActionsCount += 1
         bumpCombo()
         let pt = unitPosition(thiefUnit)
         if playerRole == .police {
@@ -1985,6 +2092,7 @@ public final class ChaseEngine: @unchecked Sendable {
         }
 
         updateMetroLoop(dt: dt)
+        updateCityEvents(dt: dt)
         updateUnits(dt: dt)
         updateTaxiBooking(dt: dt)
         updateTreasureSearches(dt: dt)
@@ -2135,7 +2243,7 @@ public final class ChaseEngine: @unchecked Sendable {
                     }
 
                     // If edge has CCTV and thief is not disguised/metro/cctv-jammed, emit CCTV ping
-                    if units[idx].role == .thief && edge.hasCCTV && units[idx].transport != .metro && units[idx].disguiseTimer <= 0 && cctvJamTimer <= 0 {
+                    if units[idx].role == .thief && edge.hasCCTV && units[idx].transport != .metro && units[idx].disguiseTimer <= 0 && cctvJamTimer <= 0 && !isCityBlackoutActive {
                         addPing(
                             nodeId: toId,
                             label: "CCTV 포착",
@@ -2306,7 +2414,7 @@ public final class ChaseEngine: @unchecked Sendable {
             cctvSweepTimer -= dt
             if cctvSweepTimer <= 0 {
                 cctvSweepTimer = 18.0
-                if thiefUnit.disguiseTimer <= 0 && thiefUnit.transport != .metro && cctvJamTimer <= 0 {
+                if thiefUnit.disguiseTimer <= 0 && thiefUnit.transport != .metro && cctvJamTimer <= 0 && !isCityBlackoutActive {
                     addPing(
                         nodeId: thiefUnit.currentNodeId,
                         label: "관제 CCTV 스캔 포착",
@@ -2815,7 +2923,9 @@ public final class ChaseEngine: @unchecked Sendable {
             earnedStampId: stampId,
             comboPeak: comboPeak,
             nearMissCount: nearMissCount,
-            criticalDigCount: criticalDigCount
+            criticalDigCount: criticalDigCount,
+            earnedStars: earnedStars,
+            missions: missionStatuses
         )
 
         outcome = result

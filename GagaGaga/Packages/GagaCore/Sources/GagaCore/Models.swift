@@ -1931,6 +1931,97 @@ public struct RadarReading: Codable, Sendable, Equatable {
 
 // MARK: - Lightweight Events for UI/Audio/Cutscenes
 
+// MARK: - Live Dynamic City Events & 3-Star Tactical Missions
+
+public enum DynamicCityEventKind: String, Codable, Sendable, CaseIterable, Equatable {
+    case downpourSurge
+    case rushHourGridlock
+    case citizenTipBlitz
+    case blackMarketDrop
+    case cityBlackout
+    case doubleBounty
+
+    public var title: String {
+        switch self {
+        case .downpourSurge: return "폭우 경보"
+        case .rushHourGridlock: return "도심 러시아워"
+        case .citizenTipBlitz: return "시민 제보 쇄도"
+        case .blackMarketDrop: return "암시장 보급 투하"
+        case .cityBlackout: return "도심 정전 · CCTV 마비"
+        case .doubleBounty: return "긴급 현상금 2배"
+        }
+    }
+
+    public var detail: String {
+        switch self {
+        case .downpourSurge: return "차량 감속 · 지하철·비밀통로 유리"
+        case .rushHourGridlock: return "간선 정체 · 오토바이·지하철 우회"
+        case .citizenTipBlitz: return "목격 급증 · 생존 시 유턴권 +1"
+        case .blackMarketDrop: return "긴급 보급 상자 출현 · 유턴권 +1"
+        case .cityBlackout: return "CCTV 차단 · 헤드라이트 추적"
+        case .doubleBounty: return "보상 2배 · 골드 피버"
+        }
+    }
+
+    public var sfSymbol: String {
+        switch self {
+        case .downpourSurge: return "cloud.heavyrain.fill"
+        case .rushHourGridlock: return "car.2.fill"
+        case .citizenTipBlitz: return "megaphone.fill"
+        case .blackMarketDrop: return "shippingbox.fill"
+        case .cityBlackout: return "bolt.slash.fill"
+        case .doubleBounty: return "banknote.fill"
+        }
+    }
+
+    public var colorHex: String {
+        switch self {
+        case .downpourSurge: return "#38BDF8"
+        case .rushHourGridlock: return "#F59E0B"
+        case .citizenTipBlitz: return "#EF4444"
+        case .blackMarketDrop: return "#A855F7"
+        case .cityBlackout: return "#6366F1"
+        case .doubleBounty: return "#FACC15"
+        }
+    }
+
+    public var durationSeconds: Double {
+        switch self {
+        case .downpourSurge: return 14.0
+        case .rushHourGridlock: return 14.0
+        case .citizenTipBlitz: return 10.0
+        case .blackMarketDrop: return 16.0
+        case .cityBlackout: return 9.0
+        case .doubleBounty: return 15.0
+        }
+    }
+}
+
+public struct ActiveCityEvent: Codable, Sendable, Equatable {
+    public let kind: DynamicCityEventKind
+    public var remainingSeconds: Double
+    public let totalDuration: Double
+
+    public init(kind: DynamicCityEventKind, remainingSeconds: Double? = nil) {
+        self.kind = kind
+        let dur = remainingSeconds ?? kind.durationSeconds
+        self.remainingSeconds = dur
+        self.totalDuration = kind.durationSeconds
+    }
+}
+
+public struct MatchMissionStatus: Codable, Sendable, Equatable, Identifiable {
+    public let id: String
+    public let title: String
+    public let completed: Bool
+
+    public init(id: String, title: String, completed: Bool) {
+        self.id = id
+        self.title = title
+        self.completed = completed
+    }
+}
+
 public enum EngineEvent: Codable, Sendable, Equatable {
     case toast(String)
     case sfx(String)
@@ -1960,5 +2051,7 @@ public enum EngineEvent: Codable, Sendable, Equatable {
     case clutchSurgeTriggered(role: GameRole, headline: String, detail: String, point: NormPoint)
     case uTurnExecuted(unitId: Int, role: GameRole, isMetro: Bool, point: NormPoint, remainingTickets: Int)
     case metroUTurnQueued(unitId: Int, nextStationName: String)
+    case cityEventStarted(kind: DynamicCityEventKind, duration: Double)
+    case cityEventEnded(kind: DynamicCityEventKind)
     case matchEnded(MatchOutcome)
 }

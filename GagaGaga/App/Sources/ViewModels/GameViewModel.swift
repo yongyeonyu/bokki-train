@@ -113,6 +113,10 @@ final class GameViewModel: ObservableObject {
     @Published var isSelectedUnitMoving: Bool = false
     @Published var isSelectedUnitMetroUTurnPending: Bool = false
     @Published var selectedUnitActiveTransport: TransportMode = .car
+    @Published var isMatchPaused: Bool = false
+    @Published var activeCityEvent: ActiveCityEvent?
+    @Published var activeMissions: [MatchMissionStatus] = []
+    @Published var ftueStep: Int? = nil
     private var hitStopRemaining: Double = 0
     private var lastSurroundMilestone: Int = 0
     private let lightSnapHaptic = UIImpactFeedbackGenerator(style: .light)
@@ -284,6 +288,9 @@ final class GameViewModel: ObservableObject {
         self.mediatorQBanner = nil
         self.showMediatorQDrawer = false
         self.activeGimmickBanner = chapter.gimmick.displayName
+        self.isMatchPaused = false
+        self.activeCityEvent = nil
+        self.ftueStep = (mode == .campaign && !progressSnapshot.hasCompletedFTUE) ? 0 : nil
         self.route = .match
         scene.configure(with: newEngine)
         audio.startMatchAudio(biome: chapter.biome, timeOfDay: chapter.timeOfDay, state: mode == .treasureRaid ? .chase : .calm)
@@ -300,9 +307,78 @@ final class GameViewModel: ObservableObject {
     func exitMatchToHome() {
         autoHighlightTask?.cancel()
         stopLoop()
+        isMatchPaused = false
+        ftueStep = nil
         audio.setSlowMoHeartbeat(false)
         audio.startBGM(rain: false, state: .calm)
         route = .home
+    }
+
+    func toggleMatchPause() {
+        guard route == .match else { return }
+        isMatchPaused.toggle()
+        audio.play(.uiTap, volumeScale: 0.7)
+        if isMatchPaused {
+            audio.setSlowMoHeartbeat(false)
+        }
+    }
+
+    func resumeMatch() {
+        isMatchPaused = false
+        lastFrameTimestamp = Date()
+        audio.play(.uiTap, volumeScale: 0.65)
+    }
+
+    func dismissFTUE() {
+        ftueStep = nil
+        persistence.markFTUECompleted()
+        progressSnapshot = persistence.progress
+    }
+
+    var nextChapterInCampaign: ChapterDefinition? {
+        let ordered = StoryCatalog.orderedStoryProvinceIds.flatMap { pid in
+            NationalScenarios.provinces.first(where: { $0.id == pid })?.chapters ?? []
+        }
+        guard let idx = ordered.firstIndex(where: { $0.id == selectedChapter.id }), idx + 1 < ordered.count else {
+            return nil
+        }
+        return ordered[idx + 1]
+    }
+
+    func rematchCurrentChapter() {
+        isMatchPaused = false
+        launchEngine(chapter: selectedChapter, role: selectedRole, mode: engine?.mode ?? .campaign, skipIntro: true)
+    }
+
+    func playOppositeRoleRematch() {
+        isMatchPaused = false
+        let opp = selectedRole.opposite
+        guard persistence.isChapterPlayable(selectedChapter, role: opp) else {
+            showPaywall = true
+            audio.play(.uiAlert)
+            return
+        }
+        selectedRole = opp
+        selectedTransport = opp == .police ? .car : .walk
+        launchEngine(chapter: selectedChapter, role: opp, mode: .campaign, skipIntro: false)
+    }
+
+    func startNextChapter() {
+        isMatchPaused = false
+        guard let next = nextChapterInCampaign else {
+            route = .campaign
+            return
+        }
+        guard persistence.isChapterPlayable(next, role: selectedRole) else {
+            showPaywall = true
+            audio.play(.uiAlert)
+            return
+        }
+        selectedChapter = next
+        if let pid = NationalScenarios.provinces.first(where: { $0.chapters.contains(where: { $0.id == next.id }) })?.id {
+            selectedProvinceId = pid
+        }
+        launchEngine(chapter: next, role: selectedRole, mode: .campaign, skipIntro: false)
     }
 
     // MARK: - Game Loop
@@ -327,7 +403,10 @@ final class GameViewModel: ObservableObject {
     }
 
     private func tickFrame(now: Date) {
-        guard let engine, cutsceneQueue.isEmpty, route == .match else { return }
+        guard let engine, cutsceneQueue.isEmpty, route == .match, !isMatchPaused else {
+            lastFrameTimestamp = now
+            return
+        }
         let rawDt = lastFrameTimestamp.map { min(0.1, max(0, now.timeIntervalSince($0))) } ?? (1.0 / 30.0)
         lastFrameTimestamp = now
 
@@ -422,6 +501,14 @@ final class GameViewModel: ObservableObject {
                 audio.play(isMetro ? .uiConfirm : .nearMissWhoosh, volumeScale: 0.95, haptic: .heavy)
             case .metroUTurnQueued(_, _):
                 audio.play(.uiConfirm, volumeScale: 0.75, haptic: .medium)
+            case .cityEventStarted(let kind, _):
+                activeCityEvent = engine.activeCityEvent
+                scene.triggerCityEventBannerFX(kind: kind)
+                scene.spawnFloatingPop(text: "돌발! \(kind.title)", subtext: kind.detail, colorHex: kind.colorHex, at: NormPoint(x: 0.5, y: 0.45), scale: 1.18)
+                audio.play(.uiAlert, volumeScale: 0.9, haptic: .heavy)
+            case .cityEventEnded(let kind):
+                activeCityEvent = nil
+                showToast("이벤트 종료: \(kind.title)")
             case .mindGameCutIn(let speaker, let headline, let detail, let isPlayerWin):
                 audio.play(isPlayerWin ? .cutInObjection : .uiAlert, haptic: .heavy)
                 scene.triggerCameraShake(amplitude: 6.0, duration: 0.20)
@@ -666,6 +753,7 @@ final class GameViewModel: ObservableObject {
 
     func setSelectedTransport(_ mode: TransportMode) {
         selectedTransport = mode
+        if ftueStep == 1 { ftueStep = 2 }
         audio.play(.uiTap, volumeScale: 0.65)
         refreshHUDFromEngine()
     }
@@ -673,6 +761,7 @@ final class GameViewModel: ObservableObject {
     func handleOrder(unitId: Int, targetNodeId: Int) {
         guard let engine else { return }
         if engine.orderUnit(unitId: unitId, to: targetNodeId, transport: selectedTransport, isManual: true) {
+            if ftueStep == 0 { ftueStep = 1 }
             audio.playOrderWhoosh(volumeScale: 0.72, haptic: .medium)
             scene.triggerUnitOrderPop(unitId: unitId, targetNodeId: targetNodeId, isPolice: engine.playerRole == .police)
             drainEngineEvents(engine)
@@ -682,6 +771,7 @@ final class GameViewModel: ObservableObject {
 
     func triggerUTurn() {
         guard let engine else { return }
+        if ftueStep == 1 { ftueStep = 2 }
         if engine.executeUTurn(unitId: selectedUnitId) {
             drainEngineEvents(engine)
         } else {
@@ -723,6 +813,7 @@ final class GameViewModel: ObservableObject {
 
     func useEquipment(_ kind: EquipmentKind) {
         guard let engine else { return }
+        if ftueStep == 2 { dismissFTUE() }
         switch kind {
         case .waitTaxi:
             toggleTaxiBooking()
@@ -956,6 +1047,8 @@ final class GameViewModel: ObservableObject {
         isClutchWindowOpen = engine.isClutchWindowOpen
         uTurnTickets = engine.uTurnTickets(for: engine.playerRole)
         canExecuteUTurn = engine.canExecuteUTurn(unitId: selectedUnitId)
+        activeCityEvent = engine.activeCityEvent
+        activeMissions = engine.missionStatuses
         if let u = engine.unit(id: selectedUnitId) {
             isSelectedUnitMoving = u.isMoving
             isSelectedUnitMetroUTurnPending = u.pendingMetroUTurn
@@ -1141,6 +1234,85 @@ final class GameViewModel: ObservableObject {
                 refreshHUDFromEngine()
                 scene.syncState(engine: eng, selectedUnitId: selectedUnitId, highlightedNodeId: qAdvice.highlightedNodeId, blockMode: false, taxiMode: false)
             }
+        case "v20_title":
+            persistence.setFullGameUnlocked(true)
+            let sample = MatchOutcome(won: true, winner: .police, reason: "검거 완료", elapsedSeconds: 74, scoreCash: 620, treasuresFound: 2, bluffsSucceeded: 1)
+            for ch in NationalScenarios.allChapters.prefix(18) {
+                persistence.recordSummary(
+                    ReplaySummary(
+                        chapterId: ch.id, chapterTitle: ch.title, districtName: ch.districtName,
+                        outcome: sample, topHighlights: [], surroundPeakPercent: 100,
+                        totalBluffsSucceeded: 1, totalTreasuresFound: 2, snapshotCount: 10,
+                        shareHeadline: "S", rank: .s, earnedStars: 3
+                    ),
+                    role: .police, mode: .campaign, relicIdsClaimed: ch.treasureSpots.compactMap(\.relicId)
+                )
+            }
+            progressSnapshot = persistence.progress
+            route = .home
+        case "v20_event_blackout":
+            persistence.setFullGameUnlocked(true); progressSnapshot = persistence.progress
+            selectedRole = .police
+            selectedDifficulty = .standard
+            let seoul = NationalScenarios.chapter(id: "seoul_finale")
+            launchEngine(chapter: seoul, role: .police, mode: .campaign, skipIntro: true)
+            ftueStep = 1
+            if let eng = engine {
+                eng.step(rawDelta: 4.0)
+                eng.triggerCityEventForTesting(.cityBlackout)
+                drainEngineEvents(eng)
+                refreshHUDFromEngine()
+                scene.syncState(engine: eng, selectedUnitId: selectedUnitId, highlightedNodeId: qAdvice.highlightedNodeId, blockMode: false, taxiMode: false)
+            }
+        case "v20_replay_stars":
+            persistence.setFullGameUnlocked(true); progressSnapshot = persistence.progress
+            selectedChapter = DaeguScenarios.ch01Junggu
+            selectedRole = .police
+            let outcome = MatchOutcome(won: true, winner: .police, reason: "양방향 협공 검거 성공!", elapsedSeconds: 82.4, scoreCash: 780, treasuresFound: 2, bluffsSucceeded: 2)
+            let missions = [
+                MatchMissionStatus(id: "win", title: "용의자 검거 완료", completed: true),
+                MatchMissionStatus(id: "tactic", title: "유턴 · 검문 · 결정타 전술 성공", completed: true),
+                MatchMissionStatus(id: "master", title: "보물 확보 또는 콤보 ×1.5 달성", completed: true)
+            ]
+            replayChapter = selectedChapter
+            lastReplaySummary = ReplaySummary(
+                chapterId: selectedChapter.id,
+                chapterTitle: selectedChapter.title,
+                districtName: selectedChapter.districtName,
+                outcome: outcome,
+                topHighlights: [
+                    HighlightEvent(id: "h1", timestamp: 24.5, kind: .mindGameWin, title: "⚡ 결정타! 포위 급가속!", detail: "콤보 ×2.0 달성 · 용의자 둔화", nodeId: 1),
+                    HighlightEvent(id: "h2", timestamp: 52.0, kind: .nearMiss, title: "간발의 차 0.6초", detail: "광화문 교차로 급유턴으로 차단!", nodeId: 3),
+                    HighlightEvent(id: "h3", timestamp: 82.4, kind: .pinchArrest, title: "양방향 협공 검거", detail: "한태수 · 윤해진 완벽 포위", nodeId: 2)
+                ],
+                surroundPeakPercent: 100,
+                totalBluffsSucceeded: 2,
+                totalTreasuresFound: 2,
+                snapshotCount: 12,
+                shareHeadline: "대구 중구 S등급!",
+                rank: .s,
+                comboPeak: 2.5,
+                nearMissCount: 2,
+                criticalDigCount: 1,
+                earnedStars: 3,
+                missions: missions
+            )
+            replaySnapshots = [
+                ReplaySnapshot(
+                    time: 82.4,
+                    policePositions: [0: NormPoint(x: 0.48, y: 0.50), 1: NormPoint(x: 0.54, y: 0.54)],
+                    thiefPosition: NormPoint(x: 0.51, y: 0.52),
+                    thiefVisibleToPolice: true,
+                    surroundPercent: 100,
+                    activeDispatchNodeId: nil,
+                    blockedEdgeIds: [],
+                    treasureClaimedIds: []
+                )
+            ]
+            replayCursor = 0
+            replayShowTruth = true
+            route = .replay
+            updateReplayFrame()
         case "police_q_separation":
             selectedRole = .police
             selectedDifficulty = .story

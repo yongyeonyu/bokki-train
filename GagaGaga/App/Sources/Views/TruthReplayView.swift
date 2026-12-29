@@ -69,29 +69,71 @@ struct TruthReplayView: View {
                     Spacer(minLength: 0)
 
                     HStack(spacing: 8) {
+                        if vm.nextChapterInCampaign != nil {
+                            Button { vm.startNextChapter() } label: {
+                                Label("다음 사건", systemImage: "arrow.right.circle.fill").frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(NoirPrimaryButtonStyle(tint: NoirTheme.gold, foreground: NoirTheme.abyss))
+                        } else {
+                            Button {
+                                vm.route = .campaign
+                                vm.audio.play(.uiTap)
+                            } label: {
+                                Label("사건 지도로", systemImage: "map.fill").frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(NoirPrimaryButtonStyle(tint: NoirTheme.gold, foreground: NoirTheme.abyss))
+                        }
+                    }
+
+                    HStack(spacing: 6) {
+                        Button { vm.rematchCurrentChapter() } label: {
+                            Label("다시 도전", systemImage: "arrow.clockwise")
+                                .font(.system(size: 11, weight: .black))
+                                .foregroundStyle(.white)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 8)
+                                .background(RoundedRectangle(cornerRadius: 9).fill(NoirTheme.panel))
+                                .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(NoirTheme.border, lineWidth: 1))
+                        }
+                        Button { vm.playOppositeRoleRematch() } label: {
+                            Label("반대 시점", systemImage: "arrow.left.arrow.right")
+                                .font(.system(size: 11, weight: .black))
+                                .foregroundStyle(NoirTheme.amber)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 8)
+                                .background(RoundedRectangle(cornerRadius: 9).fill(NoirTheme.panel))
+                                .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(NoirTheme.amber.opacity(0.6), lineWidth: 1))
+                        }
                         Button {
                             if let summary { renderShareCard(summary) }
                         } label: {
-                            Label("보고서 카드", systemImage: "camera.fill").frame(maxWidth: .infinity)
+                            Label("카드", systemImage: "camera.fill")
+                                .font(.system(size: 11, weight: .black))
+                                .foregroundStyle(NoirTheme.teal)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 8)
+                                .background(RoundedRectangle(cornerRadius: 9).fill(NoirTheme.panel))
+                                .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(NoirTheme.teal.opacity(0.6), lineWidth: 1))
                         }
-                        .buttonStyle(NoirPrimaryButtonStyle(tint: NoirTheme.teal, foreground: NoirTheme.abyss))
+                    }
 
+                    HStack(spacing: 16) {
                         Button {
                             vm.route = .campaign
                             vm.audio.play(.uiTap)
                         } label: {
-                            Text("사건 지도로").frame(maxWidth: .infinity)
+                            Text("사건 지도로")
+                                .font(.system(size: 11.5, weight: .bold))
+                                .foregroundStyle(NoirTheme.mutedText)
                         }
-                        .buttonStyle(NoirPrimaryButtonStyle(tint: NoirTheme.amber, foreground: NoirTheme.abyss))
+                        Button { vm.exitMatchToHome() } label: {
+                            Text("타이틀로 돌아가기")
+                                .font(.system(size: 11.5, weight: .bold))
+                                .foregroundStyle(NoirTheme.mutedText)
+                        }
                     }
-
-                    Button { vm.exitMatchToHome() } label: {
-                        Text("타이틀로 돌아가기")
-                            .font(.system(size: 12, weight: .bold))
-                            .foregroundStyle(NoirTheme.mutedText)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 4)
-                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 2)
                 }
                 .frame(width: 292)
             }
@@ -153,6 +195,38 @@ struct TruthReplayView: View {
                 statBox(label: "콤보", value: String(format: "x%.1f", summary.comboPeak), color: NoirTheme.gold)
                 statBox(label: "보물", value: "\(summary.totalTreasuresFound)", color: NoirTheme.teal)
                 statBox(label: "니어미스", value: "\(summary.nearMissCount)", color: NoirTheme.crimson)
+            }
+
+            // 3-Star Tactical Missions Summary
+            HStack(spacing: 6) {
+                ForEach(0..<3, id: \.self) { idx in
+                    let lit = idx < summary.earnedStars
+                    Image(systemName: lit ? "star.fill" : "star")
+                        .font(.system(size: 13, weight: .black))
+                        .foregroundStyle(lit ? NoirTheme.gold : NoirTheme.mutedText.opacity(0.45))
+                        .shadow(color: lit ? NoirTheme.gold.opacity(0.6) : .clear, radius: 5)
+                }
+                Text("미션 \(summary.earnedStars)/3 달성")
+                    .font(.system(size: 10.5, weight: .black))
+                    .foregroundStyle(summary.earnedStars == 3 ? NoirTheme.gold : NoirTheme.paperText)
+                Spacer()
+            }
+            if !summary.missions.isEmpty {
+                VStack(alignment: .leading, spacing: 3) {
+                    ForEach(summary.missions) { m in
+                        HStack(spacing: 6) {
+                            Image(systemName: m.completed ? "checkmark.circle.fill" : "circle")
+                                .font(.system(size: 10.5, weight: .bold))
+                                .foregroundStyle(m.completed ? NoirTheme.teal : NoirTheme.mutedText.opacity(0.6))
+                            Text(m.title)
+                                .font(.system(size: 10, weight: m.completed ? .bold : .medium))
+                                .foregroundStyle(m.completed ? .white : NoirTheme.mutedText)
+                        }
+                    }
+                }
+                .padding(7)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 8).fill(NoirTheme.panel.opacity(0.8)))
             }
 
             if let stampId = summary.earnedStampId, let stamp = NationalScenarios.allStamps.first(where: { $0.id == stampId }) {

@@ -56,6 +56,8 @@ final class DioramaMapScene: SKScene {
     private var rainEmitter: SKEmitterNode?
     private var rainMistEmitter: SKEmitterNode?
     private var cityBloomNodes: [(node: SKSpriteNode, baseAlpha: CGFloat, phase: Double, speed: Double)] = []
+    private var trafficLightNodes: [(node: SKShapeNode, phase: Double)] = []
+    private var activeCityEventKind: DynamicCityEventKind?
     private var lastRainSplashTime: TimeInterval = 0
     private var lastLightningTime: TimeInterval = 0
     private var dragPathGlowNode: SKShapeNode?
@@ -1230,6 +1232,7 @@ final class DioramaMapScene: SKScene {
         dragLayer.removeAllChildren()
         cityBloomLayer.removeAllChildren()
         cityBloomNodes.removeAll()
+        trafficLightNodes.removeAll()
         dragPathGlowNode = nil
         dragReticleNode = nil
 
@@ -1271,6 +1274,16 @@ final class DioramaMapScene: SKScene {
                     cityBloomLayer.addChild(glint)
                     cityBloomNodes.append((node: glint, baseAlpha: baseAlpha, phase: Double(idx) * 1.1, speed: 1.8))
                 }
+            }
+            // Living urban micro traffic signal dot on key arterial/highway intersections
+            if n.kind == .junction || n.kind == .gate {
+                let signal = SKShapeNode(circleOfRadius: 2.3)
+                signal.position = CGPoint(x: pt.x + 8.5, y: pt.y - 7.5)
+                signal.fillColor = uiColor(hex: "#22C55E")
+                signal.strokeColor = UIColor.black.withAlphaComponent(0.7)
+                signal.lineWidth = 0.6
+                edgeOverlayLayer.addChild(signal)
+                trafficLightNodes.append((node: signal, phase: Double(idx) * 1.37))
             }
         }
 
@@ -3673,18 +3686,70 @@ final class DioramaMapScene: SKScene {
         ]))
     }
 
+    func triggerCityEventBannerFX(kind: DynamicCityEventKind) {
+        triggerSpeedLines(colorHex: kind.colorHex, duration: 0.72)
+        if kind == .cityBlackout {
+            hitStopFlashNode?.size = size
+            hitStopFlashNode?.position = CGPoint(x: size.width * 0.5, y: size.height * 0.5)
+            hitStopFlashNode?.color = uiColor(hex: "#6366F1")
+            hitStopFlashNode?.removeAllActions()
+            hitStopFlashNode?.run(SKAction.sequence([
+                SKAction.fadeAlpha(to: 0.22, duration: 0.05),
+                SKAction.fadeAlpha(to: 0.04, duration: 0.08),
+                SKAction.fadeAlpha(to: 0.16, duration: 0.05),
+                SKAction.fadeAlpha(to: 0.0, duration: 0.30),
+                SKAction.run { [weak self] in self?.hitStopFlashNode?.color = .white }
+            ]))
+        }
+        triggerCameraShake(amplitude: 5.5, duration: 0.20)
+    }
+
     // MARK: - Frame Update (Living City Traffic + State Sync)
 
     override func update(_ currentTime: TimeInterval) {
         pulseTime = currentTime
-        // Breathe city-light bloom pools gently across the map
+        let evKind = engine?.activeCityEvent?.kind
+        activeCityEventKind = evKind
+
+        // Breathe city-light bloom pools gently (dimmed cleanly during City Blackout!)
+        let bloomMult: CGFloat = (evKind == .cityBlackout) ? 0.18 : (evKind == .doubleBounty ? 1.25 : 1.0)
         for item in cityBloomNodes {
             let breath = 0.82 + 0.18 * sin(currentTime * item.speed + item.phase)
-            item.node.alpha = item.baseAlpha * CGFloat(breath)
+            item.node.alpha = min(0.85, item.baseAlpha * CGFloat(breath) * bloomMult)
         }
+
+        // Cycle living intersection micro traffic lights (green / amber / red)
+        for sig in trafficLightNodes {
+            let cycle = (currentTime * 0.38 + sig.phase).truncatingRemainder(dividingBy: 3.0)
+            if cycle < 1.3 {
+                sig.node.fillColor = uiColor(hex: "#22C55E")
+            } else if cycle < 1.75 {
+                sig.node.fillColor = uiColor(hex: "#F59E0B")
+            } else {
+                sig.node.fillColor = uiColor(hex: "#EF4444")
+            }
+        }
+
+        // Dynamic weather / event atmospheric response
+        if activeTimeOfDay == .nightRain {
+            rainEmitter?.particleBirthRate = (evKind == .downpourSurge) ? 240 : 140
+        }
+        if evKind == .doubleBounty {
+            tintOverlay.color = UIColor(red: 0.98, green: 0.78, blue: 0.12, alpha: 0.12 + 0.05 * CGFloat(sin(currentTime * 4.0)))
+        } else if evKind == .cityBlackout {
+            tintOverlay.color = UIColor(red: 0.01, green: 0.02, blue: 0.06, alpha: 0.44)
+        } else {
+            switch activeTimeOfDay {
+            case .day: tintOverlay.color = UIColor(red: 1.0, green: 0.95, blue: 0.84, alpha: 0.09)
+            case .dawn: tintOverlay.color = UIColor(red: 0.36, green: 0.25, blue: 0.42, alpha: 0.12)
+            case .nightRain: tintOverlay.color = UIColor(red: 0.04, green: 0.07, blue: 0.16, alpha: 0.24)
+            }
+        }
+
         // Wet-asphalt puddle splash rings & moody Act 3 distant lightning flickers
         if activeTimeOfDay == .nightRain {
-            if (currentTime - lastRainSplashTime) >= 0.14 && mapRect.width > 40 {
+            let splashInterval = (evKind == .downpourSurge) ? 0.07 : 0.14
+            if (currentTime - lastRainSplashTime) >= splashInterval && mapRect.width > 40 {
                 lastRainSplashTime = currentTime
                 let count = 2
                 for _ in 0..<count {

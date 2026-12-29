@@ -20,6 +20,8 @@ public struct ReplaySummary: Codable, Sendable, Equatable {
     public let comboPeak: Double
     public let nearMissCount: Int
     public let criticalDigCount: Int
+    public let earnedStars: Int
+    public let missions: [MatchMissionStatus]
 
     public init(
         chapterId: String,
@@ -40,7 +42,9 @@ public struct ReplaySummary: Codable, Sendable, Equatable {
         peakDramaticNodeId: Int? = nil,
         comboPeak: Double = 1.0,
         nearMissCount: Int = 0,
-        criticalDigCount: Int = 0
+        criticalDigCount: Int = 0,
+        earnedStars: Int = 0,
+        missions: [MatchMissionStatus] = []
     ) {
         self.chapterId = chapterId
         self.chapterTitle = chapterTitle
@@ -61,6 +65,8 @@ public struct ReplaySummary: Codable, Sendable, Equatable {
         self.comboPeak = comboPeak
         self.nearMissCount = nearMissCount
         self.criticalDigCount = criticalDigCount
+        self.earnedStars = earnedStars
+        self.missions = missions
     }
 }
 
@@ -84,6 +90,8 @@ public final class ReplayRecorder {
     public private(set) var lastComboPeak: Double = 1.0
     public private(set) var lastNearMissCount: Int = 0
     public private(set) var lastCriticalDigCount: Int = 0
+    public private(set) var lastEarnedStars: Int = 0
+    public private(set) var lastMissions: [MatchMissionStatus] = []
 
     private var nextSampleTime: Double = 0
     private var highlightCounter: Int = 0
@@ -104,6 +112,8 @@ public final class ReplayRecorder {
         lastComboPeak = 1.0
         lastNearMissCount = 0
         lastCriticalDigCount = 0
+        lastEarnedStars = 0
+        lastMissions = []
         nextSampleTime = 0
         highlightCounter = 0
     }
@@ -114,7 +124,9 @@ public final class ReplayRecorder {
         earnedStampId: String?,
         comboPeak: Double,
         nearMissCount: Int,
-        criticalDigCount: Int
+        criticalDigCount: Int,
+        earnedStars: Int = 0,
+        missions: [MatchMissionStatus] = []
     ) {
         self.lastRank = rank
         self.lastEarnedMedalIds = earnedMedalIds
@@ -122,6 +134,8 @@ public final class ReplayRecorder {
         self.lastComboPeak = comboPeak
         self.lastNearMissCount = nearMissCount
         self.lastCriticalDigCount = criticalDigCount
+        self.lastEarnedStars = earnedStars
+        self.lastMissions = missions
     }
 
     public func recordSnapshotIfNeeded(_ snapshot: ReplaySnapshot) {
@@ -218,7 +232,9 @@ public final class ReplayRecorder {
             peakDramaticNodeId: peakNode,
             comboPeak: comboPeak ?? lastComboPeak,
             nearMissCount: nearMissCount ?? lastNearMissCount,
-            criticalDigCount: criticalDigCount ?? lastCriticalDigCount
+            criticalDigCount: criticalDigCount ?? lastCriticalDigCount,
+            earnedStars: lastEarnedStars,
+            missions: lastMissions
         )
     }
 

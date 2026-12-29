@@ -1207,4 +1207,61 @@ final class GagaCoreTests: XCTestCase {
         XCTAssertTrue(sawMetroUTurn, "Expected automatic .uTurnExecuted(isMetro: true) on arriving at next station!")
         XCTAssertFalse(mEng.unit(id: mOff.id)!.pendingMetroUTurn)
     }
+
+    // MARK: - 33. Dynamic City Events, 3-Star Tactical Missions & FTUE Persistence
+
+    func testDynamicCityEventsThreeStarMissionsAndFTUE() throws {
+        let ch = DaeguScenarios.ch01Junggu
+        let eng = ChaseEngine(chapter: ch, playerRole: .police, difficulty: .standard, seed: 4001)
+
+        // Downpour slows road vehicles & speeds up metro/alleys
+        let surfaceEdge = ch.edges.first(where: { $0.roadKind == .arterial || $0.roadKind == .road })!
+        let baseCost = eng.effectiveEdgeCost(edge: surfaceEdge, for: .police, transport: .car)
+        eng.triggerCityEventForTesting(.downpourSurge)
+        XCTAssertEqual(eng.activeCityEvent?.kind, .downpourSurge)
+        let rainCost = eng.effectiveEdgeCost(edge: surfaceEdge, for: .police, transport: .car)
+        XCTAssertGreaterThan(rainCost, baseCost)
+
+        // Black market drop spawns bonus crate
+        let dropsBefore = eng.fieldItemDrops.count
+        eng.triggerCityEventForTesting(.blackMarketDrop)
+        XCTAssertGreaterThanOrEqual(eng.fieldItemDrops.count, dropsBefore)
+
+        // Blackout activates suppression flag & expires cleanly emitting .cityEventEnded
+        eng.triggerCityEventForTesting(.cityBlackout)
+        XCTAssertTrue(eng.isCityBlackoutActive)
+        var sawEnded = false
+        for _ in 0..<120 {
+            eng.step(rawDelta: 0.1)
+            for ev in eng.consumeEvents() {
+                if case .cityEventEnded(kind: .cityBlackout) = ev { sawEnded = true }
+            }
+        }
+        XCTAssertTrue(sawEnded, "Expected .cityEventEnded(.cityBlackout) after duration expires!")
+        XCTAssertFalse(eng.isCityBlackoutActive)
+
+        // 3-Star Tactical Missions & persistence round-trip
+        XCTAssertEqual(eng.missionStatuses.count, 3)
+        eng.openClutchWindowForTesting()
+        XCTAssertTrue(eng.triggerClutchSurge())
+        XCTAssertGreaterThanOrEqual(eng.earnedStars, 1)
+
+        let mock = InMemoryStore()
+        let store = PersistenceStore(store: mock)
+        XCTAssertFalse(store.progress.hasCompletedFTUE)
+        store.markFTUECompleted()
+        let sampleOutcome = MatchOutcome(won: true, winner: .police, reason: "검거", elapsedSeconds: 60, scoreCash: 500, treasuresFound: 1, bluffsSucceeded: 0)
+        store.recordSummary(
+            ReplaySummary(
+                chapterId: ch.id, chapterTitle: ch.title, districtName: ch.districtName,
+                outcome: sampleOutcome, topHighlights: [], surroundPeakPercent: 100,
+                totalBluffsSucceeded: 0, totalTreasuresFound: 1, snapshotCount: 5,
+                shareHeadline: "OK", rank: .a, earnedStars: 3, missions: eng.missionStatuses
+            ),
+            role: .police, mode: .campaign, relicIdsClaimed: []
+        )
+        let reloaded = PersistenceStore(store: mock)
+        XCTAssertTrue(reloaded.progress.hasCompletedFTUE)
+        XCTAssertEqual(reloaded.progress.bestStarsByChapter[ch.id], 3)
+    }
 }

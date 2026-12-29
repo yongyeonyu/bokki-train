@@ -131,12 +131,22 @@ struct MatchHUDView: View {
                     if vm.engine?.mode != .treasureRaid {
                         extractionCountdownStrip
                     }
+                    if let ev = vm.activeCityEvent {
+                        liveCityEventPill(ev)
+                    }
                     Spacer()
                     roadLegendPill
                 }
                 .padding(.horizontal, 14)
                 .padding(.top, 5)
                 .allowsHitTesting(false)
+
+                // Compact 3-Step FTUE Coach Pill (auto-advances and disappears permanently once learned)
+                if let step = vm.ftueStep {
+                    ftueCoachPill(step: step)
+                        .padding(.top, 5)
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                }
 
                 // Live Neutral Mediator Q Broadcast Pill
                 if let qMsg = vm.mediatorQBanner {
@@ -235,6 +245,13 @@ struct MatchHUDView: View {
                 .padding(.horizontal, 12)
                 .padding(.bottom, 10)
             }
+
+            // Tactical Pause Overlay (3-Star Missions + Resume/Restart/Settings/Home)
+            if vm.isMatchPaused {
+                matchPauseOverlay
+                    .transition(.opacity)
+                    .zIndex(80)
+            }
         }
         .animation(.spring(response: 0.28), value: vm.activeCutIn?.id)
         .animation(.spring(response: 0.26), value: vm.activeRadioClash?.id)
@@ -313,11 +330,144 @@ struct MatchHUDView: View {
 
     // MARK: - Top Slim LED Situation Bar
 
+    private func liveCityEventPill(_ ev: ActiveCityEvent) -> some View {
+        let color = NoirTheme.color(hex: ev.kind.colorHex)
+        return HStack(spacing: 6) {
+            Image(systemName: ev.kind.sfSymbol)
+                .font(.system(size: 10.5, weight: .black))
+                .foregroundStyle(color)
+            Text("\(ev.kind.title) \(Int(ceil(ev.remainingSeconds)))초")
+                .font(.system(size: 10.5, weight: .black, design: .monospaced))
+                .monospacedDigit()
+                .foregroundStyle(.white)
+            Text("· \(ev.kind.detail)")
+                .font(.system(size: 9.5, weight: .bold))
+                .foregroundStyle(color)
+                .lineLimit(1)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 4)
+        .background(Capsule().fill(NoirTheme.abyss.opacity(0.92)))
+        .overlay(Capsule().strokeBorder(color, lineWidth: 1.4))
+        .shadow(color: color.opacity(0.6), radius: 8)
+    }
+
+    private func ftueCoachPill(step: Int) -> some View {
+        let tip: String = {
+            switch step {
+            case 0: return "지도의 교차로를 탭하거나 말을 드래그해 이동하세요"
+            case 1: return "우하단 4종 이동 수단과 '유턴/역유턴' 버튼을 써 보세요"
+            default: return "폭주/질주 버튼과 장비 슬롯으로 추격전을 뒤집으세요"
+            }
+        }()
+        return HStack(spacing: 8) {
+            NoirStampBadge(text: "가이드 \(step + 1)/3", color: NoirTheme.gold)
+            Text(tip)
+                .font(.system(size: 11, weight: .bold))
+                .foregroundStyle(.white)
+            Button { vm.dismissFTUE() } label: {
+                Image(systemName: "xmark.circle.fill")
+                    .font(.system(size: 13))
+                    .foregroundStyle(NoirTheme.mutedText)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 5)
+        .background(Capsule().fill(NoirTheme.abyss.opacity(0.92)))
+        .overlay(Capsule().strokeBorder(NoirTheme.gold.opacity(0.75), lineWidth: 1.1))
+    }
+
+    private var matchPauseOverlay: some View {
+        ZStack {
+            Color.black.opacity(0.68).ignoresSafeArea()
+            VStack(alignment: .leading, spacing: 14) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("일시정지")
+                            .font(.system(size: 11, weight: .black, design: .monospaced))
+                            .foregroundStyle(NoirTheme.gold)
+                        Text("\(vm.selectedChapter.districtName) · \(vm.selectedChapter.title)")
+                            .font(.system(size: 20, weight: .black))
+                            .foregroundStyle(.white)
+                    }
+                    Spacer()
+                    NoirStampBadge(text: vm.selectedDifficulty.displayName, color: NoirTheme.amber)
+                }
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("3스타 전술 미션")
+                        .font(.system(size: 10.5, weight: .black, design: .monospaced))
+                        .foregroundStyle(NoirTheme.teal)
+                    ForEach(vm.activeMissions) { m in
+                        HStack(spacing: 8) {
+                            Image(systemName: m.completed ? "star.fill" : "star")
+                                .font(.system(size: 12, weight: .black))
+                                .foregroundStyle(m.completed ? NoirTheme.gold : NoirTheme.mutedText)
+                            Text(m.title)
+                                .font(.system(size: 12, weight: m.completed ? .bold : .medium))
+                                .foregroundStyle(m.completed ? .white : NoirTheme.paperText.opacity(0.85))
+                        }
+                    }
+                }
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 12).fill(NoirTheme.panel))
+
+                if let ev = vm.activeCityEvent {
+                    HStack(spacing: 8) {
+                        Image(systemName: ev.kind.sfSymbol).foregroundStyle(NoirTheme.color(hex: ev.kind.colorHex))
+                        Text("진행 중 이벤트: \(ev.kind.title) — \(ev.kind.detail)")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(.white)
+                    }
+                }
+
+                HStack(spacing: 10) {
+                    Button { vm.resumeMatch() } label: {
+                        Label("계속하기", systemImage: "play.fill").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(NoirPrimaryButtonStyle(tint: NoirTheme.gold, foreground: NoirTheme.abyss))
+
+                    Button { vm.rematchCurrentChapter() } label: {
+                        Label("다시 시작", systemImage: "arrow.clockwise").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(NoirPrimaryButtonStyle(tint: NoirTheme.sirenBlue, foreground: NoirTheme.abyss))
+                }
+
+                HStack(spacing: 10) {
+                    Button {
+                        vm.showSettingsSheet = true
+                    } label: {
+                        Label("설정", systemImage: "slider.horizontal.3")
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(NoirTheme.paperText)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 8)
+                            .background(RoundedRectangle(cornerRadius: 10).fill(NoirTheme.panel))
+                    }
+                    Button {
+                        vm.exitMatchToHome()
+                    } label: {
+                        Label("타이틀로", systemImage: "house.fill")
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(NoirTheme.crimson)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 8)
+                            .background(RoundedRectangle(cornerRadius: 10).fill(NoirTheme.panel))
+                    }
+                }
+            }
+            .padding(22)
+            .frame(width: 420)
+            .noirCard(border: NoirTheme.gold.opacity(0.6), fill: NoirTheme.slate, radius: 18)
+        }
+    }
+
     private var topTickerBar: some View {
         HStack(spacing: 9) {
-            Button { vm.exitMatchToHome() } label: {
-                Image(systemName: "chevron.left")
-                    .font(.system(size: 13, weight: .black))
+            Button { vm.toggleMatchPause() } label: {
+                Image(systemName: "pause.fill")
+                    .font(.system(size: 12, weight: .black))
                     .foregroundStyle(NoirTheme.paperText)
                     .frame(width: 30, height: 28)
                     .noirCard(radius: 8)

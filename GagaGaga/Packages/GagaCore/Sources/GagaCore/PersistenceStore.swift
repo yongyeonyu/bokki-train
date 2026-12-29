@@ -56,6 +56,8 @@ public struct PlayerProgress: Codable, Sendable, Equatable {
     public var raidBestSeconds: [String: Double]
     public var raidMedals: [String: String]
     public var bestRankByChapter: [String: String]
+    public var bestStarsByChapter: [String: Int]
+    public var hasCompletedFTUE: Bool
     public var earnedMedalIds: Set<String>
     public var collectedStampIds: Set<String>
     public var selectedLoadoutPolice: [String]
@@ -87,6 +89,8 @@ public struct PlayerProgress: Codable, Sendable, Equatable {
         raidBestSeconds: [String: Double] = [:],
         raidMedals: [String: String] = [:],
         bestRankByChapter: [String: String] = [:],
+        bestStarsByChapter: [String: Int] = [:],
+        hasCompletedFTUE: Bool = false,
         earnedMedalIds: Set<String> = [],
         collectedStampIds: Set<String> = [],
         selectedLoadoutPolice: [String] = PlayerProgress.defaultPoliceLoadout,
@@ -104,6 +108,8 @@ public struct PlayerProgress: Codable, Sendable, Equatable {
         self.raidBestSeconds = raidBestSeconds
         self.raidMedals = raidMedals
         self.bestRankByChapter = bestRankByChapter
+        self.bestStarsByChapter = bestStarsByChapter
+        self.hasCompletedFTUE = hasCompletedFTUE
         self.earnedMedalIds = earnedMedalIds
         self.collectedStampIds = collectedStampIds
         self.selectedLoadoutPolice = selectedLoadoutPolice
@@ -124,6 +130,8 @@ public struct PlayerProgress: Codable, Sendable, Equatable {
         raidBestSeconds = try c.decodeIfPresent([String: Double].self, forKey: .raidBestSeconds) ?? [:]
         raidMedals = try c.decodeIfPresent([String: String].self, forKey: .raidMedals) ?? [:]
         bestRankByChapter = try c.decodeIfPresent([String: String].self, forKey: .bestRankByChapter) ?? [:]
+        bestStarsByChapter = try c.decodeIfPresent([String: Int].self, forKey: .bestStarsByChapter) ?? [:]
+        hasCompletedFTUE = try c.decodeIfPresent(Bool.self, forKey: .hasCompletedFTUE) ?? false
         earnedMedalIds = try c.decodeIfPresent(Set<String>.self, forKey: .earnedMedalIds) ?? []
         collectedStampIds = try c.decodeIfPresent(Set<String>.self, forKey: .collectedStampIds) ?? []
         selectedLoadoutPolice = try c.decodeIfPresent([String].self, forKey: .selectedLoadoutPolice) ?? Self.defaultPoliceLoadout
@@ -263,6 +271,12 @@ public final class PersistenceStore {
     }
 
     public func recordSummary(_ summary: ReplaySummary, role: GameRole, mode: GameMode, relicIdsClaimed: [String]) {
+        if summary.earnedStars > 0 {
+            let prev = progress.bestStarsByChapter[summary.chapterId] ?? 0
+            if summary.earnedStars > prev {
+                progress.bestStarsByChapter[summary.chapterId] = min(3, summary.earnedStars)
+            }
+        }
         recordOutcome(
             chapterId: summary.chapterId,
             role: role,
@@ -273,6 +287,16 @@ public final class PersistenceStore {
             earnedMedalIds: summary.earnedMedalIds,
             earnedStampId: summary.earnedStampId
         )
+    }
+
+    public func markFTUECompleted() {
+        guard !progress.hasCompletedFTUE else { return }
+        progress.hasCompletedFTUE = true
+        save()
+    }
+
+    public var totalEarnedStars: Int {
+        progress.bestStarsByChapter.values.reduce(0, +)
     }
 
     public func bestRank(for chapterId: String) -> MatchRank? {
