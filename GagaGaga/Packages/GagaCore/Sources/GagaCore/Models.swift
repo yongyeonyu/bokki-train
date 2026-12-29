@@ -40,6 +40,161 @@ public enum Difficulty: String, Codable, Sendable, CaseIterable, Equatable, Hash
     }
 }
 
+public enum ThiefAllyTier: String, Codable, Sendable, Equatable {
+    case none
+    case localAlly
+    case syndicate
+
+    public var displayName: String {
+        switch self {
+        case .none: return "조력자 없음"
+        case .localAlly: return "옥분 이모"
+        case .syndicate: return "옥분 + 암시장 조력망"
+        }
+    }
+
+    public var radioTitle: String {
+        switch self {
+        case .none: return "단독 수신기"
+        case .localAlly: return "옥분 이모 · 조력자"
+        case .syndicate: return "옥분 · 암시장 조력망"
+        }
+    }
+
+    public var summary: String {
+        switch self {
+        case .none: return "단독 잠입 · 변장 0회"
+        case .localAlly: return "기본 조력 · 변장 1회"
+        case .syndicate: return "강력 조력 · 변장 2회 · 비상금 지원"
+        }
+    }
+}
+
+public struct DifficultyProfile: Codable, Sendable, Equatable {
+    public let policeCount: Int
+    public let thiefStartCash: Int
+    public let policeStartCash: Int
+    public let allyTier: ThiefAllyTier
+    public let initialDisguiseCharges: Int
+    public let allyStipendAmount: Int
+    public let brokerArrivalDelta: Double
+
+    public var summaryText: String {
+        "경찰 \(policeCount)명 · 도둑 자금 \(thiefStartCash)만 · \(allyTier.displayName)"
+    }
+
+    public static func resolve(playerRole: GameRole, difficulty: Difficulty, mode: GameMode) -> DifficultyProfile {
+        if playerRole == .thief || mode == .treasureRaid {
+            switch difficulty {
+            case .story:
+                return DifficultyProfile(
+                    policeCount: 1,
+                    thiefStartCash: 360,
+                    policeStartCash: 220,
+                    allyTier: .syndicate,
+                    initialDisguiseCharges: 2,
+                    allyStipendAmount: 25,
+                    brokerArrivalDelta: -18
+                )
+            case .standard:
+                return DifficultyProfile(
+                    policeCount: 2,
+                    thiefStartCash: 260,
+                    policeStartCash: 280,
+                    allyTier: .localAlly,
+                    initialDisguiseCharges: 1,
+                    allyStipendAmount: 0,
+                    brokerArrivalDelta: 0
+                )
+            case .extreme:
+                return DifficultyProfile(
+                    policeCount: 3,
+                    thiefStartCash: 160,
+                    policeStartCash: 340,
+                    allyTier: .none,
+                    initialDisguiseCharges: 0,
+                    allyStipendAmount: 0,
+                    brokerArrivalDelta: 15
+                )
+            }
+        } else {
+            switch difficulty {
+            case .story:
+                return DifficultyProfile(
+                    policeCount: 3,
+                    thiefStartCash: 180,
+                    policeStartCash: 340,
+                    allyTier: .none,
+                    initialDisguiseCharges: 0,
+                    allyStipendAmount: 0,
+                    brokerArrivalDelta: 15
+                )
+            case .standard:
+                return DifficultyProfile(
+                    policeCount: 2,
+                    thiefStartCash: 260,
+                    policeStartCash: 280,
+                    allyTier: .localAlly,
+                    initialDisguiseCharges: 1,
+                    allyStipendAmount: 0,
+                    brokerArrivalDelta: 0
+                )
+            case .extreme:
+                return DifficultyProfile(
+                    policeCount: 1,
+                    thiefStartCash: 380,
+                    policeStartCash: 220,
+                    allyTier: .syndicate,
+                    initialDisguiseCharges: 2,
+                    allyStipendAmount: 25,
+                    brokerArrivalDelta: -18
+                )
+            }
+        }
+    }
+}
+
+public enum MediatorQDeal: String, Codable, Sendable, CaseIterable, Equatable {
+    case intelScan
+    case supplyDrop
+    case brokerShift
+
+    public var cost: Int {
+        switch self {
+        case .intelScan: return 40
+        case .supplyDrop: return 35
+        case .brokerShift: return 50
+        }
+    }
+
+    public var sfSymbol: String {
+        switch self {
+        case .intelScan: return "eye.trianglebadge.exclamationmark"
+        case .supplyDrop: return "shippingbox.fill"
+        case .brokerShift: return "clock.arrow.2.circlepath"
+        }
+    }
+
+    public func title(for role: GameRole) -> String {
+        switch self {
+        case .intelScan:
+            return role == .police ? "익명 위치 제보 매입" : "추적망 교란 매입"
+        case .supplyDrop:
+            return "중립 현장 보급 투하"
+        case .brokerShift:
+            return role == .police ? "탈출 차량 15초 지연" : "탈출 차량 15초 단축"
+        }
+    }
+
+    public func shortLabel(for role: GameRole) -> String {
+        switch self {
+        case .intelScan: return role == .police ? "제보 매입" : "추적 교란"
+        case .supplyDrop: return "보급 투하"
+        case .brokerShift: return role == .police ? "도착 지연" : "도착 단축"
+        }
+    }
+}
+
 public enum GameMode: String, Codable, Sendable, CaseIterable, Equatable {
     case campaign
     case treasureRaid
@@ -349,17 +504,17 @@ public enum EquipmentKind: String, Codable, Sendable, CaseIterable, Equatable {
     public var cost: Int {
         switch self {
         case .waitTaxi: return 30
-        case .decoyBag: return 25
-        case .stationBike: return 15
-        case .treasureBait: return 20
+        case .decoyBag: return 15
+        case .stationBike: return 10
+        case .treasureBait: return 15
         case .metroExpress: return 0
-        case .cctvLoop: return 25
-        case .verifyBoarding: return 15
-        case .roadblock: return 20
-        case .silentSiren: return 25
-        case .droneRecon: return 20
-        case .undercoverTaxi: return 25
-        case .citywideAlert: return 20
+        case .cctvLoop: return 15
+        case .verifyBoarding: return 10
+        case .roadblock: return 15
+        case .silentSiren: return 15
+        case .droneRecon: return 15
+        case .undercoverTaxi: return 15
+        case .citywideAlert: return 15
         }
     }
 
@@ -370,13 +525,13 @@ public enum EquipmentKind: String, Codable, Sendable, CaseIterable, Equatable {
         case .stationBike: return "12초간 자전거 탑승 가속"
         case .treasureBait: return "현재 지점에 가짜 보물 레이더 파장 발신"
         case .metroExpress: return "무료 즉시 2배 지하철 급행 가속 (8초)"
-        case .cctvLoop: return "8초간 모든 CCTV 포착 신호 교란"
+        case .cctvLoop: return "10초간 모든 CCTV 포착 신호 교란·기존 핑 삭제"
         case .verifyBoarding: return "2초간 배차 지점의 실제 탑승 여부 대조"
         case .roadblock: return "2초 예고 후 14초간 도로 이동 검문 차단"
         case .silentSiren: return "14초간 도둑에게 경찰 위치 은폐"
-        case .droneRecon: return "3초간 반경 정찰 — 도둑 근접 시 위치 포착"
+        case .droneRecon: return "6초간 광역 정찰 — 도둑 근접 시 위치 포착"
         case .undercoverTaxi: return "다음 택시 배차 즉시 자동 대조"
-        case .citywideAlert: return "6초간 시민 제보 빈도 대폭 가속"
+        case .citywideAlert: return "10초간 시민 제보 빈도 대폭 가속"
         }
     }
 
@@ -1152,6 +1307,11 @@ public struct UnitState: Codable, Sendable, Equatable, Identifiable {
     public var decoyBagNodeId: Int?
     public var decoyBagTimer: Double
     public var stamina: Double
+    public var portraitOverride: String?
+
+    public var resolvedPortraitAssetName: String {
+        portraitOverride ?? speaker.portraitAssetName
+    }
 
     public init(
         id: Int,
@@ -1160,7 +1320,8 @@ public struct UnitState: Codable, Sendable, Equatable, Identifiable {
         speaker: CharacterSpeaker,
         currentNodeId: Int,
         transport: TransportMode = .walk,
-        disguiseCharges: Int = 1
+        disguiseCharges: Int = 1,
+        portraitOverride: String? = nil
     ) {
         self.id = id
         self.role = role
@@ -1185,6 +1346,7 @@ public struct UnitState: Codable, Sendable, Equatable, Identifiable {
         self.decoyBagNodeId = nil
         self.decoyBagTimer = 0
         self.stamina = 1.0
+        self.portraitOverride = portraitOverride
     }
 
     public var isMoving: Bool { edgeId != nil && toNodeId != nil }
@@ -1363,6 +1525,95 @@ public struct NormPoint: Codable, Sendable, Equatable {
     }
 }
 
+public enum FieldItemKind: String, Codable, Sendable, CaseIterable, Equatable {
+    // Police (3)
+    case empPulse
+    case chopperBeam
+    case flashRoadblock
+    // Thief (3)
+    case smokeBomb
+    case phantomSiren
+    case nitroBoost
+
+    public var ownerRole: GameRole {
+        switch self {
+        case .empPulse, .chopperBeam, .flashRoadblock: return .police
+        case .smokeBomb, .phantomSiren, .nitroBoost: return .thief
+        }
+    }
+
+    public static var policeItems: [FieldItemKind] { [.empPulse, .chopperBeam, .flashRoadblock] }
+    public static var thiefItems: [FieldItemKind] { [.smokeBomb, .phantomSiren, .nitroBoost] }
+
+    public var displayName: String {
+        switch self {
+        case .empPulse: return "EMP 재머"
+        case .chopperBeam: return "헬기 서치라이트"
+        case .flashRoadblock: return "긴급 바리케이드"
+        case .smokeBomb: return "연막탄 투척"
+        case .phantomSiren: return "위조 신호기"
+        case .nitroBoost: return "니트로 이탈"
+        }
+    }
+
+    public var shortLabel: String {
+        switch self {
+        case .empPulse: return "EMP"
+        case .chopperBeam: return "헬기"
+        case .flashRoadblock: return "급검문"
+        case .smokeBomb: return "연막탄"
+        case .phantomSiren: return "위조신호"
+        case .nitroBoost: return "니트로"
+        }
+    }
+
+    public var sfSymbol: String {
+        switch self {
+        case .empPulse: return "bolt.horizontal.circle.fill"
+        case .chopperBeam: return "flashlight.on.fill"
+        case .flashRoadblock: return "shield.lefthalf.filled"
+        case .smokeBomb: return "smoke.fill"
+        case .phantomSiren: return "antenna.radiowaves.left.and.right"
+        case .nitroBoost: return "flame.circle.fill"
+        }
+    }
+
+    public var effectSummary: String {
+        switch self {
+        case .empPulse: return "4.5초간 도둑 둔화 · 변장/은신 강제 해제 · 정밀 포착"
+        case .chopperBeam: return "7초간 헬기 조명으로 도둑 위치 실시간 노출"
+        case .flashRoadblock: return "도둑 인근 도로 즉시 0.3초 바리케이드 봉쇄"
+        case .smokeBomb: return "주변 경찰 1.6초 경직 · 2.2초 은신 · 열흔적 제거"
+        case .phantomSiren: return "먼 지점에 가짜 목격·CCTV 신호 동시 살포"
+        case .nitroBoost: return "4.5초 폭발 가속 · 포위율 30% 즉시 감소"
+        }
+    }
+}
+
+public struct FieldItemDrop: Codable, Sendable, Equatable, Identifiable {
+    public let id: String
+    public let nodeId: Int
+    public let spawnTime: Double
+
+    public init(id: String, nodeId: Int, spawnTime: Double) {
+        self.id = id
+        self.nodeId = nodeId
+        self.spawnTime = spawnTime
+    }
+}
+
+public struct HeatTrailPoint: Codable, Sendable, Equatable {
+    public let x: Double
+    public let y: Double
+    public var intensity: Double
+
+    public init(x: Double, y: Double, intensity: Double = 1.0) {
+        self.x = x
+        self.y = y
+        self.intensity = intensity
+    }
+}
+
 public struct ReplaySnapshot: Codable, Sendable, Equatable {
     public let time: Double
     public let policePositions: [Int: NormPoint]
@@ -1463,6 +1714,7 @@ public struct PublicObservation: Codable, Sendable, Equatable {
     public let unclaimedTreasureHintNodeIds: [Int]
     public let brokerArrived: Bool
     public let remainingRaidSeconds: Double?
+    public let fieldDropNodeIds: [Int]
 
     public init(
         elapsedTime: Double,
@@ -1482,7 +1734,8 @@ public struct PublicObservation: Codable, Sendable, Equatable {
         extractionNodeIds: [Int],
         unclaimedTreasureHintNodeIds: [Int],
         brokerArrived: Bool,
-        remainingRaidSeconds: Double?
+        remainingRaidSeconds: Double?,
+        fieldDropNodeIds: [Int] = []
     ) {
         self.elapsedTime = elapsedTime
         self.role = role
@@ -1502,6 +1755,7 @@ public struct PublicObservation: Codable, Sendable, Equatable {
         self.unclaimedTreasureHintNodeIds = unclaimedTreasureHintNodeIds
         self.brokerArrived = brokerArrived
         self.remainingRaidSeconds = remainingRaidSeconds
+        self.fieldDropNodeIds = fieldDropNodeIds
     }
 }
 
@@ -1590,5 +1844,14 @@ public enum EngineEvent: Codable, Sendable, Equatable {
     case actChanged(act: Int, label: String)
     case feverActivated
     case thiefVanished(point: NormPoint, reason: String)
+    case radioClash(speaker: CharacterSpeaker, line: String, isTaunt: Bool)
+    case sprintActivated(unitId: Int, label: String)
+    case fieldItemSpawned(nodeId: Int)
+    case fieldItemPickedUp(role: GameRole, item: FieldItemKind, nodeId: Int)
+    case fieldItemActivated(role: GameRole, item: FieldItemKind, point: NormPoint)
+    case hotPursuitStarted(officerId: Int, nodeId: Int)
+    case hotPursuitEnded(escaped: Bool)
+    case disguiseSlipPast(officerId: Int, nodeId: Int)
+    case mediatorQBroadcast(headline: String, detail: String)
     case matchEnded(MatchOutcome)
 }

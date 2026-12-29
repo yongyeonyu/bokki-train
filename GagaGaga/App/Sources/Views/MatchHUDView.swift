@@ -39,6 +39,23 @@ struct MatchHUDView: View {
                     .allowsHitTesting(false)
             }
 
+            // Heartbeat Crimson Proximity Edge Vignette when tension >= 0.45
+            if vm.chaseTension >= 0.45 {
+                let norm = max(0, min(1, (vm.chaseTension - 0.45) / 0.55))
+                TimelineView(.animation(minimumInterval: 0.05)) { tl in
+                    let freq = 4.0 + norm * 6.5
+                    let pulse = 0.5 + 0.5 * sin(tl.date.timeIntervalSinceReferenceDate * freq)
+                    RoundedRectangle(cornerRadius: 0)
+                        .strokeBorder(
+                            NoirTheme.crimson.opacity((0.20 + norm * 0.48) * (0.45 + 0.55 * pulse)),
+                            lineWidth: CGFloat(8 + norm * 14)
+                        )
+                        .shadow(color: NoirTheme.crimson.opacity(0.65 * norm), radius: 18)
+                        .ignoresSafeArea()
+                }
+                .allowsHitTesting(false)
+            }
+
             // Ace-Attorney-style Mind-Game Counter Cut-In!
             if let cutIn = vm.activeCutIn {
                 cutInOverlay(cutIn)
@@ -73,12 +90,52 @@ struct MatchHUDView: View {
                     .padding(.top, 8)
 
                 HStack {
+                    if vm.engine?.mode != .treasureRaid {
+                        extractionCountdownStrip
+                    }
                     Spacer()
                     roadLegendPill
                 }
-                .padding(.trailing, 14)
+                .padding(.horizontal, 14)
                 .padding(.top, 5)
                 .allowsHitTesting(false)
+
+                // Live Neutral Mediator Q Broadcast Pill
+                if let qMsg = vm.mediatorQBanner {
+                    HStack(spacing: 8) {
+                        Image("portrait_q")
+                            .resizable()
+                            .scaledToFill()
+                            .frame(width: 28, height: 28)
+                            .clipShape(Circle())
+                            .overlay(Circle().stroke(Color(red: 0.66, green: 0.45, blue: 0.98), lineWidth: 1.6))
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(qMsg.headline)
+                                .font(.system(size: 10, weight: .black))
+                                .foregroundStyle(Color(red: 0.80, green: 0.68, blue: 1.0))
+                            Text(qMsg.detail)
+                                .font(.system(size: 11.5, weight: .heavy))
+                                .foregroundStyle(.white)
+                                .lineLimit(1)
+                        }
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(Capsule().fill(Color(red: 0.14, green: 0.08, blue: 0.24).opacity(0.94)))
+                    .overlay(Capsule().strokeBorder(NoirTheme.gold.opacity(0.85), lineWidth: 1.3))
+                    .shadow(color: Color(red: 0.56, green: 0.30, blue: 0.96).opacity(0.55), radius: 10)
+                    .padding(.top, 6)
+                    .allowsHitTesting(false)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                }
+
+                // Live Non-Blocking Radio Clash Banner
+                if let clash = vm.activeRadioClash {
+                    radioClashBanner(clash)
+                        .padding(.top, 6)
+                        .allowsHitTesting(false)
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                }
 
                 // Near-Miss Flash Pill
                 if let nm = vm.nearMissBanner {
@@ -107,6 +164,14 @@ struct MatchHUDView: View {
                         .transition(.move(edge: .top).combined(with: .opacity))
                 }
 
+                // Hot Pursuit Alert Bar (instant face-to-face detection!)
+                if vm.isHotPursuitActive {
+                    hotPursuitAlertBar
+                        .padding(.top, 6)
+                        .allowsHitTesting(false)
+                        .transition(.scale.combined(with: .opacity))
+                }
+
                 // Surround Capture Gauge
                 if vm.surroundPercent > 0 {
                     surroundGaugeBar
@@ -127,9 +192,78 @@ struct MatchHUDView: View {
             }
         }
         .animation(.spring(response: 0.28), value: vm.activeCutIn?.id)
+        .animation(.spring(response: 0.26), value: vm.activeRadioClash?.id)
         .animation(.easeOut(duration: 0.2), value: vm.nearMissBanner)
         .animation(.easeOut(duration: 0.2), value: vm.surroundPercent > 0)
+        .animation(.easeOut(duration: 0.2), value: vm.isHotPursuitActive)
         .animation(.easeOut(duration: 0.2), value: vm.toastMessage)
+    }
+
+    private var hotPursuitAlertBar: some View {
+        let tip = vm.selectedRole == .police ? "동료 형사로 퇴로 협공!" : "변장·연막·비밀통로로 따돌리세요!"
+        return TimelineView(.animation(minimumInterval: 0.12)) { tl in
+            let isRed = Int(tl.date.timeIntervalSinceReferenceDate * 6.0) % 2 == 0
+            let accent = isRed ? NoirTheme.crimson : NoirTheme.sirenBlue
+            HStack(spacing: 8) {
+                Text(String(format: "🚨 추격전 발동 · 실시간 추격 중 (%.1f초)", max(0, vm.hotPursuitRemaining)))
+                    .font(.system(size: 11.5, weight: .black, design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(.white)
+                Text("· \(tip)")
+                    .font(.system(size: 10.5, weight: .heavy))
+                    .foregroundStyle(NoirTheme.gold)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 6)
+            .background(Capsule().fill(NoirTheme.abyss.opacity(0.94)))
+            .overlay(Capsule().strokeBorder(accent, lineWidth: 2.0))
+            .shadow(color: accent.opacity(0.75), radius: 12)
+        }
+    }
+
+    private var extractionCountdownStrip: some View {
+        let secs = Int(ceil(vm.secondsUntilBroker))
+        let urgent = vm.brokerArrived || secs <= 15
+        let color = urgent ? NoirTheme.crimson : NoirTheme.gold
+        return HStack(spacing: 6) {
+            Image(systemName: vm.brokerArrived ? "exclamationmark.triangle.fill" : "car.fill")
+                .font(.system(size: 10.5, weight: .black))
+                .foregroundStyle(color)
+            Text(vm.brokerArrived ? "탈출 차량 도착! 진입로 봉쇄!" : "탈출 차량 도착 \(secs)초")
+                .font(.system(size: 10.5, weight: .black, design: .monospaced))
+                .monospacedDigit()
+                .foregroundStyle(urgent ? .white : color)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 4)
+        .background(Capsule().fill(urgent ? NoirTheme.crimson.opacity(0.88) : NoirTheme.abyss.opacity(0.82)))
+        .overlay(Capsule().strokeBorder(color.opacity(0.9), lineWidth: 1.0))
+    }
+
+    private func radioClashBanner(_ clash: RadioClashBanner) -> some View {
+        let accent = clash.isTaunt ? NoirTheme.amber : NoirTheme.sirenBlue
+        return HStack(spacing: 9) {
+            Image(clash.speaker.portraitAssetName(for: .tense))
+                .resizable()
+                .scaledToFill()
+                .frame(width: 34, height: 34)
+                .clipShape(Circle())
+                .overlay(Circle().stroke(accent, lineWidth: 2.0))
+            VStack(alignment: .leading, spacing: 1) {
+                Text(clash.speaker.displayName)
+                    .font(.system(size: 9.5, weight: .black))
+                    .foregroundStyle(accent)
+                Text(clash.line)
+                    .font(.system(size: 12, weight: .heavy))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .background(Capsule().fill(NoirTheme.abyss.opacity(0.92)))
+        .overlay(Capsule().strokeBorder(accent.opacity(0.85), lineWidth: 1.4))
+        .shadow(color: accent.opacity(0.45), radius: 10)
     }
 
     // MARK: - Top Slim LED Situation Bar
@@ -213,6 +347,13 @@ struct MatchHUDView: View {
             }
 
             Spacer(minLength: 4)
+
+            if vm.empSlowActive {
+                NoirStampBadge(text: "EMP 둔화", color: NoirTheme.sirenBlue)
+            }
+            if vm.chopperSpotActive {
+                NoirStampBadge(text: "헬기 추적", color: NoirTheme.crimson)
+            }
 
             if let gimmick = vm.activeGimmickBanner {
                 Text(vm.selectedChapter.gimmick == .bridgeLift ? "\(gimmick) · \(vm.bridgeOpen ? "통행" : "도개")" : gimmick)
@@ -513,24 +654,120 @@ struct MatchHUDView: View {
                 .frame(maxWidth: 300)
             }
 
+            // Independent Neutral Mediator Q Button & Drawer (serves neither side exclusively)
+            if vm.showMediatorQDrawer {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 6) {
+                        Image("portrait_q")
+                            .resizable()
+                            .scaledToFill()
+                            .frame(width: 24, height: 24)
+                            .clipShape(Circle())
+                            .overlay(Circle().stroke(NoirTheme.gold, lineWidth: 1.2))
+                        Text("중재자 Q · 중립 거래")
+                            .font(.system(size: 10.5, weight: .black))
+                            .foregroundStyle(NoirTheme.gold)
+                        Spacer()
+                        Button {
+                            withAnimation(.spring(response: 0.22)) { vm.showMediatorQDrawer = false }
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .font(.system(size: 13))
+                                .foregroundStyle(NoirTheme.mutedText)
+                        }
+                    }
+                    Text("경찰·도둑 어느 편도 아닌 제3자 정보 중재자")
+                        .font(.system(size: 9.2, weight: .semibold))
+                        .foregroundStyle(Color(red: 0.80, green: 0.72, blue: 0.98))
+                    ForEach(MediatorQDeal.allCases, id: \.self) { deal in
+                        let usedShift = (deal == .brokerShift && (vm.mediatorQBrokerShiftUsed || vm.brokerArrived))
+                        let disabled = vm.mediatorQCooldown > 0 || usedShift || vm.availableCash < deal.cost
+                        Button {
+                            vm.executeMediatorQDeal(deal)
+                        } label: {
+                            HStack(spacing: 7) {
+                                Image(systemName: deal.sfSymbol)
+                                    .font(.system(size: 11.5, weight: .bold))
+                                    .foregroundStyle(disabled ? NoirTheme.mutedText : NoirTheme.gold)
+                                Text(deal.title(for: vm.selectedRole))
+                                    .font(.system(size: 10.5, weight: .bold))
+                                    .foregroundStyle(disabled ? NoirTheme.mutedText : .white)
+                                Spacer()
+                                Text(usedShift ? "사용됨" : "\(deal.cost)만")
+                                    .font(.system(size: 9.5, weight: .black, design: .monospaced))
+                                    .foregroundStyle(disabled ? NoirTheme.mutedText : Color(red: 0.82, green: 0.68, blue: 1.0))
+                            }
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 6)
+                            .background(RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(disabled ? 0.04 : 0.09)))
+                            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color(red: 0.66, green: 0.45, blue: 0.98).opacity(disabled ? 0.25 : 0.65), lineWidth: 0.9))
+                        }
+                        .disabled(disabled)
+                    }
+                }
+                .padding(9)
+                .frame(maxWidth: 280)
+                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color(red: 0.11, green: 0.07, blue: 0.19).opacity(0.95)))
+                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(NoirTheme.gold.opacity(0.72), lineWidth: 1.3))
+                .shadow(color: Color(red: 0.56, green: 0.30, blue: 0.96).opacity(0.45), radius: 10)
+            }
+
+            Button {
+                withAnimation(.spring(response: 0.24)) { vm.showMediatorQDrawer.toggle() }
+                vm.audio.play(.uiTap, volumeScale: 0.65)
+            } label: {
+                HStack(spacing: 7) {
+                    Image("portrait_q")
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: 24, height: 24)
+                        .clipShape(Circle())
+                        .overlay(Circle().stroke(NoirTheme.gold, lineWidth: 1.4))
+                    Text("중재자 Q")
+                        .font(.system(size: 10.5, weight: .black))
+                        .foregroundStyle(.white)
+                    NoirStampBadge(
+                        text: vm.mediatorQCooldown > 0 ? "\(Int(ceil(vm.mediatorQCooldown)))초" : "중립 거래",
+                        color: Color(red: 0.72, green: 0.50, blue: 1.0)
+                    )
+                }
+                .padding(.horizontal, 9)
+                .padding(.vertical, 5)
+                .background(Capsule().fill(Color(red: 0.12, green: 0.07, blue: 0.22).opacity(0.92)))
+                .overlay(Capsule().strokeBorder(NoirTheme.gold.opacity(0.68), lineWidth: 1.1))
+            }
+
+            // Role-Separated Tactical Radio (112 Dispatch vs Thief Ally / Solo Receiver)
+            let isPolice = vm.selectedRole == .police
+            let radioAccent = isPolice ? NoirTheme.sirenBlue : NoirTheme.amber
+            let radioTitle = isPolice ? "112 수사상황실" : vm.thiefAllyTier.radioTitle
             HStack(spacing: 8) {
                 Button {
                     withAnimation(.spring(response: 0.28)) { vm.isQExpanded.toggle() }
                 } label: {
-                    Image("portrait_q")
-                        .resizable()
-                        .scaledToFill()
-                        .frame(width: 38, height: 38)
-                        .clipShape(Circle())
-                        .overlay(Circle().stroke(NoirTheme.teal, lineWidth: 1.8))
+                    if !isPolice && vm.thiefAllyTier == .none {
+                        Image(systemName: "antenna.radiowaves.left.and.right")
+                            .font(.system(size: 16, weight: .bold))
+                            .foregroundStyle(NoirTheme.amber.opacity(0.85))
+                            .frame(width: 38, height: 38)
+                            .background(Circle().fill(NoirTheme.panel))
+                            .overlay(Circle().stroke(NoirTheme.amber.opacity(0.55), lineWidth: 1.6))
+                    } else {
+                        Image(isPolice ? "portrait_haejin" : "portrait_okbun")
+                            .resizable()
+                            .scaledToFill()
+                            .frame(width: 38, height: 38)
+                            .clipShape(Circle())
+                            .overlay(Circle().stroke(radioAccent, lineWidth: 1.8))
+                    }
                 }
 
                 if vm.isQExpanded {
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 6) {
-                            Text("Q 무전기")
+                            Text(radioTitle)
                                 .font(.system(size: 10, weight: .heavy, design: .monospaced))
-                                .foregroundStyle(NoirTheme.teal)
+                                .foregroundStyle(radioAccent)
                             qRadioWaveform
                             Spacer()
                             if vm.isBlockTargetingMode {
@@ -548,7 +785,7 @@ struct MatchHUDView: View {
                 }
             }
             .padding(7)
-            .noirCard(border: NoirTheme.teal.opacity(0.5), radius: 12)
+            .noirCard(border: radioAccent.opacity(0.55), radius: 12)
         }
     }
 
@@ -559,21 +796,42 @@ struct MatchHUDView: View {
             HStack(spacing: 6) {
                 ForEach(vm.unitsSnapshot) { unit in
                     let isSel = unit.id == vm.selectedUnitId
+                    let policeNum = unit.id == 0 ? 1 : (unit.id == 1 ? 2 : 3)
                     Button { vm.selectUnit(unit.id) } label: {
-                        ZStack(alignment: .bottomTrailing) {
-                            Image(unit.speaker.portraitAssetName)
-                                .resizable()
-                                .scaledToFill()
-                                .frame(width: 40, height: 40)
-                                .clipShape(Circle())
-                                .overlay(Circle().stroke(isSel ? NoirTheme.sirenBlue : NoirTheme.border, lineWidth: isSel ? 2.5 : 1.2))
-                            Text(unit.role == .police ? "\(unit.id + 1)" : "K")
-                                .font(.system(size: 9, weight: .black))
+                        VStack(spacing: 2) {
+                            ZStack(alignment: .bottomTrailing) {
+                                Image(unit.resolvedPortraitAssetName)
+                                    .resizable()
+                                    .scaledToFill()
+                                    .frame(width: 38, height: 38)
+                                    .clipShape(Circle())
+                                    .overlay(Circle().stroke(
+                                        isSel ? NoirTheme.gold : (unit.role == .police ? NoirTheme.sirenBlue : NoirTheme.amber),
+                                        lineWidth: isSel ? 2.5 : 1.5
+                                    ))
+                                HStack(spacing: 1) {
+                                    if unit.role == .police {
+                                        Image(systemName: "shield.fill")
+                                            .font(.system(size: 6.5, weight: .black))
+                                    }
+                                    Text(unit.role == .police ? "\(policeNum)" : "K")
+                                        .font(.system(size: 8.5, weight: .black))
+                                }
                                 .foregroundStyle(.white)
-                                .frame(width: 16, height: 16)
-                                .background(Circle().fill(unit.role == .police ? NoirTheme.policeRoyal : NoirTheme.crimson))
+                                .padding(.horizontal, unit.role == .police ? 4 : 5)
+                                .padding(.vertical, 2)
+                                .background(Capsule().fill(unit.role == .police ? NoirTheme.policeRoyal : NoirTheme.crimson))
+                                .overlay(Capsule().strokeBorder(unit.role == .police ? NoirTheme.gold : .white, lineWidth: 0.9))
+                            }
+                            Text(unit.label)
+                                .font(.system(size: 8.5, weight: .bold))
+                                .foregroundStyle(isSel ? NoirTheme.gold : NoirTheme.paperText.opacity(0.88))
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
                         }
+                        .frame(minWidth: 44)
                     }
+                    .buttonStyle(.plain)
                 }
             }
 
@@ -583,10 +841,51 @@ struct MatchHUDView: View {
 
             Divider().frame(height: 30).overlay(NoirTheme.border)
 
-            // Dynamic 2-Slot Equipped Deck Buttons
+            // Dynamic 3-Slot Equipped Deck Buttons
             ForEach(vm.activeLoadout, id: \.self) { kind in
                 equipButton(kind, active: (kind == .roadblock && vm.isBlockTargetingMode) || (kind == .waitTaxi && vm.isTaxiBookingMode))
             }
+
+            // 1-Tap Glowing Tactical Field Item Button (picked up from map supply crates!)
+            if let fieldItem = vm.heldFieldItem {
+                Button { vm.useHeldFieldItem() } label: {
+                    VStack(spacing: 2) {
+                        Image(systemName: fieldItem.sfSymbol).font(.system(size: 13.5, weight: .black))
+                        Text(fieldItem.shortLabel).font(.system(size: 8.8, weight: .black))
+                    }
+                    .foregroundStyle(NoirTheme.abyss)
+                    .frame(width: 52, height: 42)
+                    .background(
+                        RoundedRectangle(cornerRadius: 9).fill(
+                            LinearGradient(
+                                colors: vm.selectedRole == .police
+                                    ? [Color(red: 0.42, green: 0.92, blue: 1.0), NoirTheme.teal]
+                                    : [NoirTheme.gold, Color(red: 1.0, green: 0.56, blue: 0.12)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                    )
+                    .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Color.white, lineWidth: 1.5))
+                    .shadow(color: (vm.selectedRole == .police ? Color.cyan : NoirTheme.gold).opacity(0.75), radius: 8)
+                }
+            }
+
+            // 1-Tap Urgent Sprint / Boost Button
+            let sprintCD = vm.sprintCooldown
+            let sprintReady = sprintCD <= 0
+            Button { vm.triggerUrgentSprint() } label: {
+                VStack(spacing: 2) {
+                    Image(systemName: "flame.fill").font(.system(size: 13, weight: .black))
+                    Text(sprintReady ? (vm.selectedRole == .police ? "폭주" : "질주") : "\(Int(ceil(sprintCD)))초")
+                        .font(.system(size: 9.5, weight: .black))
+                }
+                .foregroundStyle(sprintReady ? NoirTheme.abyss : NoirTheme.mutedText)
+                .frame(width: 50, height: 42)
+                .background(RoundedRectangle(cornerRadius: 9).fill(sprintReady ? (vm.selectedRole == .police ? NoirTheme.sirenBlue : NoirTheme.gold) : NoirTheme.panel))
+                .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(sprintReady ? Color.white.opacity(0.7) : NoirTheme.border.opacity(0.4), lineWidth: 1.0))
+            }
+            .disabled(!sprintReady)
 
             if vm.selectedRole == .thief {
                 Button { vm.triggerDisguise() } label: {
@@ -644,7 +943,7 @@ struct MatchHUDView: View {
                     .font(.system(size: 9.0, weight: .heavy))
             }
             .foregroundStyle(active ? NoirTheme.abyss : (onCooldown ? NoirTheme.mutedText : NoirTheme.paperText))
-            .frame(width: 56, height: 42)
+            .frame(width: 48, height: 42)
             .background(RoundedRectangle(cornerRadius: 9).fill(active ? NoirTheme.amber : NoirTheme.panel.opacity(0.95)))
             .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(active ? NoirTheme.gold : NoirTheme.border.opacity(0.55), lineWidth: 1))
         }

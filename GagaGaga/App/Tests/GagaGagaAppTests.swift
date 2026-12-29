@@ -11,7 +11,7 @@ final class GagaGagaAppTests: XCTestCase {
         let vm = GameViewModel(persistence: persistence)
 
         XCTAssertTrue(vm.persistence.isChapterPlayable(DaeguScenarios.ch01Junggu, role: .police))
-        XCTAssertFalse(vm.persistence.isChapterPlayable(DaeguScenarios.ch01Junggu, role: .thief))
+        XCTAssertTrue(vm.persistence.isChapterPlayable(DaeguScenarios.ch01Junggu, role: .thief))
         XCTAssertFalse(vm.persistence.isChapterPlayable(NationalScenarios.busanYeongdo, role: .police))
         XCTAssertFalse(vm.persistence.progress.isModePlayable(.treasureRaid))
 
@@ -48,11 +48,11 @@ final class GagaGagaAppTests: XCTestCase {
         let vm = GameViewModel(persistence: PersistenceStore(store: InMemoryStore()))
         vm.toggleLoadoutItem(.droneRecon, role: .police)
         XCTAssertTrue(vm.selectedLoadout(for: .police).contains(.droneRecon))
-        XCTAssertEqual(vm.selectedLoadout(for: .police).count, 2)
+        XCTAssertEqual(vm.selectedLoadout(for: .police).count, 3)
 
         vm.toggleLoadoutItem(.treasureBait, role: .thief)
         XCTAssertTrue(vm.selectedLoadout(for: .thief).contains(.treasureBait))
-        XCTAssertEqual(vm.selectedLoadout(for: .thief).count, 2)
+        XCTAssertEqual(vm.selectedLoadout(for: .thief).count, 3)
     }
 
     func testStoreKitNonConsumablePurchaseAndRestore() async throws {

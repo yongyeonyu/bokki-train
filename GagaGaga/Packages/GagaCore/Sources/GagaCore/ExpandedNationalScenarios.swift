@@ -153,7 +153,7 @@ public enum ExpandedNationalScenarios {
         metroLabel: "동해선 광역전철",
         mainRoadLabel: "삼산로·번영로",
         relicSpot: (4, "터미널 이중 전표", "매표소 옆 낡은 사물함 12번, 태화강 조선소 하청 도장이 찍힌 봉투."),
-        spotA: (8, "야음시장 국밥 쪽지", "다대기 통 아래 끼워 둔 태화강역 열차 시각."),
+        spotA: (8, "야음시장 밀거래 쪽지", "철문 틈새에 끼워 둔 태화강역 막차 시각과 접선 암호."),
         spotB: (11, "장생포 부두 메모", "고래 박물관 난간 밑에 묶인 울산대교 출항 번호."),
         openingPolice: "부산 영도에서 나온 파란 끈 송장. 그 첫 번째 발송지가 울산 삼산동이다.",
         openingThief: "남의 피 묻은 퇴직금으로 판 키우는 놈, 오늘 내가 두 배로 되받는다.",
@@ -754,7 +754,7 @@ public enum ExpandedNationalScenarios {
     ],
     policeWin: [
         beat("uldk_pw1", .taesu, "전국 팔도에서 모은 패, 다 이 손에 있다. 이제 마지막 판 — 서울로 갑니다.", .warm),
-        beat("uldk_pw2", .donggu, "남산 방송국 앞에서 기다릴게. 국밥 두 그릇 값 잊지 마라.", .warm)
+        beat("uldk_pw2", .donggu, "남산 방송국 앞에서 기다릴게. 마지막 판, 거기서 끝장내자.", .tense)
     ],
     policeLose: [
         beat("uldk_pl1", .narrator, "독도 등대의 회전등이 빗줄기를 가를 때, 암호판의 불빛은 이미 서울 남산을 향하고 있었다.", .tense)

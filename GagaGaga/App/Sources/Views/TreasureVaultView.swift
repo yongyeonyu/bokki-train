@@ -300,8 +300,8 @@ struct TreasureVaultView: View {
                     .noirCard(border: NoirTheme.amber.opacity(0.55), fill: NoirTheme.slate, radius: 13)
                 }
 
-                // 15-Region Dual-Perspective Episode Dossiers
-                Text("전국 15부작 양면 시점 사건 기록 (형사 한태수 vs 도둑의 사연)")
+                // 18-Region Dual-Perspective Episode Dossiers
+                Text("전국 18부작 양면 시점 사건 기록 (형사 한태수 vs 도둑의 사연)")
                     .font(.system(size: 14, weight: .black))
                     .foregroundStyle(NoirTheme.gold)
 

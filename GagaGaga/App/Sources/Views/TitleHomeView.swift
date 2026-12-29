@@ -73,202 +73,83 @@ struct TitleHomeView: View {
                 .allowsHitTesting(false)
 
                 HStack(spacing: 24) {
-                    // LEFT COLUMN — Branding, Quote Hook & Portrait Strip
-                    VStack(alignment: .leading, spacing: 12) {
-                        HStack(spacing: 8) {
-                            NoirStampBadge(text: "EP.01 DAEGU", color: NoirTheme.amber)
-                            NoirStampBadge(text: "ZERO ADS · 0% P2W", color: NoirTheme.teal)
-                            if vm.progressSnapshot.isFullGameUnlocked {
-                                NoirStampBadge(text: "FULL EDITION", color: NoirTheme.gold)
-                            }
-                        }
-
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("가가 가가?")
-                                .font(.system(size: min(56, geo.size.height * 0.145), weight: .black, design: .rounded))
-                                .foregroundStyle(
-                                    LinearGradient(
-                                        colors: [.white, NoirTheme.inkPaper],
-                                        startPoint: .top,
-                                        endPoint: .bottom
-                                    )
+                    // LEFT COLUMN — Minimalist K-Noir Title
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("가가 가가?")
+                            .font(.system(size: min(68, geo.size.height * 0.17), weight: .black, design: .rounded))
+                            .foregroundStyle(
+                                LinearGradient(
+                                    colors: [.white, NoirTheme.inkPaper],
+                                    startPoint: .top,
+                                    endPoint: .bottom
                                 )
-                                .shadow(color: NoirTheme.crimson.opacity(0.45), radius: 14, x: 0, y: 4)
+                            )
+                            .shadow(color: NoirTheme.crimson.opacity(0.55), radius: 18, x: 0, y: 6)
 
-                            Text("“형사님, 피해자와 아는 사이십니까?”  —  “아니요. 저기 담 넘는 놈이요.”")
-                                .font(.system(size: 12.5, weight: .semibold))
-                                .foregroundStyle(NoirTheme.amber)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.75)
-
-                            Text("실시간 택시 블러핑 · 경광등 양방향 포위 · 은색 새 보물찾기")
-                                .font(.system(size: 12, weight: .medium))
-                                .foregroundStyle(NoirTheme.mutedText)
-                        }
-
-                        // Character portrait ribbon
-                        HStack(spacing: -8) {
-                            ForEach(["portrait_taesu", "portrait_donggu", "portrait_okbun", "portrait_q", "portrait_haejin"], id: \.self) { asset in
-                                Image(asset)
-                                    .resizable()
-                                    .scaledToFill()
-                                    .frame(width: 44, height: 44)
-                                    .clipShape(Circle())
-                                    .overlay(Circle().stroke(NoirTheme.abyss, lineWidth: 2))
-                                    .overlay(Circle().stroke(NoirTheme.amber.opacity(0.5), lineWidth: 0.8))
-                                    .shadow(color: .black.opacity(0.5), radius: 6, y: 2)
-                            }
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("전국 \(NationalScenarios.provinces.count)개 광역·도·도서 · 총 \(NationalScenarios.allChapters.count)구역")
-                                    .font(.system(size: 11, weight: .bold))
-                                    .foregroundStyle(NoirTheme.paperText)
-                                Text("수집한 유물 \(vm.progressSnapshot.collectedRelicIds.count)/\(NationalScenarios.allRelics.count) · 클리어 \(vm.progressSnapshot.clearedDistrictCount)/\(NationalScenarios.allChapters.count)")
-                                    .font(.system(size: 10, weight: .medium, design: .monospaced))
-                                    .foregroundStyle(NoirTheme.sirenBlue)
-                                HStack(spacing: 5) {
-                                    NoirStampBadge(text: "형사 \(vm.progressSnapshot.policeCareerRank.koreanLabel)", color: NoirTheme.color(hex: vm.progressSnapshot.policeCareerRank.colorHex))
-                                    NoirStampBadge(text: "수배 \(vm.progressSnapshot.thiefBountyTier.bountyText)", color: NoirTheme.color(hex: vm.progressSnapshot.thiefBountyTier.colorHex))
-                                }
-                            }
-                            .padding(.leading, 18)
-                        }
-                        .padding(.top, 4)
-
-                        Spacer(minLength: 0)
-
-                        // Bottom bar: Difficulty & Settings
-                        HStack(spacing: 10) {
-                            ForEach(Difficulty.allCases, id: \.self) { diff in
-                                Button {
-                                    vm.selectedDifficulty = diff
-                                    vm.audio.play(.uiTap, volumeScale: 0.6)
-                                } label: {
-                                    Text(diff.displayName)
-                                        .font(.system(size: 11.5, weight: .heavy))
-                                        .foregroundStyle(vm.selectedDifficulty == diff ? NoirTheme.abyss : NoirTheme.paperText)
-                                        .padding(.horizontal, 11)
-                                        .padding(.vertical, 6)
-                                        .background(
-                                            Capsule().fill(vm.selectedDifficulty == diff ? NoirTheme.sirenBlue : NoirTheme.panel.opacity(0.85))
-                                        )
-                                        .overlay(Capsule().strokeBorder(NoirTheme.border.opacity(0.6), lineWidth: 1))
-                                }
-                            }
-
-                            Spacer()
-
-                            Button {
-                                vm.showSettingsSheet = true
-                                vm.audio.play(.uiTap)
-                            } label: {
-                                Label("설정", systemImage: "slider.horizontal.3")
-                                    .font(.system(size: 11.5, weight: .bold))
-                                    .foregroundStyle(NoirTheme.paperText)
-                                    .padding(.horizontal, 11)
-                                    .padding(.vertical, 6)
-                                    .noirCard(radius: 99)
-                            }
-                        }
+                        Text("실시간 추격 · 택시 블러핑 · 보물찾기")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(NoirTheme.amber.opacity(0.92))
+                            .tracking(0.6)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
 
-                    // RIGHT COLUMN — Primary Commercial Action Deck
-                    VStack(spacing: 10) {
+                    // RIGHT COLUMN — Ultra-Simple 4-Button Menu
+                    VStack(spacing: 12) {
                         Button {
                             vm.audio.play(.uiConfirm)
-                            vm.startCampaignChapter(DaeguScenarios.ch01Junggu, role: .police)
+                            vm.route = .campaign
                         } label: {
                             HStack(spacing: 12) {
                                 Image(systemName: "play.fill")
                                     .font(.system(size: 18, weight: .black))
-                                    .frame(width: 30)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text("중구 사건 바로 출동")
-                                        .font(.system(size: 15.5, weight: .black))
-                                    Text(vm.progressSnapshot.isFullGameUnlocked ? "경찰 / 도둑 즉시 플레이" : "무료 체험 · 경찰 시점 + 유물 1호")
-                                        .font(.system(size: 10.5, weight: .semibold))
-                                        .opacity(0.82)
-                                }
+                                    .frame(width: 26)
+                                Text("게임 시작")
+                                    .font(.system(size: 18, weight: .black))
                                 Spacer()
                                 Image(systemName: "chevron.right")
-                                    .font(.system(size: 13, weight: .bold))
+                                    .font(.system(size: 14, weight: .bold))
                             }
                             .foregroundStyle(NoirTheme.abyss)
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 12)
+                            .padding(.horizontal, 20)
+                            .padding(.vertical, 15)
                             .background(
-                                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                    .fill(LinearGradient(colors: [NoirTheme.gold, NoirTheme.amber], startPoint: .topLeading, endPoint: .bottomTrailing))
-                                    .shadow(color: NoirTheme.amber.opacity(0.45), radius: 12, y: 4)
+                                RoundedRectangle(cornerRadius: 15, style: .continuous)
+                                    .fill(LinearGradient(
+                                        colors: [Color(red: 0.44, green: 0.84, blue: 1.0), NoirTheme.sirenBlue],
+                                        startPoint: .topLeading,
+                                        endPoint: .bottomTrailing
+                                    ))
+                                    .shadow(color: NoirTheme.sirenBlue.opacity(0.45), radius: 14, y: 5)
                             )
                         }
 
                         menuTile(
-                            title: "전국 사건 캠페인",
-                            subtitle: "8대 광역·자치시 + 전국 10개 도·도서",
-                            icon: "map.fill",
-                            accent: NoirTheme.sirenBlue,
-                            badge: "\(vm.progressSnapshot.clearedDistrictCount)/\(NationalScenarios.allChapters.count)"
-                        ) {
-                            vm.route = .campaign
-                            vm.audio.play(.uiTap)
-                        }
-
-                        menuTile(
-                            title: "3분 보물 레이드",
-                            subtitle: "수수께끼 · 핫/콜드 레이더 · 타임어택",
+                            title: "보물 레이드",
                             icon: "sparkles.rectangle.stack.fill",
-                            accent: NoirTheme.gold,
-                            badge: vm.progressSnapshot.isFullGameUnlocked ? "RAID" : "본편"
+                            accent: NoirTheme.gold
                         ) {
                             vm.startTreasureRaid(DaeguScenarios.ch03Suseong)
                         }
 
                         menuTile(
-                            title: "은색 새 유물 보관함",
-                            subtitle: vm.progressSnapshot.isTrueEndingUnlocked ? "트루 엔딩 해금 · 훈장 \(NationalScenarios.allMedals.count) · 도장 \(NationalScenarios.allStamps.count)" : "6개 수집 시 Q 트루 엔딩 공개",
+                            title: "유물 보관함",
                             icon: "archivebox.fill",
-                            accent: NoirTheme.teal,
-                            badge: "\(vm.progressSnapshot.collectedRelicIds.count)/\(NationalScenarios.allRelics.count)"
+                            accent: NoirTheme.teal
                         ) {
                             vm.route = .vault
                             vm.audio.play(.uiTap)
                         }
 
-                        if !vm.progressSnapshot.isFullGameUnlocked {
-                            Button {
-                                vm.showPaywall = true
-                                vm.audio.play(.uiTap)
-                            } label: {
-                                HStack(spacing: 8) {
-                                    Image(systemName: "crown.fill")
-                                        .foregroundStyle(NoirTheme.gold)
-                                    Text("본편 일시불 해금 · \(vm.store.displayPriceText)")
-                                        .font(.system(size: 12.5, weight: .black))
-                                        .foregroundStyle(NoirTheme.gold)
-                                    Spacer()
-                                    Text("광고 없음")
-                                        .font(.system(size: 10, weight: .bold))
-                                        .foregroundStyle(NoirTheme.mutedText)
-                                }
-                                .padding(.horizontal, 14)
-                                .padding(.vertical, 9)
-                                .noirCard(border: NoirTheme.gold.opacity(0.65), fill: NoirTheme.panel.opacity(0.92), radius: 12)
-                            }
-                        } else {
-                            menuTile(
-                                title: "자유 대결 (샌드박스)",
-                                subtitle: "원하는 구역 · 경찰/도둑 자유 선택",
-                                icon: "arrow.triangle.2.circlepath.circle.fill",
-                                accent: NoirTheme.magentaClue,
-                                badge: "OPEN"
-                            ) {
-                                vm.route = .campaign
-                                vm.audio.play(.uiTap)
-                            }
+                        menuTile(
+                            title: "설정",
+                            icon: "slider.horizontal.3",
+                            accent: NoirTheme.paperText
+                        ) {
+                            vm.showSettingsSheet = true
+                            vm.audio.play(.uiTap)
                         }
                     }
-                    .frame(width: min(310, geo.size.width * 0.37))
+                    .frame(width: min(290, geo.size.width * 0.34))
                 }
                 .padding(.horizontal, 28)
                 .padding(.vertical, 20)
@@ -284,29 +165,25 @@ struct TitleHomeView: View {
         }
     }
 
-    private func menuTile(title: String, subtitle: String, icon: String, accent: Color, badge: String, action: @escaping () -> Void) -> some View {
+    private func menuTile(title: String, icon: String, accent: Color, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack(spacing: 12) {
+            HStack(spacing: 14) {
                 Image(systemName: icon)
-                    .font(.system(size: 16, weight: .bold))
+                    .font(.system(size: 17, weight: .bold))
                     .foregroundStyle(accent)
                     .frame(width: 30, height: 30)
                     .background(RoundedRectangle(cornerRadius: 8).fill(accent.opacity(0.16)))
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(title)
-                        .font(.system(size: 13.5, weight: .bold))
-                        .foregroundStyle(NoirTheme.paperText)
-                    Text(subtitle)
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(NoirTheme.mutedText)
-                        .lineLimit(1)
-                }
+                Text(title)
+                    .font(.system(size: 16, weight: .bold))
+                    .foregroundStyle(NoirTheme.paperText)
                 Spacer()
-                NoirStampBadge(text: badge, color: accent)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(NoirTheme.mutedText)
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 9)
-            .noirCard(border: accent.opacity(0.35), radius: 12)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 13)
+            .noirCard(border: accent.opacity(0.35), radius: 13)
         }
     }
 }

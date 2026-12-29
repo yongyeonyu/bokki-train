@@ -199,6 +199,29 @@ struct SettingsModalView: View {
                 .padding(14)
                 .noirCard(fill: NoirTheme.slate, radius: 14)
 
+                if !vm.progressSnapshot.isFullGameUnlocked {
+                    Button {
+                        dismiss()
+                        vm.showPaywall = true
+                        vm.audio.play(.uiTap)
+                    } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: "crown.fill")
+                                .foregroundStyle(NoirTheme.gold)
+                            Text("본편 일시불 해금 · \(vm.store.displayPriceText)")
+                                .font(.system(size: 13.5, weight: .black))
+                                .foregroundStyle(NoirTheme.gold)
+                            Spacer()
+                            Text("광고 없음")
+                                .font(.system(size: 10.5, weight: .bold))
+                                .foregroundStyle(NoirTheme.mutedText)
+                        }
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 11)
+                        .noirCard(border: NoirTheme.gold.opacity(0.65), fill: NoirTheme.panel, radius: 12)
+                    }
+                }
+
                 Text("지도 출처: © OpenStreetMap contributors · ODbL 1.0  |  배경음: Kevin MacLeod (CC-BY 4.0)")
                     .font(.system(size: 10))
                     .foregroundStyle(NoirTheme.mutedText)

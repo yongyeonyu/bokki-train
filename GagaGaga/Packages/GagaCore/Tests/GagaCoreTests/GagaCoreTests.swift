@@ -264,9 +264,9 @@ final class GagaCoreTests: XCTestCase {
         let mock = InMemoryStore()
         let store = PersistenceStore(store: mock)
 
-        // Default locked: ONLY CH.01 Police is playable!
+        // Default free-trial: CH.01 is playable as BOTH Police and Thief! CH.02+ require full-game unlock.
         XCTAssertTrue(store.isChapterPlayable(DaeguScenarios.ch01Junggu, role: .police))
-        XCTAssertFalse(store.isChapterPlayable(DaeguScenarios.ch01Junggu, role: .thief))
+        XCTAssertTrue(store.isChapterPlayable(DaeguScenarios.ch01Junggu, role: .thief))
         XCTAssertFalse(store.isChapterPlayable(DaeguScenarios.ch02Donggu, role: .police))
         XCTAssertFalse(store.isTrueEndingUnlocked)
 
@@ -387,7 +387,7 @@ final class GagaCoreTests: XCTestCase {
 
         XCTAssertEqual(engine.comboMultiplier, 1.5, accuracy: 0.001)
         XCTAssertEqual(engine.comboPeak, 1.5, accuracy: 0.001)
-        XCTAssertGreaterThan(engine.stunnedUnitTimers[0] ?? 0, 1.0, "Baited officer must be stunned for 1.2s")
+        XCTAssertGreaterThan(engine.stunnedUnitTimers[0] ?? 0, 0.8, "Baited officer must be stunned for 0.9s")
 
         let events = engine.consumeEvents()
         XCTAssertTrue(events.contains {
@@ -524,7 +524,7 @@ final class GagaCoreTests: XCTestCase {
 
         let store = PersistenceStore(store: InMemoryStore())
         store.updateLoadout(role: .police, equipment: [.droneRecon, .undercoverTaxi])
-        XCTAssertEqual(store.selectedLoadout(for: .police), [.droneRecon, .undercoverTaxi])
+        XCTAssertEqual(store.selectedLoadout(for: .police), [.droneRecon, .undercoverTaxi, .roadblock])
         store.recordSummary(summary, role: .thief, mode: .campaign, relicIdsClaimed: engine.claimedRelicIds)
         XCTAssertEqual(store.bestRank(for: engine.chapter.id), summary.rank)
         XCTAssertTrue(store.progress.totalMatchesPlayed == 1)
@@ -800,5 +800,205 @@ final class GagaCoreTests: XCTestCase {
             XCTAssertFalse(ch.thiefLoseCutscene.isEmpty, "Missing thiefLose in \(ch.id)")
             XCTAssertFalse(ch.cookieCutscene.isEmpty, "Missing cookie in \(ch.id)")
         }
+    }
+
+    // MARK: - 25. Urgent Sprint, Heat Trail, Chase Tension & Radio Clash
+
+    func testUrgentSprintHeatTrailAndChaseTension() {
+        let engine = ChaseEngine(chapter: DaeguScenarios.ch01Junggu, playerRole: .police, seed: 2027)
+        let startTension = engine.chaseTension
+
+        // Police urgent sprint activates speed boost & 9s cooldown + radioClash + sprintActivated
+        XCTAssertEqual(engine.sprintCooldown(for: 0), 0, accuracy: 0.001)
+        XCTAssertTrue(engine.triggerUrgentSprint(unitId: 0))
+        XCTAssertEqual(engine.sprintCooldown(for: 0), ChaseEngine.sprintCooldownDuration, accuracy: 0.001)
+        XCTAssertGreaterThanOrEqual(engine.policeUnits[0].speedBoostTimer, ChaseEngine.sprintBoostDuration - 0.01)
+        XCTAssertFalse(engine.triggerUrgentSprint(unitId: 0), "Immediate second sprint must be blocked by cooldown")
+
+        let sprintEvents = engine.consumeEvents()
+        XCTAssertTrue(sprintEvents.contains {
+            if case .sprintActivated(let uid, _) = $0 { return uid == 0 }
+            return false
+        }, "Must emit .sprintActivated")
+        XCTAssertTrue(sprintEvents.contains {
+            if case .radioClash = $0 { return true }
+            return false
+        }, "Must emit .radioClash")
+
+        // Move thief unvanished/undisguised/off-metro -> heatTrail drops footprints
+        engine.orderUnit(unitId: engine.thiefUnit.id, to: 5, transport: .walk)
+        for _ in 0..<22 { engine.step(rawDelta: 0.1) }
+        XCTAssertFalse(engine.heatTrail.isEmpty, "Moving unvanished thief must drop heatTrail footprints")
+
+        // Close distance between police and thief -> chaseTension rises sharply
+        engine.orderUnit(unitId: 0, to: engine.thiefUnit.currentNodeId, transport: .car)
+        for _ in 0..<18 { engine.step(rawDelta: 0.1) }
+        XCTAssertGreaterThan(engine.chaseTension, startTension, "Closer pursuit must elevate chaseTension")
+
+        // Disguise clears heatTrail immediately
+        XCTAssertTrue(engine.triggerDisguise())
+        XCTAssertTrue(engine.heatTrail.isEmpty, "Disguise must wipe active heatTrail footprints")
+    }
+
+    // MARK: - 26. Symmetrical Field Item Drops, 3-Slot Loadout & EMP/Smoke Warfare
+
+    func testFieldItemDropsAndSymmetricalItemWarfare() {
+        let engine = ChaseEngine(chapter: DaeguScenarios.ch01Junggu, playerRole: .police, seed: 2028)
+        XCTAssertEqual(engine.activeLoadout.count, 3, "Default loadout must have 3 slots")
+        XCTAssertEqual(engine.fieldItemDrops.count, 2, "Should spawn 2 initial field item drops")
+
+        // Move police unit directly onto first drop node -> grants +35 cash & police field item
+        let dropNode = engine.fieldItemDrops[0].nodeId
+        let startCash = engine.policeLedger.balance
+        XCTAssertTrue(engine.orderUnit(unitId: 0, to: dropNode, transport: .car))
+        for _ in 0..<180 {
+            if engine.heldPoliceFieldItem != nil { break }
+            engine.step(rawDelta: 0.1)
+        }
+        XCTAssertNotNil(engine.heldPoliceFieldItem, "Police should pick up field item drop")
+        XCTAssertEqual(engine.policeLedger.balance, startCash + 35)
+
+        // EMP pulse slows thief, strips disguise/vanish, and emits .fieldItemActivated
+        engine._testGrantFieldItem(role: .police, item: .empPulse)
+        XCTAssertTrue(engine.triggerDisguise())
+        XCTAssertTrue(engine.useFieldItem(role: .police, unitId: 0))
+        XCTAssertGreaterThan(engine.empSlowTimer, 4.0)
+        XCTAssertEqual(engine.thiefUnit.disguiseTimer, 0)
+        XCTAssertNil(engine.heldPoliceFieldItem)
+
+        // Thief smoke bomb wipes heatTrail, vanishes thief, and stuns nearby police
+        engine._testGrantFieldItem(role: .thief, item: .smokeBomb)
+        XCTAssertTrue(engine.useFieldItem(role: .thief, unitId: engine.thiefUnit.id))
+        XCTAssertTrue(engine.heatTrail.isEmpty)
+        XCTAssertTrue(engine.isThiefVanished)
+        XCTAssertNil(engine.heldThiefFieldItem)
+    }
+
+    // MARK: - 27. Face-to-Face Instant Hot Pursuit & Disguise Slip-Past
+
+    func testFaceToFaceHotPursuitAndDisguiseSlipPast() {
+        // 1) Undisguised head-on encounter on edge 0 (교동길) triggers instant Hot Pursuit
+        let engine = ChaseEngine(chapter: DaeguScenarios.ch01Junggu, playerRole: .police, seed: 2029)
+        XCTAssertFalse(engine.isHotPursuitActive)
+        XCTAssertTrue(engine.orderUnit(unitId: 0, to: 1, transport: .car, isManual: false))
+        XCTAssertTrue(engine.orderUnit(unitId: engine.thiefUnit.id, to: 0, transport: .walk, isManual: false))
+
+        var pursuitStarted = false
+        for _ in 0..<25 {
+            engine.step(rawDelta: 0.1)
+            let evs = engine.consumeEvents()
+            if evs.contains(where: {
+                if case .hotPursuitStarted = $0 { return true }
+                return false
+            }) {
+                pursuitStarted = true
+                break
+            }
+        }
+        XCTAssertTrue(pursuitStarted, "Undisguised head-on encounter must emit .hotPursuitStarted")
+        XCTAssertTrue(engine.isHotPursuitActive, "Hot Pursuit must become active immediately")
+        XCTAssertTrue(engine.hotPursuitOfficerIds.contains(0), "Spotting officer 0 must lock onto thief")
+        XCTAssertGreaterThanOrEqual(engine.chaseTension, 0.78, "Hot Pursuit must floor chaseTension at >= 0.78")
+
+        // 2) Activating disguise ends Hot Pursuit immediately
+        XCTAssertTrue(engine.triggerDisguise())
+        XCTAssertFalse(engine.isHotPursuitActive, "Disguise must break active Hot Pursuit")
+        let escapeEvents = engine.consumeEvents()
+        XCTAssertTrue(escapeEvents.contains {
+            if case .hotPursuitEnded(let escaped) = $0 { return escaped }
+            return false
+        }, "Breaking pursuit with disguise must emit .hotPursuitEnded(escaped: true)")
+
+        // 3) Disguised face-to-face encounter slips past without triggering Hot Pursuit
+        let slipEngine = ChaseEngine(chapter: DaeguScenarios.ch01Junggu, playerRole: .thief, seed: 2030)
+        XCTAssertTrue(slipEngine.triggerDisguise())
+        _ = slipEngine.consumeEvents()
+        XCTAssertTrue(slipEngine.orderUnit(unitId: 0, to: 1, transport: .car, isManual: false))
+        XCTAssertTrue(slipEngine.orderUnit(unitId: slipEngine.thiefUnit.id, to: 0, transport: .walk, isManual: false))
+
+        var slippedPast = false
+        for _ in 0..<45 {
+            slipEngine.step(rawDelta: 0.1)
+            let evs = slipEngine.consumeEvents()
+            if evs.contains(where: {
+                if case .disguiseSlipPast = $0 { return true }
+                return false
+            }) {
+                slippedPast = true
+                break
+            }
+        }
+        XCTAssertFalse(slipEngine.isHotPursuitActive, "Disguised thief must NEVER trigger Hot Pursuit")
+        XCTAssertTrue(slippedPast, "Disguised close encounter must emit .disguiseSlipPast")
+    }
+
+    // MARK: - 28. Role-Aware Difficulty (Police Count, Thief Cash, Allies), Police 2 Visuals & Neutral Mediator Q
+
+    func testRoleAwareDifficultyPoliceCountCashAlliesAndMediatorQ() {
+        // Thief difficulty scaling: Story (1 cop, 360 cash, syndicate, 2 disguise) -> Standard (2, 260, local, 1) -> Extreme (3, 160, none, 0)
+        let tStory = ChaseEngine(chapter: DaeguScenarios.ch01Junggu, playerRole: .thief, difficulty: .story, seed: 3001)
+        XCTAssertEqual(tStory.policeUnits.count, 1)
+        XCTAssertEqual(tStory.thiefLedger.startCash, 360)
+        XCTAssertEqual(tStory.difficultyProfile.allyTier, .syndicate)
+        XCTAssertEqual(tStory.thiefUnit.disguiseCharges, 2)
+
+        let tStd = ChaseEngine(chapter: DaeguScenarios.ch01Junggu, playerRole: .thief, difficulty: .standard, seed: 3002)
+        XCTAssertEqual(tStd.policeUnits.count, 2)
+        XCTAssertEqual(tStd.thiefLedger.startCash, 260)
+        XCTAssertEqual(tStd.difficultyProfile.allyTier, .localAlly)
+        XCTAssertEqual(tStd.thiefUnit.disguiseCharges, 1)
+
+        let tExt = ChaseEngine(chapter: DaeguScenarios.ch01Junggu, playerRole: .thief, difficulty: .extreme, seed: 3003)
+        XCTAssertEqual(tExt.policeUnits.count, 3)
+        XCTAssertEqual(tExt.thiefLedger.startCash, 160)
+        XCTAssertEqual(tExt.difficultyProfile.allyTier, .none)
+        XCTAssertEqual(tExt.thiefUnit.disguiseCharges, 0)
+
+        // Police difficulty scaling: Story (3 cops, 180 cash, none) -> Standard (2, 260, local) -> Extreme (1, 380, syndicate)
+        let pStory = ChaseEngine(chapter: DaeguScenarios.ch01Junggu, playerRole: .police, difficulty: .story, seed: 3004)
+        XCTAssertEqual(pStory.policeUnits.count, 3)
+        XCTAssertEqual(pStory.thiefLedger.startCash, 180)
+        XCTAssertEqual(pStory.difficultyProfile.allyTier, .none)
+
+        let pStd = ChaseEngine(chapter: DaeguScenarios.ch01Junggu, playerRole: .police, difficulty: .standard, seed: 3005)
+        XCTAssertEqual(pStd.policeUnits.count, 2)
+        XCTAssertEqual(pStd.thiefLedger.startCash, 260)
+        XCTAssertEqual(pStd.difficultyProfile.allyTier, .localAlly)
+
+        let pExt = ChaseEngine(chapter: DaeguScenarios.ch01Junggu, playerRole: .police, difficulty: .extreme, seed: 3006)
+        XCTAssertEqual(pExt.policeUnits.count, 1)
+        XCTAssertEqual(pExt.thiefLedger.startCash, 380)
+        XCTAssertEqual(pExt.difficultyProfile.allyTier, .syndicate)
+
+        // Police 2 must NEVER use .narrator or portrait_q across all chapters
+        for ch in NationalScenarios.allChapters {
+            let eng = ChaseEngine(chapter: ch, playerRole: .police, difficulty: .standard, seed: 3010)
+            let off2 = eng.policeUnits[1]
+            XCTAssertNotEqual(off2.speaker, .narrator, "Police 2 must not use .narrator in \(ch.id)")
+            XCTAssertNotEqual(off2.speaker, .q, "Police 2 must not use .q in \(ch.id)")
+            XCTAssertNotEqual(off2.resolvedPortraitAssetName, "portrait_q", "Police 2 must not show portrait_q in \(ch.id)")
+        }
+
+        // Neutral Mediator Q deals work symmetrically, enforce cooldown, preserve ledger, emit .mediatorQBroadcast
+        let qEng = ChaseEngine(chapter: DaeguScenarios.ch01Junggu, playerRole: .police, difficulty: .standard, seed: 3020)
+        let startPolCash = qEng.policeLedger.available
+        XCTAssertTrue(qEng.executeMediatorQDeal(.intelScan, role: .police))
+        XCTAssertEqual(qEng.policeLedger.available, startPolCash - MediatorQDeal.intelScan.cost)
+        XCTAssertGreaterThan(qEng.mediatorQCooldown, 17.0)
+        XCTAssertFalse(qEng.executeMediatorQDeal(.supplyDrop, role: .police), "Cooldown must block immediate second Q deal")
+        let qEvents = qEng.consumeEvents()
+        XCTAssertTrue(qEvents.contains {
+            if case .mediatorQBroadcast = $0 { return true }
+            return false
+        })
+
+        // Advance cooldown, verify .supplyDrop and .brokerShift
+        for _ in 0..<200 { qEng.step(rawDelta: 0.1) }
+        XCTAssertTrue(qEng.executeMediatorQDeal(.supplyDrop, role: .thief))
+        for _ in 0..<200 { qEng.step(rawDelta: 0.1) }
+        let beforeBroker = qEng.brokerArrivalTime
+        XCTAssertTrue(qEng.executeMediatorQDeal(.brokerShift, role: .police))
+        XCTAssertEqual(qEng.brokerArrivalTime, beforeBroker + 15.0, accuracy: 0.01)
+        XCTAssertTrue(qEng.policeLedger.isValid && qEng.thiefLedger.isValid)
     }
 }

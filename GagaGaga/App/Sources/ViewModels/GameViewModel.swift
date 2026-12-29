@@ -19,6 +19,13 @@ struct MindGameCutInBanner: Identifiable, Equatable {
     let isPlayerWin: Bool
 }
 
+struct RadioClashBanner: Identifiable, Equatable {
+    let id = UUID()
+    let speaker: CharacterSpeaker
+    let line: String
+    let isTaunt: Bool
+}
+
 @MainActor
 final class GameViewModel: ObservableObject {
     @Published var route: AppRoute = .home
@@ -56,7 +63,19 @@ final class GameViewModel: ObservableObject {
     @Published var activeTaxiBooking: TaxiBooking?
     @Published var taxiCooldown: Double = 0
     @Published var equipCooldown: Double = 0
-    @Published var activeLoadout: [EquipmentKind] = [.roadblock, .verifyBoarding]
+    @Published var activeLoadout: [EquipmentKind] = [.roadblock, .droneRecon, .verifyBoarding]
+    @Published var heldFieldItem: FieldItemKind?
+    @Published var empSlowActive: Bool = false
+    @Published var chopperSpotActive: Bool = false
+    @Published var mediatorQCooldown: Double = 0
+    @Published var mediatorQBrokerShiftUsed: Bool = false
+    @Published var mediatorQBanner: (headline: String, detail: String)?
+    @Published var showMediatorQDrawer: Bool = false
+    @Published var thiefAllyTier: ThiefAllyTier = .localAlly
+    @Published var policeCountInMatch: Int = 2
+    @Published var zoomTransitionTarget: ChapterDefinition?
+    @Published var zoomTransitionProvinceId: String = "daegu"
+    @Published var zoomTransitionProgress: CGFloat = 0
     @Published var qAdvice: QAdvice = QAdvice(message: "지도를 터치하거나 형사를 드래그해 출동하세요.")
     @Published var radarReading: RadarReading = RadarReading(heat: 0, tier: .cold, distanceMeters: 0, compassHint: "", nearestSpotId: nil, nearestRiddle: nil)
     @Published var treasuresClaimedCount: Int = 0
@@ -78,6 +97,13 @@ final class GameViewModel: ObservableObject {
     @Published var isFeverTime: Bool = false
     @Published var nearMissBanner: String?
     @Published var activeCutIn: MindGameCutInBanner?
+    @Published var activeRadioClash: RadioClashBanner?
+    @Published var chaseTension: Double = 0
+    @Published var secondsUntilBroker: Double = 72
+    @Published var sprintCooldown: Double = 0
+    @Published var isPincerLocked: Bool = false
+    @Published var isHotPursuitActive: Bool = false
+    @Published var hotPursuitRemaining: Double = 0
     @Published var bridgeOpen: Bool = true
 
     // Drama Cutscene & Signature B&W Slash Overlay
@@ -102,9 +128,12 @@ final class GameViewModel: ObservableObject {
     private var hudTickCounter: Int = 0
     private var toastDismissTask: Task<Void, Never>?
     private var cutInDismissTask: Task<Void, Never>?
+    private var radioClashDismissTask: Task<Void, Never>?
+    private var mediatorQBannerTask: Task<Void, Never>?
     private var nearMissDismissTask: Task<Void, Never>?
     private var autoHighlightTask: Task<Void, Never>?
     private var lastRadarPingTime: Double = -99
+    private var lastHeartbeatTime: Double = -99
     private var cancellables = Set<AnyCancellable>()
 
     init(persistence: PersistenceStore = PersistenceStore()) {
@@ -137,17 +166,15 @@ final class GameViewModel: ObservableObject {
     // MARK: - Loadout Deck Helpers
 
     func selectedLoadout(for role: GameRole) -> [EquipmentKind] {
-        let raw = persistence.selectedLoadout(for: role)
-        if raw.count >= 2 { return Array(raw.prefix(2)) }
-        return role == .police ? [.roadblock, .verifyBoarding] : [.waitTaxi, .decoyBag]
+        persistence.selectedLoadout(for: role)
     }
 
     func toggleLoadoutItem(_ kind: EquipmentKind, role: GameRole) {
         var current = selectedLoadout(for: role)
         if current.contains(kind) {
-            return // always keep 2 equipped
+            return // always keep 3 equipped
         }
-        if current.count >= 2 {
+        if current.count >= 3 {
             current.removeFirst()
         }
         current.append(kind)
@@ -158,7 +185,7 @@ final class GameViewModel: ObservableObject {
 
     // MARK: - Navigation & Launching
 
-    func startCampaignChapter(_ chapter: ChapterDefinition, role: GameRole, skipIntro: Bool = false) {
+    func startCampaignChapter(_ chapter: ChapterDefinition, role: GameRole, skipIntro: Bool = false, animateZoom: Bool = false) {
         if !persistence.isChapterPlayable(chapter, role: role) {
             showPaywall = true
             audio.play(.uiAlert)
@@ -167,7 +194,27 @@ final class GameViewModel: ObservableObject {
         selectedChapter = chapter
         selectedRole = role
         selectedTransport = role == .police ? .car : .walk
-        launchEngine(chapter: chapter, role: role, mode: .campaign, skipIntro: skipIntro)
+        if animateZoom {
+            let provId = NationalScenarios.provinces.first(where: { $0.chapters.contains(where: { $0.id == chapter.id }) })?.id ?? "daegu"
+            zoomTransitionProvinceId = provId
+            zoomTransitionProgress = 0
+            zoomTransitionTarget = chapter
+            audio.play(.orderWhoosh, haptic: .medium)
+            withAnimation(.easeInOut(duration: 0.95)) {
+                zoomTransitionProgress = 1.0
+            }
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .milliseconds(980))
+                guard let self else { return }
+                self.launchEngine(chapter: chapter, role: role, mode: .campaign, skipIntro: skipIntro)
+                withAnimation(.easeOut(duration: 0.25)) {
+                    self.zoomTransitionTarget = nil
+                    self.zoomTransitionProgress = 0
+                }
+            }
+        } else {
+            launchEngine(chapter: chapter, role: role, mode: .campaign, skipIntro: skipIntro)
+        }
     }
 
     func startTreasureRaid(_ chapter: ChapterDefinition = DaeguScenarios.ch03Suseong) {
@@ -216,6 +263,8 @@ final class GameViewModel: ObservableObject {
         self.isSlowMoActive = false
         self.activeCutIn = nil
         self.nearMissBanner = nil
+        self.mediatorQBanner = nil
+        self.showMediatorQDrawer = false
         self.activeGimmickBanner = chapter.gimmick.displayName
         self.route = .match
         scene.configure(with: newEngine)
@@ -288,6 +337,17 @@ final class GameViewModel: ObservableObject {
             case .cold: break
             }
         }
+
+        // Distance-based heartbeat haptic & subtle audio pulse under high chase tension
+        if chaseTension >= 0.55 {
+            let norm = max(0, min(1, (chaseTension - 0.55) / 0.45))
+            let period = 0.95 - norm * (0.95 - 0.42)
+            if (elapsedSeconds - lastHeartbeatTime) >= period {
+                lastHeartbeatTime = elapsedSeconds
+                let style: UIImpactFeedbackGenerator.FeedbackStyle = chaseTension >= 0.80 ? .medium : .light
+                audio.play(.heartbeatSlowMo, volumeScale: Float(0.22 + norm * 0.32), haptic: style)
+            }
+        }
     }
 
     private func drainEngineEvents(_ engine: ChaseEngine) {
@@ -312,14 +372,50 @@ final class GameViewModel: ObservableObject {
                 audio.play(.nearMissWhoosh, haptic: .heavy)
                 let pt = engine.chapter.node(id: nodeId).map { NormPoint(x: $0.x, y: $0.y) }
                 scene.triggerClutchZoomPunch(normPoint: pt, intensity: 1.14)
+                scene.triggerCameraShake(amplitude: 7.5, duration: 0.24)
                 showNearMiss(String(format: "간발의 차! %.1f초 차이로 엇갈렸다!", delta))
             case .clutchHitStop(let title):
                 audio.play(.cutInObjection, haptic: .heavy)
                 scene.triggerClutchZoomPunch(normPoint: engine.unitPosition(engine.thiefUnit), intensity: 1.18)
+                scene.triggerCameraShake(amplitude: 9.0, duration: 0.28)
                 triggerSlashFlash(title: title)
             case .mindGameCutIn(let speaker, let headline, let detail, let isPlayerWin):
                 audio.play(isPlayerWin ? .cutInObjection : .uiAlert, haptic: .heavy)
+                scene.triggerCameraShake(amplitude: 6.0, duration: 0.20)
                 showCutIn(MindGameCutInBanner(speaker: speaker, headline: headline, detail: detail, isPlayerWin: isPlayerWin))
+            case .radioClash(let speaker, let line, let isTaunt):
+                audio.playVoiceBlip(for: speaker, volumeScale: 0.85)
+                showRadioClash(RadioClashBanner(speaker: speaker, line: line, isTaunt: isTaunt))
+            case .sprintActivated(let unitId, _):
+                let isPolice = engine.unit(id: unitId)?.role == .police
+                scene.triggerSprintBurst(unitId: unitId, isPolice: isPolice)
+                audio.playOrderWhoosh(volumeScale: 1.0, haptic: .heavy)
+            case .fieldItemSpawned:
+                audio.play(.radarWarm, volumeScale: 0.45)
+            case .fieldItemPickedUp(let role, let item, let nodeId):
+                if role == engine.playerRole {
+                    audio.play(.treasureFound, volumeScale: 0.8, haptic: .medium)
+                    if let n = engine.chapter.node(id: nodeId) {
+                        scene.triggerFieldItemVFX(role: role, item: item, normPoint: NormPoint(x: n.x, y: n.y))
+                    }
+                }
+            case .fieldItemActivated(let role, let item, let pt):
+                scene.triggerFieldItemVFX(role: role, item: item, normPoint: pt)
+                audio.play(.cutInObjection, volumeScale: 0.75, haptic: .heavy)
+            case .hotPursuitStarted(_, _):
+                scene.triggerHotPursuitFlash(normPoint: engine.unitPosition(engine.thiefUnit))
+                audio.play(.sirenPulse, volumeScale: 1.0, haptic: .heavy)
+                audio.setBGMState(.climax)
+            case .hotPursuitEnded(let escaped):
+                if escaped {
+                    showToast("추격전 종료 — 시야 이탈")
+                }
+            case .disguiseSlipPast(_, _):
+                scene.triggerDisguiseSlipPop(normPoint: engine.unitPosition(engine.thiefUnit))
+                audio.play(.bluffCancel, volumeScale: 0.75, haptic: .light)
+            case .mediatorQBroadcast(let headline, let detail):
+                showMediatorQBanner(headline: headline, detail: detail)
+                audio.play(.radioSquelch, volumeScale: 0.85, haptic: .medium)
             case .comboChanged(let mult):
                 if mult > 1.0 {
                     audio.play(.comboUp, haptic: .medium)
@@ -501,7 +597,7 @@ final class GameViewModel: ObservableObject {
         let transport: TransportMode = engine.playerRole == .police
             ? (selectedTransport == .walk ? .walk : .car)
             : selectedTransport
-        if engine.orderUnit(unitId: unitId, to: targetNodeId, transport: transport) {
+        if engine.orderUnit(unitId: unitId, to: targetNodeId, transport: transport, isManual: true) {
             audio.playOrderWhoosh(volumeScale: 0.85, haptic: .light)
             scene.triggerDispatchRipple(nodeId: targetNodeId, isPolice: engine.playerRole == .police)
         }
@@ -601,6 +697,31 @@ final class GameViewModel: ObservableObject {
         }
     }
 
+    func triggerUrgentSprint() {
+        guard let engine else { return }
+        if engine.triggerUrgentSprint(unitId: selectedUnitId) {
+            drainEngineEvents(engine)
+            refreshHUDFromEngine()
+        }
+    }
+
+    func useHeldFieldItem() {
+        guard let engine else { return }
+        if engine.useFieldItem(role: engine.playerRole, unitId: selectedUnitId) {
+            drainEngineEvents(engine)
+            refreshHUDFromEngine()
+        }
+    }
+
+    func executeMediatorQDeal(_ deal: MediatorQDeal) {
+        guard let engine else { return }
+        if engine.executeMediatorQDeal(deal, role: engine.playerRole) {
+            showMediatorQDrawer = false
+            drainEngineEvents(engine)
+            refreshHUDFromEngine()
+        }
+    }
+
     func searchTreasureNow() {
         guard let engine else { return }
         if isCriticalDigOpen {
@@ -684,6 +805,24 @@ final class GameViewModel: ObservableObject {
         }
     }
 
+    private func showRadioClash(_ banner: RadioClashBanner) {
+        activeRadioClash = banner
+        radioClashDismissTask?.cancel()
+        radioClashDismissTask = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(3.6))
+            if self.activeRadioClash?.id == banner.id { self.activeRadioClash = nil }
+        }
+    }
+
+    private func showMediatorQBanner(headline: String, detail: String) {
+        mediatorQBanner = (headline, detail)
+        mediatorQBannerTask?.cancel()
+        mediatorQBannerTask = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(3.8))
+            if self.mediatorQBanner?.headline == headline { self.mediatorQBanner = nil }
+        }
+    }
+
     private func refreshHUDFromEngine() {
         guard let engine else { return }
         elapsedSeconds = engine.elapsedTime
@@ -696,6 +835,13 @@ final class GameViewModel: ObservableObject {
         taxiCooldown = engine.taxiCancelCooldown
         equipCooldown = engine.equipmentCooldown(for: engine.playerRole)
         activeLoadout = engine.activeLoadout
+        heldFieldItem = engine.heldFieldItem(for: engine.playerRole)
+        empSlowActive = engine.empSlowTimer > 0
+        chopperSpotActive = engine.chopperSpotTimer > 0
+        mediatorQCooldown = engine.mediatorQCooldown
+        mediatorQBrokerShiftUsed = engine.mediatorQBrokerShiftUsedBy.contains(engine.playerRole)
+        thiefAllyTier = engine.difficultyProfile.allyTier
+        policeCountInMatch = engine.policeUnits.count
         brokerArrived = engine.brokerArrived
         treasuresClaimedCount = engine.treasureSpots.filter { $0.claimedBy != nil }.count
         treasuresTotalCount = engine.treasureSpots.count
@@ -706,6 +852,12 @@ final class GameViewModel: ObservableObject {
         comboMultiplier = engine.comboMultiplier
         wantedStars = engine.wantedStars
         isFeverTime = engine.isFeverTime
+        chaseTension = engine.chaseTension
+        secondsUntilBroker = engine.secondsUntilBroker
+        sprintCooldown = engine.sprintCooldown(for: selectedUnitId)
+        isPincerLocked = engine.isPincerLocked
+        isHotPursuitActive = engine.isHotPursuitActive
+        hotPursuitRemaining = engine.hotPursuitTimer
         let prevBridgeOpen = bridgeOpen
         bridgeOpen = engine.bridgeOpen
         if prevBridgeOpen && !bridgeOpen && engine.chapter.gimmick == .bridgeLift {
@@ -729,7 +881,7 @@ final class GameViewModel: ObservableObject {
             }
         }
 
-        if isFeverTime || brokerArrived || surroundPercent >= 65 {
+        if isFeverTime || brokerArrived || surroundPercent >= 65 || isHotPursuitActive {
             audio.setBGMState(.climax)
         } else if surroundPercent > 0 || currentAct >= 2 || engine.mode == .treasureRaid {
             audio.setBGMState(.chase)
@@ -752,8 +904,23 @@ final class GameViewModel: ObservableObject {
         guard let flagIdx = args.firstIndex(of: "--qa-screen"), flagIdx + 1 < args.count else { return }
         let target = args[flagIdx + 1]
         switch target {
-        case "home": route = .home
-        case "campaign": route = .campaign
+        case "home", "menu_simple": route = .home
+        case "campaign", "campaign_difficulty":
+            selectedProvinceId = "daegu"
+            selectedRole = .thief
+            selectedDifficulty = .extreme
+            route = .campaign
+        case "police_q_separation":
+            selectedRole = .police
+            selectedDifficulty = .story
+            let ch = DaeguScenarios.ch01Junggu
+            launchEngine(chapter: ch, role: .police, mode: .campaign, skipIntro: true)
+            if let eng = engine {
+                eng.step(rawDelta: 4.0)
+                refreshHUDFromEngine()
+                scene.syncState(engine: eng, selectedUnitId: selectedUnitId, highlightedNodeId: qAdvice.highlightedNodeId, blockMode: false, taxiMode: false)
+                showMediatorQDrawer = true
+            }
         case "campaign_seoul":
             selectedProvinceId = "seoul"
             route = .campaign
@@ -845,6 +1012,73 @@ final class GameViewModel: ObservableObject {
             launchEngine(chapter: DaeguScenarios.ch01Junggu, role: .police, mode: .campaign, skipIntro: true)
             engine?.step(rawDelta: 12.0)
             refreshHUDFromEngine()
+        case "noir_ch01_opening":
+            persistence.setFullGameUnlocked(true); progressSnapshot = persistence.progress
+            selectedChapter = DaeguScenarios.ch01Junggu
+            launchEngine(chapter: DaeguScenarios.ch01Junggu, role: .police, mode: .campaign, skipIntro: true)
+            pauseLoopForCutscene()
+            presentCutscene(DaeguScenarios.ch01Junggu.policeOpeningCutscene) {}
+        case "intense_chase_demo":
+            persistence.setFullGameUnlocked(true); progressSnapshot = persistence.progress
+            let ch = DaeguScenarios.ch01Junggu
+            launchEngine(chapter: ch, role: .police, mode: .campaign, skipIntro: true)
+            if let eng = engine {
+                eng.orderUnit(unitId: eng.thiefUnit.id, to: 1, transport: .walk)
+                for _ in 0..<24 { eng.step(rawDelta: 0.1) }
+                let tNode = eng.thiefUnit.currentNodeId
+                eng.orderUnit(unitId: 0, to: tNode, transport: .car)
+                eng.orderUnit(unitId: 1, to: tNode, transport: .car)
+                eng.triggerUrgentSprint(unitId: 0)
+                for _ in 0..<18 { eng.step(rawDelta: 0.1) }
+                drainEngineEvents(eng)
+                refreshHUDFromEngine()
+                activeRadioClash = RadioClashBanner(
+                    speaker: .donggu,
+                    line: "사이렌 소리 코앞이네. 2초 뒤에 여기서 증발한다.",
+                    isTaunt: true
+                )
+                chaseTension = max(chaseTension, 0.82)
+                isPincerLocked = true
+            }
+        case "national_map":
+            selectedProvinceId = "daegu"
+            selectedRole = .police
+            route = .campaign
+        case "zoom_into_daegu":
+            selectedProvinceId = "daegu"
+            selectedRole = .police
+            zoomTransitionProvinceId = "daegu"
+            zoomTransitionTarget = DaeguScenarios.ch01Junggu
+            zoomTransitionProgress = 0.52
+            route = .campaign
+        case "item_warfare_demo":
+            selectedRole = .thief
+            let ch = DaeguScenarios.ch01Junggu
+            launchEngine(chapter: ch, role: .thief, mode: .campaign, skipIntro: true)
+            if let eng = engine {
+                eng._testGrantFieldItem(role: .thief, item: .smokeBomb)
+                eng.orderUnit(unitId: eng.thiefUnit.id, to: 4, transport: .walk)
+                for _ in 0..<20 { eng.step(rawDelta: 0.1) }
+                refreshHUDFromEngine()
+                activeRadioClash = RadioClashBanner(
+                    speaker: .taesu,
+                    line: "EMP 장전 완료. 도망칠 구석 없다, 백동구!",
+                    isTaunt: false
+                )
+            }
+        case "hot_pursuit_demo":
+            selectedRole = .police
+            let ch = DaeguScenarios.ch01Junggu
+            launchEngine(chapter: ch, role: .police, mode: .campaign, skipIntro: true)
+            if let eng = engine {
+                // Officer 0 (node 0) and undisguised thief (node 1) head-on along edge 0 (교동길)
+                eng.orderUnit(unitId: 0, to: 1, transport: .car, isManual: false)
+                eng.orderUnit(unitId: eng.thiefUnit.id, to: 0, transport: .walk, isManual: false)
+                for _ in 0..<18 { eng.step(rawDelta: 0.1) }
+                drainEngineEvents(eng)
+                refreshHUDFromEngine()
+                scene.syncState(engine: eng, selectedUnitId: selectedUnitId, highlightedNodeId: qAdvice.highlightedNodeId, blockMode: false, taxiMode: false)
+            }
         case "cutin":
             launchEngine(chapter: DaeguScenarios.ch01Junggu, role: .police, mode: .campaign, skipIntro: true)
             engine?.step(rawDelta: 10.0)

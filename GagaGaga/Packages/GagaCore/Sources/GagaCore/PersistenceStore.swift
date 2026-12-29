@@ -69,12 +69,14 @@ public struct PlayerProgress: Codable, Sendable, Equatable {
 
     public static let defaultPoliceLoadout: [String] = [
         EquipmentKind.roadblock.rawValue,
+        EquipmentKind.droneRecon.rawValue,
         EquipmentKind.verifyBoarding.rawValue
     ]
 
     public static let defaultThiefLoadout: [String] = [
         EquipmentKind.waitTaxi.rawValue,
-        EquipmentKind.decoyBag.rawValue
+        EquipmentKind.decoyBag.rawValue,
+        EquipmentKind.cctvLoop.rawValue
     ]
 
     public init(
@@ -135,9 +137,9 @@ public struct PlayerProgress: Codable, Sendable, Equatable {
 
     public var isFullGameUnlocked: Bool { unlockedFullGame }
 
-    /// CH.01 Police is always free trial; Thief mode and CH.02–08 require full-game unlock.
+    /// CH.01 free trial lets players choose BOTH Police and Thief! CH.02+ require full-game unlock.
     public func isChapterPlayable(_ chapter: ChapterDefinition, role: GameRole) -> Bool {
-        if chapter.isFreeTrial && role == .police {
+        if chapter.isFreeTrial {
             return true
         }
         return unlockedFullGame
@@ -278,17 +280,29 @@ public final class PersistenceStore {
     }
 
     public func selectedLoadout(for role: GameRole) -> [EquipmentKind] {
+        let defaults: [EquipmentKind] = role == .police
+            ? [.roadblock, .droneRecon, .verifyBoarding]
+            : [.waitTaxi, .decoyBag, .cctvLoop]
         let raw = role == .police ? progress.selectedLoadoutPolice : progress.selectedLoadoutThief
-        let parsed = raw.compactMap(EquipmentKind.init(rawValue:)).filter { $0.ownerRole == role }
-        if !parsed.isEmpty {
-            return Array(parsed.prefix(2))
+        var parsed: [EquipmentKind] = []
+        for item in raw.compactMap(EquipmentKind.init(rawValue:)) where item.ownerRole == role && !parsed.contains(item) {
+            parsed.append(item)
+            if parsed.count == 3 { break }
         }
-        return role == .police ? [.roadblock, .verifyBoarding] : [.waitTaxi, .decoyBag]
+        for fallback in defaults where parsed.count < 3 && !parsed.contains(fallback) {
+            parsed.append(fallback)
+        }
+        return parsed
     }
 
     public func updateLoadout(role: GameRole, equipment: [EquipmentKind]) {
-        let clean = Array(equipment.filter { $0.ownerRole == role }.prefix(2)).map(\.rawValue)
-        guard !clean.isEmpty else { return }
+        var unique: [EquipmentKind] = []
+        for item in equipment where item.ownerRole == role && !unique.contains(item) {
+            unique.append(item)
+            if unique.count == 3 { break }
+        }
+        guard !unique.isEmpty else { return }
+        let clean = unique.map(\.rawValue)
         if role == .police {
             progress.selectedLoadoutPolice = clean
         } else {

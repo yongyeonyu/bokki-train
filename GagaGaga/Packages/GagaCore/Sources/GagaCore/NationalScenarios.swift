@@ -18,13 +18,13 @@ public enum NationalScenarios {
     public static let gyeongjuCrownRelic = TreasureRelic(
         id: "relic_gyeongju_crown",
         order: 8,
-        title: "상견례의 금관 모형",
+        title: "고미술 금관 모형",
         subtitle: "경북 경주시 · 황리단길",
         chapterId: "gyeongju_hwangridan",
         imageAssetName: "relic_gyeongju_crown",
-        policeNote: "예비 장모 명자가 경매장에서 빼낸 고미술 금관. 안쪽에 배추김치 양념 한 방울이 묻어 있다.",
-        thiefNote: "결혼을 반대한 진짜 이유: 이미 세 번이나 자기 사건을 맡았는데 한 번도 못 알아봤다.",
-        qClue: "경매장 장부 첫 일감은 배 회장 아들의 결혼식 액자 감정. 하객 명단에 '강필구'."
+        policeNote: "고미술 암시장 대모 명자가 경매장에서 빼돌린 위조 금관. 안쪽에 밀반출 일련번호가 각인돼 있다.",
+        thiefNote: "진짜 목적이 금관이 아니었다. 경매 장부에 묻힌 자금 세탁 명단을 챙겨 빠져나온 판이다.",
+        qClue: "경매장 장부 첫 거래처는 배 회장 계열의 유령 갤러리. 수행원 명단에 '강필구'."
     )
 
     public static let allRelics: [TreasureRelic] = DaeguScenarios.allRelics + [
@@ -38,10 +38,10 @@ public enum NationalScenarios {
         RegionalStamp(
             id: "stamp_junggu_gukbap",
             chapterId: "ch01_junggu",
-            title: "옥분이네 달걀 국밥",
+            title: "교동 04:40 봉인표",
             districtName: "대구 중구",
             iconSymbol: "flame.fill",
-            flavorText: "한 알은 태수 몫, 한 알은 동구 몫. 새벽 다섯 시 이십 분의 약속."
+            flavorText: "수송차 한 대가 증발한 새벽, 2초 빈 CCTV 프레임에 찍힌 첫 번째 증거."
         ),
         RegionalStamp(
             id: "stamp_donggu_chicken",
@@ -94,10 +94,10 @@ public enum NationalScenarios {
         RegionalStamp(
             id: "stamp_gyeongju_bread",
             chapterId: "gyeongju_hwangridan",
-            title: "황리단길 황남빵",
+            title: "황리단길 암시장 인장",
             districtName: "경북 경주시",
             iconSymbol: "crown.fill",
-            flavorText: "제1조 명절에 일 얘기 금지. 김치 따귀로 시작된 상견례."
+            flavorText: "고미술 암시장 대모 명자의 금관 인장. 자금 세탁 루트가 안동·포항으로 갈라진다."
         )
     ] + MetroScenarios.metroStamps + ProvinceScenarios.provinceStamps + ExpandedNationalScenarios.expandedStamps
 
@@ -119,7 +119,7 @@ public enum NationalScenarios {
         MedalDef(id: "medal_clean_sweep", title: "무혈 제압", conditionText: "경찰 측 120초 이내 검거 승리", iconSymbol: "lock.shield.fill", colorHex: "#2563EB"),
         MedalDef(id: "medal_ghost_escape", title: "유령 도주", conditionText: "허위 배차 성공 후 브로커 탈출", iconSymbol: "figure.run", colorHex: "#14B8A6"),
         MedalDef(id: "medal_busan_clear", title: "영도의 형제", conditionText: "부산 영도구 챕터 클리어", iconSymbol: "ferry.fill", colorHex: "#0EA5E9"),
-        MedalDef(id: "medal_gyeongju_clear", title: "상견례 생존자", conditionText: "경주 황리단길 챕터 클리어", iconSymbol: "sparkles", colorHex: "#D946EF")
+        MedalDef(id: "medal_gyeongju_clear", title: "고미술 추격자", conditionText: "경주 황리단길 챕터 클리어", iconSymbol: "sparkles", colorHex: "#D946EF")
     ] + MetroScenarios.metroMedals + ProvinceScenarios.provinceMedals + ExpandedNationalScenarios.expandedMedals
 
     public static func medal(id: String) -> MedalDef? {
@@ -228,8 +228,8 @@ public enum NationalScenarios {
                 CutsceneBeat(id: "bto2", speaker: .q, text: "영도대교 개폐 경보! 다리가 들리면 부산대교·청학부두로 돌아가세요.", mood: .tense, cutsceneImageName: "cutscene_busan_bridge")
             ],
             policeTwistCutscene: [
-                CutsceneBeat(id: "bpt1", speaker: .taesik, text: "집 소는 애초에 없었다. 니 마지막 학기 등록금 대려고 짐부터 날랐다.", mood: .twist, triggerBlackAndWhiteSlash: true, cutsceneImageName: "cutscene_busan_bridge"),
-                CutsceneBeat(id: "bpt2", speaker: .taesu, text: "형, 내 대학원 안 가길 잘했제?", mood: .warm, cutsceneImageName: "cutscene_busan_bridge")
+                CutsceneBeat(id: "bpt1", speaker: .taesik, text: "네가 빚없이 버틴 건 운이 아니다. 내가 영도 쇠갈고리 잡고 부두에서 밀수 상자 날랐다.", mood: .twist, triggerBlackAndWhiteSlash: true, cutsceneImageName: "cutscene_busan_bridge"),
+                CutsceneBeat(id: "bpt2", speaker: .taesu, text: "형, 그 피 묻은 돈은 오늘부로 끊는다. 배 회장 장부, 내 손으로 뒤집어엎을 거야.", mood: .tense, cutsceneImageName: "cutscene_busan_bridge")
             ],
             thiefTwistCutscene: [
                 CutsceneBeat(id: "btt1", speaker: .taesik, text: "동생이 공무원인데 어찌 얼굴을 드노… 그래도 '수'와 '오' 봉투는 끝까지 챙겨야지.", mood: .twist, triggerBlackAndWhiteSlash: true, cutsceneImageName: "cutscene_busan_bridge")
@@ -254,7 +254,7 @@ public enum NationalScenarios {
         )
     }()
 
-    // MARK: - EP.02-2 경주 황리단길 · 상견례의 금관
+    // MARK: - EP.02-2 경주 황리단길 · 암시장의 금관
 
     public static let gyeongjuHwangridan: ChapterDefinition = {
         let nodes: [MapNode] = [
@@ -276,7 +276,7 @@ public enum NationalScenarios {
             MapEdge(id: 0,  from: 0, to: 4,  roadKind: .road,     baseSeconds: 5.5, hasCCTV: true),
             MapEdge(id: 1,  from: 0, to: 6,  roadKind: .arterial, baseSeconds: 6.5, hasCCTV: true),
             MapEdge(id: 2,  from: 0, to: 2,  roadKind: .arterial, baseSeconds: 8.5, hasCCTV: true),
-            MapEdge(id: 3,  from: 4, to: 1,  roadKind: .alley,    baseSeconds: 5.0, hasCCTV: false, label: "상견례 골목"),
+            MapEdge(id: 3,  from: 4, to: 1,  roadKind: .alley,    baseSeconds: 5.0, hasCCTV: false, label: "밀거래 골목"),
             MapEdge(id: 4,  from: 4, to: 2,  roadKind: .road,     baseSeconds: 6.0, hasCCTV: true),
             MapEdge(id: 5,  from: 6, to: 1,  roadKind: .road,     baseSeconds: 5.5, hasCCTV: false),
             MapEdge(id: 6,  from: 6, to: 7,  roadKind: .metro,    baseSeconds: 6.0, hasCCTV: true, label: "순환 셔틀"),
@@ -300,8 +300,8 @@ public enum NationalScenarios {
             index: 30,
             code: "EP.07-1",
             districtName: "경북 경주시",
-            title: "상견례의 금관",
-            subtitle: "예비 장모님이 김치를 휘둘렀다 — 수배 전단 속 바로 그 총책이었다",
+            title: "암시장의 금관",
+            subtitle: "경매장이 털렸다. 판을 짠 대모 명자가 붉은 인장을 남기고 사라졌다",
             gimmick: .hanokCrowd,
             gimmickSummary: "황리단길 관광객 인파가 골목 이동을 늦추고, 시민 목격 제보가 잦아집니다!",
             timeOfDay: .dawn,
@@ -326,16 +326,16 @@ public enum NationalScenarios {
             treasureSpots: [
                 TreasureSpot(
                     id: "gyeongju_spot_relic",
-                    title: "상견례의 금관 모형",
-                    riddle: "한옥 경매장 뒷마당, 김치 냄새와 고미술 장부가 뒤섞인 장독대 옆.",
+                    title: "암시장의 금관 모형",
+                    riddle: "한옥 경매장 뒷마당, 이중 장부와 밀반출 도장이 숨겨진 장독대 아래.",
                     nodeId: 2,
                     isMajorRelic: true,
                     relicId: gyeongjuCrownRelic.id
                 ),
                 TreasureSpot(
                     id: "gyeongju_spot_a",
-                    title: "혼전 계약서 초안",
-                    riddle: "황리단길 가장 붐비는 디저트 가게 두 번째 탁자 아래.",
+                    title: "경매장 위조 감정서",
+                    riddle: "황리단길 가장 붐비는 골목 안쪽, 붉은 인장이 찍힌 봉투가 숨겨진 두 번째 탁자 아래.",
                     nodeId: 1
                 ),
                 TreasureSpot(
@@ -347,34 +347,34 @@ public enum NationalScenarios {
             ],
             majorRelic: gyeongjuCrownRelic,
             policeOpeningCutscene: [
-                CutsceneBeat(id: "gpo1", speaker: .narrator, text: "상견례가 열리던 한옥 경매장에서 금관이 사라졌다. 수배 전단을 본 예비 장모 명자가 태수 뺨에 배추김치를 휘둘렀다.", mood: .twist, triggerBlackAndWhiteSlash: true, cutsceneImageName: "cutscene_gyeongju_hanok"),
-                CutsceneBeat(id: "gpo2", speaker: .myeongja, text: "자네, 해진이 오늘 뭐 달라졌나?", mood: .tense, cutsceneImageName: "cutscene_gyeongju_hanok"),
-                CutsceneBeat(id: "gpo3", speaker: .taesu, text: "……어머님이 수배됐습니다.", mood: .tense, cutsceneImageName: "cutscene_gyeongju_hanok")
+                CutsceneBeat(id: "gpo1", speaker: .narrator, text: "새벽 안개가 깔린 한옥 경매장. 금관 하나와 함께 자금 세탁 원본 장부가 감쪽같이 사라졌다.", mood: .twist, triggerBlackAndWhiteSlash: true, cutsceneImageName: "cutscene_gyeongju_hanok"),
+                CutsceneBeat(id: "gpo2", speaker: .myeongja, text: "수사관 양반, 세 번이나 내 판에 와서 아직도 뒷면 도장을 못 읽었어?", mood: .tense, cutsceneImageName: "cutscene_gyeongju_hanok"),
+                CutsceneBeat(id: "gpo3", speaker: .taesu, text: "이번엔 놓치지 않습니다. 황리단길 출구 전부 봉쇄합니다.", mood: .tense, cutsceneImageName: "cutscene_gyeongju_hanok")
             ],
             thiefOpeningCutscene: [
-                CutsceneBeat(id: "gto1", speaker: .myeongja, text: "세 번이나 내 사건을 맡고도 날 못 알아보는 눈썰미라니! 금관 되찾기 전엔 결혼 허락 없다.", mood: .tense, cutsceneImageName: "cutscene_gyeongju_hanok"),
-                CutsceneBeat(id: "gto2", speaker: .q, text: "황리단길 인파가 붐빕니다. 시민 목격 제보가 평소보다 자주 울리니 서두르세요.", mood: .normal, cutsceneImageName: "cutscene_gyeongju_hanok")
+                CutsceneBeat(id: "gto1", speaker: .myeongja, text: "고미술 바닥에서 위조는 죄가 아니야, 걸리는 게 죄지. 장부 들고 안동선으로 뺀다.", mood: .tense, cutsceneImageName: "cutscene_gyeongju_hanok"),
+                CutsceneBeat(id: "gto2", speaker: .q, text: "황리단길 인파가 몰렸습니다. 목격 제보가 평소보다 빠르게 쌓이니 서두르세요.", mood: .normal, cutsceneImageName: "cutscene_gyeongju_hanok")
             ],
             policeTwistCutscene: [
-                CutsceneBeat(id: "gpt1", speaker: .haejin, text: "엄마, 내 결혼식 날 수배되는 사람 처음 봐! 일단 그 금관부터 내려놔요!", mood: .twist, triggerBlackAndWhiteSlash: true, cutsceneImageName: "cutscene_gyeongju_hanok")
+                CutsceneBeat(id: "gpt1", speaker: .haejin, text: "저 여자, 내가 쫓던 불법 경매 브로커 명자야! 금관보다 뒷면 계좌번호가 진짜야!", mood: .twist, triggerBlackAndWhiteSlash: true, cutsceneImageName: "cutscene_gyeongju_hanok")
             ],
             thiefTwistCutscene: [
-                CutsceneBeat(id: "gtt1", speaker: .myeongja, text: "관광객들 사이에 섞이면 그만이지. 사위 녀석 눈썰미 시험 좀 해 보자꾸나.", mood: .warm, cutsceneImageName: "cutscene_gyeongju_hanok")
+                CutsceneBeat(id: "gtt1", speaker: .myeongja, text: "새벽 인파 속에 섞이면 그만이다. 쫓아오는 놈 실력이나 확인해 보자꾸나.", mood: .tense, cutsceneImageName: "cutscene_gyeongju_hanok")
             ],
             policeWinCutscene: [
-                CutsceneBeat(id: "gpw1", speaker: .myeongja, text: "좋아, 오늘부로 결혼 허락한다. 단, 명절에 일 얘기 꺼내기만 해 봐.", mood: .warm)
+                CutsceneBeat(id: "gpw1", speaker: .myeongja, text: "손이 빠르네. 하지만 배 회장한테 넘긴 진짜 장부는 벌써 포항으로 떠났다.", mood: .tense)
             ],
             policeLoseCutscene: [
-                CutsceneBeat(id: "gpl1", speaker: .narrator, text: "며칠 뒤 우편으로 혼전 계약서가 도착했다. 제1조: '명절에 일 얘기 금지.'", mood: .warm)
+                CutsceneBeat(id: "gpl1", speaker: .narrator, text: "안개 속으로 사라진 검은 세단. 경매장 바닥엔 붉은 밀랍 봉인 한 조각만 남았다.", mood: .tense)
             ],
             thiefWinCutscene: [
-                CutsceneBeat(id: "gtw1", speaker: .myeongja, text: "우편으로 혼전 계약서 보냈다. 제1조, 명절에 일 얘기 금지. 해진이 머리 바뀐 건 꼭 알아보고!", mood: .warm)
+                CutsceneBeat(id: "gtw1", speaker: .myeongja, text: "금관도, 장부도 내 손에 있다. 다음 접선지는 안동 월영교다.", mood: .tense)
             ],
             thiefLoseCutscene: [
-                CutsceneBeat(id: "gtl1", speaker: .taesu, text: "어머님, 금관 압수하겠습니다. 그리고… 해진이 오늘 앞머리 잘랐습니다.", mood: .warm)
+                CutsceneBeat(id: "gtl1", speaker: .taesu, text: "명자, 경매장 판은 끝났다. 안동·포항에 깔아 둔 계좌 전부 불어.", mood: .tense)
             ],
             cookieCutscene: [
-                CutsceneBeat(id: "gck1", speaker: .myeongja, text: "사위 쪽 하객 명단의 '강필구'… 배 회장 휠체어 밀던 걔가 왜 니 동기고?", mood: .twist)
+                CutsceneBeat(id: "gck1", speaker: .myeongja, text: "장부 뒷장의 수행원 이름 '강필구'… 배 회장 휠체어를 밀던 놈이 왜 네 옛 동기야?", mood: .twist)
             ]
         )
     }()

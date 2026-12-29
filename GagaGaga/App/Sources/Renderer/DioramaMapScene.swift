@@ -42,8 +42,10 @@ final class DioramaMapScene: SKScene {
     private let roadLayer = SKNode()
     private let edgeOverlayLayer = SKNode()
     private let nodeLayer = SKNode()
+    private let heatTrailLayer = SKNode()
     private let treasureLayer = SKNode()
     private let effectLayer = SKNode()
+    private let pincerBeamLayer = SKNode()
     private let unitLayer = SKNode()
     private let dragLayer = SKNode()
     private let vignetteLayer = SKNode()
@@ -97,6 +99,8 @@ final class DioramaMapScene: SKScene {
     private var dragPreviewLine: SKShapeNode?
     private var radarPulseRing: SKShapeNode?
     private var fogFlashNodes: [String: SKShapeNode] = [:]
+    private var fieldDropNodes: [String: SKNode] = [:]
+    private var chopperLockBeam: SKShapeNode?
 
     // Drag & Juice state
     private var draggingUnitId: Int?
@@ -180,9 +184,11 @@ final class DioramaMapScene: SKScene {
         atmosphereLayer.zPosition = 9
         roadLayer.zPosition = 12
         edgeOverlayLayer.zPosition = 14
+        heatTrailLayer.zPosition = 16
         nodeLayer.zPosition = 18
         treasureLayer.zPosition = 22
         effectLayer.zPosition = 25
+        pincerBeamLayer.zPosition = 26
         routeChevronLayer.zPosition = 20
         trailLayer.zPosition = 28
         unitLayer.zPosition = 32
@@ -200,10 +206,12 @@ final class DioramaMapScene: SKScene {
         mapRoot.addChild(atmosphereLayer)
         mapRoot.addChild(roadLayer)
         mapRoot.addChild(edgeOverlayLayer)
+        mapRoot.addChild(heatTrailLayer)
         mapRoot.addChild(nodeLayer)
         mapRoot.addChild(routeChevronLayer)
         mapRoot.addChild(treasureLayer)
         mapRoot.addChild(effectLayer)
+        mapRoot.addChild(pincerBeamLayer)
         mapRoot.addChild(trailLayer)
         mapRoot.addChild(unitLayer)
         mapRoot.addChild(dragLayer)
@@ -289,6 +297,164 @@ final class DioramaMapScene: SKScene {
             SKAction.fadeAlpha(to: 0.18, duration: 0.04),
             SKAction.fadeAlpha(to: 0.0, duration: 0.26)
         ]))
+    }
+
+    func triggerCameraShake(amplitude: CGFloat = 7.0, duration: Double = 0.24) {
+        mapRoot.removeAction(forKey: "camShake")
+        let steps = 7
+        let stepDur = duration / Double(steps)
+        var actions: [SKAction] = []
+        for i in 0..<steps {
+            let decay = CGFloat(1.0 - Double(i) / Double(steps))
+            let dx = (i % 2 == 0 ? 1.0 : -1.0) * amplitude * decay
+            let dy = (i % 3 == 0 ? 0.6 : -0.6) * amplitude * decay
+            actions.append(SKAction.move(to: CGPoint(x: dx, y: dy), duration: stepDur))
+        }
+        actions.append(SKAction.move(to: .zero, duration: stepDur))
+        mapRoot.run(SKAction.sequence(actions), withKey: "camShake")
+    }
+
+    func triggerSprintBurst(unitId: Int, isPolice: Bool) {
+        guard let uNode = unitNodes[unitId] else { return }
+        let pt = uNode.position
+        let accent = isPolice
+            ? UIColor(red: 0.22, green: 0.74, blue: 0.97, alpha: 0.95)
+            : UIColor(red: 0.98, green: 0.80, blue: 0.08, alpha: 0.95)
+        for idx in 0..<2 {
+            let ring = SKShapeNode(circleOfRadius: 12)
+            ring.position = pt
+            ring.fillColor = .clear
+            ring.strokeColor = idx == 0 ? accent : .white
+            ring.lineWidth = idx == 0 ? 3.5 : 2.0
+            ring.zPosition = 34
+            effectLayer.addChild(ring)
+            let anim = SKAction.group([
+                SKAction.scale(to: idx == 0 ? 3.6 : 2.4, duration: 0.36),
+                SKAction.fadeOut(withDuration: 0.36)
+            ])
+            anim.timingMode = .easeOut
+            ring.run(SKAction.sequence([SKAction.wait(forDuration: Double(idx) * 0.06), anim, SKAction.removeFromParent()]))
+        }
+        let burst = SKLabelNode(fontNamed: "AppleSDGothicNeo-Heavy")
+        burst.text = isPolice ? "폭주!" : "질주!"
+        burst.fontSize = 13
+        burst.fontColor = accent
+        burst.position = CGPoint(x: pt.x, y: pt.y + 24)
+        burst.zPosition = 36
+        effectLayer.addChild(burst)
+        burst.run(SKAction.sequence([
+            SKAction.group([SKAction.moveBy(x: 0, y: 22, duration: 0.55), SKAction.fadeOut(withDuration: 0.55)]),
+            SKAction.removeFromParent()
+        ]))
+        triggerCameraShake(amplitude: 5.5, duration: 0.18)
+    }
+
+    func triggerFieldItemVFX(role: GameRole, item: FieldItemKind, normPoint: NormPoint) {
+        let pt = scenePoint(normX: normPoint.x, normY: normPoint.y)
+        let fxRoot = SKNode()
+        fxRoot.position = pt
+        fxRoot.zPosition = 37
+        effectLayer.addChild(fxRoot)
+
+        switch item {
+        case .empPulse:
+            for idx in 0..<3 {
+                let ring = SKShapeNode(circleOfRadius: 18)
+                ring.fillColor = .clear
+                ring.strokeColor = UIColor(red: 0.15, green: 0.88, blue: 1.0, alpha: 0.95)
+                ring.lineWidth = idx == 0 ? 4.0 : 2.2
+                fxRoot.addChild(ring)
+                let expand = SKAction.group([
+                    SKAction.scale(to: CGFloat(5.5 + Double(idx) * 2.4), duration: 0.55),
+                    SKAction.fadeOut(withDuration: 0.55)
+                ])
+                expand.timingMode = .easeOut
+                ring.run(SKAction.sequence([SKAction.wait(forDuration: Double(idx) * 0.08), expand, SKAction.removeFromParent()]))
+            }
+            triggerCameraShake(amplitude: 8.5, duration: 0.28)
+
+        case .chopperBeam:
+            let ring = SKShapeNode(circleOfRadius: 34)
+            ring.fillColor = UIColor(white: 1.0, alpha: 0.18)
+            ring.strokeColor = UIColor(red: 0.55, green: 0.88, blue: 1.0, alpha: 0.95)
+            ring.lineWidth = 3.0
+            fxRoot.addChild(ring)
+            ring.run(SKAction.sequence([
+                SKAction.group([SKAction.scale(to: 2.2, duration: 0.45), SKAction.fadeOut(withDuration: 0.45)]),
+                SKAction.removeFromParent()
+            ]))
+
+        case .flashRoadblock:
+            let burst = SKShapeNode(circleOfRadius: 20)
+            burst.fillColor = UIColor(red: 0.98, green: 0.22, blue: 0.26, alpha: 0.30)
+            burst.strokeColor = UIColor(red: 0.98, green: 0.22, blue: 0.26, alpha: 0.95)
+            burst.lineWidth = 4.0
+            fxRoot.addChild(burst)
+            burst.run(SKAction.sequence([
+                SKAction.group([SKAction.scale(to: 3.4, duration: 0.42), SKAction.fadeOut(withDuration: 0.42)]),
+                SKAction.removeFromParent()
+            ]))
+            triggerCameraShake(amplitude: 7.0, duration: 0.22)
+
+        case .smokeBomb:
+            for i in 0..<10 {
+                let ang = CGFloat(i) * (.pi * 2.0 / 10.0)
+                let puff = SKShapeNode(circleOfRadius: 12 + CGFloat(i % 3) * 4)
+                puff.fillColor = i % 3 == 0
+                    ? UIColor(red: 0.96, green: 0.62, blue: 0.08, alpha: 0.48)
+                    : UIColor(red: 0.55, green: 0.62, blue: 0.72, alpha: 0.68)
+                puff.strokeColor = .clear
+                fxRoot.addChild(puff)
+                let mv = SKAction.move(by: CGVector(dx: cos(ang) * 46, dy: sin(ang) * 46), duration: 0.85)
+                mv.timingMode = .easeOut
+                puff.run(SKAction.sequence([
+                    SKAction.group([mv, SKAction.scale(to: 2.3, duration: 0.85), SKAction.fadeOut(withDuration: 0.85)]),
+                    SKAction.removeFromParent()
+                ]))
+            }
+            triggerCameraShake(amplitude: 6.0, duration: 0.20)
+
+        case .phantomSiren:
+            for idx in 0..<2 {
+                let ring = SKShapeNode(circleOfRadius: 16)
+                ring.fillColor = .clear
+                ring.strokeColor = idx == 0 ? UIColor(red: 0.98, green: 0.80, blue: 0.08, alpha: 0.95) : UIColor(red: 0.98, green: 0.25, blue: 0.25, alpha: 0.95)
+                ring.lineWidth = 3.0
+                fxRoot.addChild(ring)
+                ring.run(SKAction.sequence([
+                    SKAction.wait(forDuration: Double(idx) * 0.14),
+                    SKAction.group([SKAction.scale(to: 4.5, duration: 0.6), SKAction.fadeOut(withDuration: 0.6)]),
+                    SKAction.removeFromParent()
+                ]))
+            }
+
+        case .nitroBoost:
+            for idx in 0..<2 {
+                let ring = SKShapeNode(circleOfRadius: 14)
+                ring.fillColor = .clear
+                ring.strokeColor = idx == 0 ? UIColor(red: 0.98, green: 0.80, blue: 0.08, alpha: 1.0) : UIColor(red: 1.0, green: 0.42, blue: 0.12, alpha: 0.95)
+                ring.lineWidth = 3.5
+                fxRoot.addChild(ring)
+                ring.run(SKAction.sequence([
+                    SKAction.wait(forDuration: Double(idx) * 0.07),
+                    SKAction.group([SKAction.scale(to: 3.8, duration: 0.4), SKAction.fadeOut(withDuration: 0.4)]),
+                    SKAction.removeFromParent()
+                ]))
+            }
+            triggerCameraShake(amplitude: 6.0, duration: 0.20)
+        }
+
+        let tag = SKLabelNode(fontNamed: "AppleSDGothicNeo-Heavy")
+        tag.text = item.displayName + "!"
+        tag.fontSize = 13.5
+        tag.fontColor = role == .police ? UIColor(red: 0.45, green: 0.90, blue: 1.0, alpha: 1.0) : UIColor(red: 0.99, green: 0.88, blue: 0.35, alpha: 1.0)
+        tag.position = CGPoint(x: 0, y: 26)
+        fxRoot.addChild(tag)
+        tag.run(SKAction.sequence([
+            SKAction.group([SKAction.moveBy(x: 0, y: 24, duration: 0.72), SKAction.fadeOut(withDuration: 0.72)]),
+            SKAction.removeFromParent()
+        ]))
+        fxRoot.run(SKAction.sequence([SKAction.wait(forDuration: 0.95), SKAction.removeFromParent()]))
     }
 
     func setZoomLevel(_ zoom: CGFloat) {
@@ -1006,9 +1172,11 @@ final class DioramaMapScene: SKScene {
     private func rebuildStaticGraph(for chapter: ChapterDefinition) {
         roadLayer.removeAllChildren()
         edgeOverlayLayer.removeAllChildren()
+        heatTrailLayer.removeAllChildren()
         nodeLayer.removeAllChildren()
         treasureLayer.removeAllChildren()
         effectLayer.removeAllChildren()
+        pincerBeamLayer.removeAllChildren()
         unitLayer.removeAllChildren()
         routeChevronLayer.removeAllChildren()
         trailLayer.removeAllChildren()
@@ -1036,6 +1204,8 @@ final class DioramaMapScene: SKScene {
         nodeRings.removeAll()
         blockLines.removeAll()
         fogFlashNodes.removeAll()
+        fieldDropNodes.removeAll()
+        chopperLockBeam = nil
         metroTrainRoot = nil
         metroCarNodes.removeAll()
         metroCouplerNodes.removeAll()
@@ -1907,12 +2077,103 @@ final class DioramaMapScene: SKScene {
             feverRing?.isHidden = true
         }
 
-        // Broker extraction car
+        // Broker extraction car + crimson/gold danger pulse ring
         if engine.brokerArrived, let bNodeId = engine.brokerNodeId, let bNode = chapter.node(id: bNodeId) {
-            brokerNode?.position = scenePoint(normX: bNode.x, normY: bNode.y)
+            let bPt = scenePoint(normX: bNode.x, normY: bNode.y)
+            brokerNode?.position = bPt
             brokerNode?.isHidden = false
+            let ringPulse = 1.0 + 0.35 * abs(sin(pulseTime * 8.5))
+            let dangerRing = SKShapeNode(circleOfRadius: 24 * CGFloat(ringPulse))
+            dangerRing.position = bPt
+            dangerRing.fillColor = UIColor(red: 0.94, green: 0.27, blue: 0.27, alpha: 0.10)
+            dangerRing.strokeColor = (Int(pulseTime * 6) % 2 == 0)
+                ? UIColor(red: 0.94, green: 0.27, blue: 0.27, alpha: 0.95)
+                : UIColor(red: 0.98, green: 0.80, blue: 0.08, alpha: 0.95)
+            dangerRing.lineWidth = 2.6
+            pincerBeamLayer.removeAllChildren()
+            pincerBeamLayer.addChild(dangerRing)
         } else {
             brokerNode?.isHidden = true
+            pincerBeamLayer.removeAllChildren()
+        }
+
+        // Fading amber-crimson Heat Trail footprints (visible to police player)
+        heatTrailLayer.removeAllChildren()
+        if engine.playerRole == .police || isTruthRevealMode {
+            for fp in engine.heatTrail where fp.intensity > 0.04 {
+                let pt = scenePoint(normX: fp.x, normY: fp.y)
+                let dot = SKShapeNode(circleOfRadius: 4.0 + CGFloat(fp.intensity) * 3.8)
+                dot.position = pt
+                dot.fillColor = UIColor(
+                    red: 0.98,
+                    green: CGFloat(0.24 + 0.44 * fp.intensity),
+                    blue: 0.12,
+                    alpha: CGFloat(fp.intensity) * 0.65
+                )
+                dot.strokeColor = UIColor(red: 0.98, green: 0.80, blue: 0.08, alpha: CGFloat(fp.intensity) * 0.45)
+                dot.lineWidth = 1.0
+                heatTrailLayer.addChild(dot)
+            }
+        }
+
+        // Pincer Lock-On laser beams when surround >= 22%
+        if engine.surroundPercent >= 22 {
+            let tPt = scenePoint(normX: engine.unitPosition(engine.thiefUnit).x, normY: engine.unitPosition(engine.thiefUnit).y)
+            let locked = engine.isPincerLocked
+            let beamColor = locked
+                ? UIColor(red: 0.96, green: 0.22, blue: 0.26, alpha: CGFloat(0.68 + 0.28 * abs(sin(pulseTime * 11))))
+                : UIColor(red: 0.98, green: 0.68, blue: 0.12, alpha: 0.65)
+            for p in engine.policeUnits {
+                let pPt = scenePoint(normX: engine.unitPosition(p).x, normY: engine.unitPosition(p).y)
+                let path = CGMutablePath()
+                path.move(to: pPt)
+                path.addLine(to: tPt)
+                let beam = SKShapeNode(path: locked ? path : path.copy(dashingWithPhase: CGFloat(-pulseTime * 30), lengths: [8, 6]))
+                beam.strokeColor = beamColor
+                beam.lineWidth = locked ? 3.2 : 2.0
+                beam.blendMode = .add
+                pincerBeamLayer.addChild(beam)
+            }
+            if locked {
+                let reticle = SKShapeNode(circleOfRadius: 24 + CGFloat(4 * sin(pulseTime * 12)))
+                reticle.position = tPt
+                reticle.fillColor = .clear
+                reticle.strokeColor = beamColor
+                reticle.lineWidth = 2.4
+                pincerBeamLayer.addChild(reticle)
+            }
+        }
+
+        // Instant Hot Pursuit siren tether + spinning target ring
+        if engine.isHotPursuitActive && !engine.isThiefVanished {
+            let tPt = scenePoint(normX: engine.unitPosition(engine.thiefUnit).x, normY: engine.unitPosition(engine.thiefUnit).y)
+            let isRedPhase = Int(pulseTime * 9.0) % 2 == 0
+            let sirenColor = isRedPhase
+                ? UIColor(red: 0.96, green: 0.18, blue: 0.24, alpha: 0.92)
+                : UIColor(red: 0.20, green: 0.56, blue: 1.0, alpha: 0.92)
+            for oid in engine.hotPursuitOfficerIds {
+                guard let officer = engine.unit(id: oid) else { continue }
+                let pPt = scenePoint(normX: engine.unitPosition(officer).x, normY: engine.unitPosition(officer).y)
+                let path = CGMutablePath()
+                path.move(to: pPt)
+                path.addLine(to: tPt)
+                let tether = SKShapeNode(path: path.copy(dashingWithPhase: CGFloat(-pulseTime * 54), lengths: [10, 6]))
+                tether.strokeColor = sirenColor
+                tether.lineWidth = 3.4
+                tether.blendMode = .add
+                pincerBeamLayer.addChild(tether)
+            }
+            let ringPath = CGMutablePath()
+            for k in 0..<3 {
+                let baseAngle = CGFloat(pulseTime * 4.5) + CGFloat(k) * (.pi * 2.0 / 3.0)
+                ringPath.addArc(center: .zero, radius: 26, startAngle: baseAngle, endAngle: baseAngle + 1.15, clockwise: false)
+            }
+            let spinRing = SKShapeNode(path: ringPath)
+            spinRing.position = tPt
+            spinRing.strokeColor = sirenColor
+            spinRing.lineWidth = 2.8
+            spinRing.lineCap = .round
+            pincerBeamLayer.addChild(spinRing)
         }
 
         // Transit vehicle: 3-car articulated train (.subway/.rail) OR single vessel/bus (.ferry/.brt)
@@ -1983,6 +2244,72 @@ final class DioramaMapScene: SKScene {
             }
         }
 
+        // Tactical Field Item Supply Crates on the map (both Police & Thief can pick up!)
+        let activeDropIds = Set(engine.fieldItemDrops.map(\.id))
+        for (dropId, node) in Array(fieldDropNodes) where !activeDropIds.contains(dropId) {
+            node.removeFromParent()
+            fieldDropNodes.removeValue(forKey: dropId)
+        }
+        for drop in engine.fieldItemDrops {
+            guard let mapNode = chapter.node(id: drop.nodeId) else { continue }
+            let pt = scenePoint(normX: mapNode.x, normY: mapNode.y)
+            let dNode = fieldDropNodes[drop.id] ?? {
+                let holder = SKNode()
+                let glow = SKSpriteNode(texture: Self.radialGlowTexture)
+                glow.size = CGSize(width: 44, height: 44)
+                glow.color = UIColor(red: 0.18, green: 0.88, blue: 1.0, alpha: 1.0)
+                glow.colorBlendFactor = 1.0
+                glow.blendMode = .add
+                glow.alpha = 0.72
+                holder.addChild(glow)
+
+                let crate = SKShapeNode(rectOf: CGSize(width: 15, height: 15), cornerRadius: 3)
+                crate.zRotation = .pi / 4
+                crate.fillColor = UIColor(red: 0.06, green: 0.72, blue: 0.86, alpha: 0.98)
+                crate.strokeColor = UIColor(red: 0.98, green: 0.88, blue: 0.35, alpha: 1.0)
+                crate.lineWidth = 1.8
+                crate.name = "crateBody"
+                holder.addChild(crate)
+
+                let lbl = SKLabelNode(fontNamed: "AppleSDGothicNeo-Heavy")
+                lbl.text = "ITEM"
+                lbl.fontSize = 7.0
+                lbl.fontColor = UIColor(red: 0.04, green: 0.07, blue: 0.12, alpha: 1.0)
+                lbl.verticalAlignmentMode = .center
+                lbl.horizontalAlignmentMode = .center
+                holder.addChild(lbl)
+
+                treasureLayer.addChild(holder)
+                fieldDropNodes[drop.id] = holder
+                return holder
+            }()
+            dNode.position = CGPoint(x: pt.x, y: pt.y - 16 + CGFloat(sin(pulseTime * 4.5) * 3.0))
+            if let crate = dNode.childNode(withName: "crateBody") {
+                crate.zRotation = .pi / 4 + CGFloat(sin(pulseTime * 2.2) * 0.18)
+            }
+        }
+
+        // Chopper Spotlight locked onto thief when active
+        if engine.chopperSpotTimer > 0 {
+            let tPt = scenePoint(normX: engine.unitPosition(engine.thiefUnit).x, normY: engine.unitPosition(engine.thiefUnit).y)
+            let beam = chopperLockBeam ?? {
+                let c = SKShapeNode(circleOfRadius: 44)
+                c.fillColor = UIColor(red: 0.86, green: 0.96, blue: 1.0, alpha: 0.24)
+                c.strokeColor = UIColor(red: 0.38, green: 0.86, blue: 1.0, alpha: 0.95)
+                c.lineWidth = 2.6
+                c.blendMode = .add
+                c.zPosition = 31
+                effectLayer.addChild(c)
+                chopperLockBeam = c
+                return c
+            }()
+            beam.position = tPt
+            beam.setScale(CGFloat(0.92 + 0.18 * sin(pulseTime * 9.0)))
+            beam.isHidden = false
+        } else {
+            chopperLockBeam?.isHidden = true
+        }
+
         // Radar ring around selected unit
         if let selUnit = engine.unit(id: selectedUnitId) ?? engine.units.first, radar.nearestSpotId != nil {
             let pt = scenePoint(normX: engine.unitPosition(selUnit).x, normY: engine.unitPosition(selUnit).y)
@@ -2013,8 +2340,12 @@ final class DioramaMapScene: SKScene {
 
             let isHiddenThief: Bool
             if unit.role == .thief && engine.playerRole == .police {
-                let age = obs.knownThiefAge ?? 99
-                isHiddenThief = engine.isThiefVanished || (engine.surroundPercent <= 0 && age > 1.2)
+                if engine.isHotPursuitActive && !engine.isThiefVanished {
+                    isHiddenThief = false
+                } else {
+                    let age = obs.knownThiefAge ?? 99
+                    isHiddenThief = engine.isThiefVanished || (engine.surroundPercent <= 0 && age > 1.2)
+                }
             } else {
                 isHiddenThief = false
             }
@@ -2293,11 +2624,13 @@ final class DioramaMapScene: SKScene {
         body.fillColor = unit.role == .police
             ? UIColor(red: 0.11, green: 0.30, blue: 0.68, alpha: 1)
             : UIColor(red: 0.68, green: 0.20, blue: 0.16, alpha: 1)
-        body.strokeColor = .white
-        body.lineWidth = 2.0
+        body.strokeColor = unit.role == .police
+            ? UIColor(red: 0.98, green: 0.80, blue: 0.08, alpha: 1)
+            : .white
+        body.lineWidth = unit.role == .police ? 2.4 : 2.0
         portraitGroup.addChild(body)
 
-        if let pImg = UIImage(named: unit.speaker.portraitAssetName) {
+        if let pImg = UIImage(named: unit.resolvedPortraitAssetName) ?? UIImage(named: unit.speaker.portraitAssetName) {
             let crop = SKCropNode()
             let mask = SKShapeNode(circleOfRadius: 13)
             mask.fillColor = .white
@@ -2335,16 +2668,19 @@ final class DioramaMapScene: SKScene {
         container.addChild(carNode)
         unitCarNodes[unit.id] = carNode
 
-        let badge = SKShapeNode(rectOf: CGSize(width: 22, height: 11), cornerRadius: 4)
+        let badge = SKShapeNode(rectOf: CGSize(width: unit.role == .police ? 26 : 22, height: 11), cornerRadius: 4)
         badge.position = CGPoint(x: 0, y: -16)
         badge.zPosition = 2.0
         badge.fillColor = unit.role == .police
-            ? UIColor(red: 0.15, green: 0.39, blue: 0.92, alpha: 1)
+            ? UIColor(red: 0.11, green: 0.31, blue: 0.78, alpha: 1)
             : UIColor(red: 0.94, green: 0.27, blue: 0.27, alpha: 1)
-        badge.strokeColor = .white
-        badge.lineWidth = 1.0
+        badge.strokeColor = unit.role == .police
+            ? UIColor(red: 0.98, green: 0.80, blue: 0.08, alpha: 1)
+            : .white
+        badge.lineWidth = 1.1
         let bLabel = SKLabelNode(fontNamed: "AppleSDGothicNeo-Heavy")
-        bLabel.text = unit.role == .police ? "\(unit.id + 1)" : "K"
+        let policeBadgeNum = unit.id == 0 ? 1 : (unit.id == 1 ? 2 : 3)
+        bLabel.text = unit.role == .police ? "P\(policeBadgeNum)" : "K"
         bLabel.fontSize = 8
         bLabel.fontColor = .white
         bLabel.verticalAlignmentMode = .center
@@ -2666,6 +3002,98 @@ final class DioramaMapScene: SKScene {
         ]))
 
         fxRoot.run(SKAction.sequence([SKAction.wait(forDuration: 1.05), SKAction.removeFromParent()]))
+    }
+
+    func triggerHotPursuitFlash(normPoint: NormPoint) {
+        let pt = scenePoint(normX: normPoint.x, normY: normPoint.y)
+        let fxRoot = SKNode()
+        fxRoot.position = pt
+        fxRoot.zPosition = 38
+        effectLayer.addChild(fxRoot)
+
+        for (idx, colorHex) in ["#EF4444", "#3B82F6"].enumerated() {
+            let ring = SKShapeNode(circleOfRadius: 16 + CGFloat(idx * 6))
+            ring.fillColor = .clear
+            ring.strokeColor = uiColor(hex: colorHex)
+            ring.lineWidth = 3.5
+            fxRoot.addChild(ring)
+            ring.run(SKAction.sequence([
+                SKAction.wait(forDuration: Double(idx) * 0.08),
+                SKAction.group([
+                    SKAction.scale(to: 3.4, duration: 0.42),
+                    SKAction.fadeOut(withDuration: 0.42)
+                ]),
+                SKAction.removeFromParent()
+            ]))
+        }
+
+        let lbl = SKLabelNode(fontNamed: "AppleSDGothicNeo-Bold")
+        lbl.text = "발각! 추격전!"
+        lbl.fontSize = 14.5
+        lbl.fontColor = uiColor(hex: "#FEF08A")
+        lbl.verticalAlignmentMode = .center
+        lbl.horizontalAlignmentMode = .center
+        let bg = SKShapeNode(rectOf: CGSize(width: lbl.frame.width + 18, height: 24), cornerRadius: 8)
+        bg.position = CGPoint(x: 0, y: 28)
+        bg.fillColor = uiColor(hex: "#991B1B").withAlphaComponent(0.92)
+        bg.strokeColor = uiColor(hex: "#FEF08A")
+        bg.lineWidth = 1.6
+        bg.addChild(lbl)
+        fxRoot.addChild(bg)
+        bg.run(SKAction.sequence([
+            SKAction.group([
+                SKAction.moveBy(x: 0, y: 22, duration: 0.72),
+                SKAction.sequence([SKAction.wait(forDuration: 0.30), SKAction.fadeOut(withDuration: 0.42)])
+            ]),
+            SKAction.removeFromParent()
+        ]))
+
+        triggerCameraShake(amplitude: 8.5, duration: 0.26)
+        fxRoot.run(SKAction.sequence([SKAction.wait(forDuration: 0.85), SKAction.removeFromParent()]))
+    }
+
+    func triggerDisguiseSlipPop(normPoint: NormPoint) {
+        let pt = scenePoint(normX: normPoint.x, normY: normPoint.y)
+        let fxRoot = SKNode()
+        fxRoot.position = pt
+        fxRoot.zPosition = 37
+        effectLayer.addChild(fxRoot)
+
+        let ring = SKShapeNode(circleOfRadius: 14)
+        ring.fillColor = uiColor(hex: "#2DD4BF").withAlphaComponent(0.18)
+        ring.strokeColor = uiColor(hex: "#FBBF24")
+        ring.lineWidth = 2.2
+        fxRoot.addChild(ring)
+        ring.run(SKAction.sequence([
+            SKAction.group([
+                SKAction.scale(to: 2.3, duration: 0.48),
+                SKAction.fadeOut(withDuration: 0.48)
+            ]),
+            SKAction.removeFromParent()
+        ]))
+
+        let lbl = SKLabelNode(fontNamed: "AppleSDGothicNeo-Bold")
+        lbl.text = "변장 통과!"
+        lbl.fontSize = 13.0
+        lbl.fontColor = uiColor(hex: "#5EEAD4")
+        lbl.verticalAlignmentMode = .center
+        lbl.horizontalAlignmentMode = .center
+        let bg = SKShapeNode(rectOf: CGSize(width: lbl.frame.width + 16, height: 22), cornerRadius: 7)
+        bg.position = CGPoint(x: 0, y: 26)
+        bg.fillColor = uiColor(hex: "#0F172A").withAlphaComponent(0.90)
+        bg.strokeColor = uiColor(hex: "#FBBF24")
+        bg.lineWidth = 1.4
+        bg.addChild(lbl)
+        fxRoot.addChild(bg)
+        bg.run(SKAction.sequence([
+            SKAction.group([
+                SKAction.moveBy(x: 0, y: 18, duration: 0.72),
+                SKAction.sequence([SKAction.wait(forDuration: 0.30), SKAction.fadeOut(withDuration: 0.42)])
+            ]),
+            SKAction.removeFromParent()
+        ]))
+
+        fxRoot.run(SKAction.sequence([SKAction.wait(forDuration: 0.85), SKAction.removeFromParent()]))
     }
 
     private func makeTreasureMarker(for spot: TreasureSpot) -> SKNode {

@@ -23,7 +23,7 @@ public final class TacticalAI {
         guard !engine.isFinished else { return }
         decisionTimers[role, default: 0] -= dt
         guard decisionTimers[role, default: 0] <= 0 else { return }
-        decisionTimers[role] = 1.25
+        decisionTimers[role] = 1.20
         let obs = engine.makeObservation(for: role)
         if role == .police {
             stepPolice(engine: engine, obs: obs, difficulty: .standard, isHumanBaseline: true)
@@ -38,9 +38,9 @@ public final class TacticalAI {
         guard !engine.isFinished else { return }
         let interval: Double
         switch difficulty {
-        case .story: interval = role == .thief ? 4.4 : 4.0
-        case .standard: interval = 1.35
-        case .extreme: interval = 0.65
+        case .story: interval = role == .thief ? 4.4 : 4.2
+        case .standard: interval = role == .thief ? 1.30 : 1.20
+        case .extreme: interval = role == .thief ? 0.65 : 0.60
         }
         decisionTimers[role, default: 0] -= dt
         guard decisionTimers[role, default: 0] <= 0 else { return }
@@ -56,9 +56,7 @@ public final class TacticalAI {
 
     private func stepPolice(engine: ChaseEngine, obs: PublicObservation, difficulty: Difficulty, isHumanBaseline: Bool) {
         let officers = engine.policeUnits
-        guard officers.count >= 2 else { return }
-        let off1 = officers[0]
-        let off2 = officers[1]
+        guard let off1 = officers.first else { return }
 
         // Decide primary chase target purely from public observation
         let targetNode: Int
@@ -79,11 +77,44 @@ public final class TacticalAI {
             targetNode = engine.chapter.nodes[rng.nextInt(in: 0..<engine.chapter.nodes.count)].id
         }
 
+        // Police symmetrical item warfare: use held field item & core loadout
+        if difficulty != .story && engine.heldPoliceFieldItem != nil && (obs.knownThiefNodeId != nil || obs.surroundPercent >= 18 || obs.brokerArrived) {
+            engine.useFieldItem(role: .police, unitId: off1.id)
+        }
+        if difficulty != .story && engine.equipmentCooldown(for: .police) <= 0 {
+            if obs.knownThiefNodeId == nil && obs.availableCash >= 15 && engine.droneReconTimer <= 0 && (difficulty == .extreme || rng.nextDouble() < 0.45) {
+                engine.useEquipment(.droneRecon, unitId: off1.id)
+            } else if obs.elapsedTime > 25 && obs.availableCash >= 15 && engine.citywideAlertTimer <= 0 && (difficulty == .extreme || rng.nextDouble() < 0.35) {
+                engine.useEquipment(.citywideAlert, unitId: off1.id)
+            }
+        }
+
+        // Urgent sprint when closing in on a known sighting or broker exit
+        let off1Dist = distance(from: off1.currentNodeId, to: targetNode, engine: engine)
+        if difficulty != .story && (obs.knownThiefNodeId != nil || obs.brokerArrived) {
+            if off1Dist < 0.36 && engine.sprintCooldown(for: off1.id) <= 0 {
+                engine.triggerUrgentSprint(unitId: off1.id)
+            }
+        }
+
         // Story police stays slightly looser & doesn't retarget mid-edge aggressively
         let off1NeedsOrder = !off1.isMoving || (off1.targetQueue.last != targetNode && difficulty != .story)
         if off1NeedsOrder && off1.currentNodeId != targetNode {
             engine.orderUnit(unitId: off1.id, to: targetNode, transport: difficulty == .story ? .walk : .car)
         }
+
+        // Solo officer mode (e.g. Thief Story / Police Extreme): off1 deploys opportunistic roadblocks alone
+        if officers.count == 1 {
+            if difficulty != .story && (obs.surroundPercent >= 16 || off1Dist < 0.24 || obs.brokerArrived) && off1.blockingEdgeId == nil && off1.blockCooldown <= 0 {
+                if let blockEdge = engine.chapter.adjacentEdges(from: targetNode).first(where: { $0.id != off1.edgeId })
+                    ?? engine.chapter.adjacentEdges(from: targetNode).first {
+                    engine.orderBlock(officerId: off1.id, edgeId: blockEdge.id)
+                }
+            }
+            return
+        }
+
+        let off2 = officers[1]
 
         // Officer 2: transparent difficulty-scaled role splitting (NO hidden rigging!)
         switch difficulty {
@@ -98,9 +129,13 @@ public final class TacticalAI {
             let flankTarget: Int
             if obs.brokerArrived, let exit = obs.extractionNodeIds.first {
                 flankTarget = exit
+            } else if engine.heldPoliceFieldItem == nil,
+                      let nearbyDrop = obs.fieldDropNodeIds.min(by: { distance(from: off2.currentNodeId, to: $0, engine: engine) < distance(from: off2.currentNodeId, to: $1, engine: engine) }),
+                      distance(from: off2.currentNodeId, to: nearbyDrop, engine: engine) < 0.22 {
+                flankTarget = nearbyDrop
             } else if let known = obs.knownThiefNodeId {
-                let off1Dist = distance(from: off1.currentNodeId, to: known, engine: engine)
-                if off1Dist < 0.24 {
+                let off1DistToKnown = distance(from: off1.currentNodeId, to: known, engine: engine)
+                if off1DistToKnown < 0.24 {
                     flankTarget = known
                 } else {
                     let adj = engine.chapter.adjacentEdges(from: known).compactMap { $0.otherNode(from: known) }
@@ -115,8 +150,8 @@ public final class TacticalAI {
                 }
             }
 
-            // Opportunistic roadblock on adjacent edge
-            if obs.surroundPercent >= (isHumanBaseline ? 22 : 28) && off2.blockingEdgeId == nil && off2.blockCooldown <= 0 {
+            // Opportunistic roadblock on adjacent edge or broker exit
+            if (obs.surroundPercent >= 18 || obs.brokerArrived) && off2.blockingEdgeId == nil && off2.blockCooldown <= 0 {
                 if let blockEdge = engine.chapter.adjacentEdges(from: targetNode).first(where: { $0.id != off1.edgeId }) {
                     engine.orderBlock(officerId: off2.id, edgeId: blockEdge.id)
                 }
@@ -151,6 +186,36 @@ public final class TacticalAI {
                 engine.useEquipment(.silentSiren, unitId: off1.id)
             }
         }
+
+        // Officer 3 (Police Story / Thief Extreme): guards extraction gate, picks up drops, or tri-flanks
+        if officers.count >= 3 {
+            let off3 = officers[2]
+            let off3Target: Int
+            if obs.brokerArrived, let exit = obs.extractionNodeIds.first {
+                off3Target = exit
+            } else if let nearbyDrop = obs.fieldDropNodeIds.min(by: {
+                distance(from: off3.currentNodeId, to: $0, engine: engine) < distance(from: off3.currentNodeId, to: $1, engine: engine)
+            }), engine.heldPoliceFieldItem == nil, distance(from: off3.currentNodeId, to: nearbyDrop, engine: engine) < 0.25 {
+                off3Target = nearbyDrop
+            } else if let known = obs.knownThiefNodeId {
+                let adj = engine.chapter.adjacentEdges(from: known).compactMap { $0.otherNode(from: known) }
+                off3Target = adj.max(by: { a, b in
+                    let scoreA = distance(from: off1.currentNodeId, to: a, engine: engine) + distance(from: off2.currentNodeId, to: a, engine: engine)
+                    let scoreB = distance(from: off1.currentNodeId, to: b, engine: engine) + distance(from: off2.currentNodeId, to: b, engine: engine)
+                    return scoreA < scoreB
+                }) ?? (obs.extractionNodeIds.first ?? known)
+            } else {
+                off3Target = obs.extractionNodeIds.last ?? targetNode
+            }
+            if (!off3.isMoving || off3.targetQueue.last != off3Target) && off3.currentNodeId != off3Target {
+                engine.orderUnit(unitId: off3.id, to: off3Target, transport: difficulty == .story ? .walk : .car)
+            }
+            if difficulty == .extreme && off3.blockingEdgeId == nil && off3.blockCooldown <= 0 {
+                if let edge = engine.chapter.adjacentEdges(from: off3Target).first(where: { $0.id != off2.blockingEdgeId }) {
+                    engine.orderBlock(officerId: off3.id, edgeId: edge.id)
+                }
+            }
+        }
     }
 
     private func stepThief(engine: ChaseEngine, obs: PublicObservation, difficulty: Difficulty, isHumanBaseline: Bool) {
@@ -158,6 +223,9 @@ public final class TacticalAI {
 
         // Treasure raid prioritizes unclaimed treasures first, then extraction
         if obs.mode == .treasureRaid {
+            if engine.isHotPursuitActive && thief.disguiseCharges > 0 && thief.disguiseTimer <= 0 && obs.surroundPercent >= 20 {
+                engine.triggerDisguise()
+            }
             if let nextTreasure = obs.unclaimedTreasureHintNodeIds.first {
                 if thief.currentNodeId != nextTreasure && !thief.isMoving {
                     engine.orderUnit(unitId: thief.id, to: nextTreasure, transport: obs.availableCash >= 40 ? .bike : .walk)
@@ -168,6 +236,19 @@ public final class TacticalAI {
 
         let policeNodes = Array(obs.visiblePoliceNodes.values)
         let nearestPoliceDist = policeNodes.map { distance(from: thief.currentNodeId, to: $0, engine: engine) }.min() ?? 1.0
+
+        // Active Hot Pursuit counterplay: break line-of-sight via Disguise or Sprint
+        if engine.isHotPursuitActive {
+            if thief.disguiseCharges > 0 && thief.disguiseTimer <= 0 && (difficulty == .extreme || (difficulty == .standard && obs.surroundPercent >= 25)) {
+                engine.triggerDisguise()
+                let escapeCandidates = engine.chapter.nodes.map(\.id).filter { $0 != thief.currentNodeId && !(engine.chapter.node(id: $0)?.isDeadEnd ?? false) }
+                let flee = pickSafestNode(from: escapeCandidates, avoiding: policeNodes, engine: engine)
+                engine.orderUnit(unitId: thief.id, to: flee, transport: isMetroPair(thief.currentNodeId, flee, engine: engine) ? .metro : .walk)
+                return
+            } else if difficulty != .story && engine.sprintCooldown(for: thief.id) <= 0 {
+                engine.triggerUrgentSprint(unitId: thief.id)
+            }
+        }
 
         // Disguise when cornered (smart thieves break contact earlier before hitting 100% pinch)
         let disguiseThreshold: Double = difficulty == .extreme ? 38 : (difficulty == .story ? 82 : 55)
@@ -181,9 +262,28 @@ public final class TacticalAI {
             return
         }
 
-        // Extreme thief uses free metroExpress boost when pressured!
-        if difficulty == .extreme && nearestPoliceDist < 0.28 && engine.equipmentCooldown(for: .thief) <= 0 && thief.speedBoostTimer <= 0 {
-            engine.useEquipment(.metroExpress, unitId: thief.id)
+        // Thief symmetrical item warfare: use held field item & core loadout
+        if difficulty != .story && engine.heldThiefFieldItem != nil && (nearestPoliceDist < 0.24 || obs.surroundPercent >= 30) {
+            engine.useFieldItem(role: .thief, unitId: thief.id)
+        }
+        if difficulty != .story && engine.equipmentCooldown(for: .thief) <= 0 {
+            if nearestPoliceDist < 0.24 && obs.availableCash >= 15 && engine.cctvJamTimer <= 0 && (difficulty == .extreme || rng.nextDouble() < 0.35) {
+                engine.useEquipment(.cctvLoop, unitId: thief.id)
+            } else if nearestPoliceDist < 0.26 && obs.surroundPercent >= 18 && obs.availableCash >= 15 && rng.nextDouble() < (difficulty == .extreme ? 0.50 : 0.25) {
+                engine.useEquipment(.decoyBag, unitId: thief.id)
+            }
+        }
+
+        // Extreme thief uses free metroExpress (or stationBike) boost when pressured!
+        if difficulty == .extreme && nearestPoliceDist < 0.30 && engine.equipmentCooldown(for: .thief) <= 0 && thief.speedBoostTimer <= 0 {
+            if !engine.useEquipment(.metroExpress, unitId: thief.id), obs.availableCash >= 10 {
+                engine.useEquipment(.stationBike, unitId: thief.id)
+            }
+        }
+
+        // Urgent sprint escape burst when police close in
+        if difficulty != .story && nearestPoliceDist < 0.19 && obs.surroundPercent >= 25 && engine.sprintCooldown(for: thief.id) <= 0 {
+            engine.triggerUrgentSprint(unitId: thief.id)
         }
 
         // Story opponent thief STILL attempts 1 signature taxi bluff so beginners experience it,
@@ -211,10 +311,10 @@ public final class TacticalAI {
             return
         }
 
-        // Smart taxi bluffing: only when NOT already cornered, and targeting a node opposite the thief
-        // so it pulls police AWAY instead of drawing them onto the thief!
-        let bluffChance: Double = isHumanBaseline ? 0.14 : (difficulty == .extreme ? 0.16 : (difficulty == .standard ? 0.12 : 0.0))
-        if bluffChance > 0 && obs.activeDispatch == nil && obs.surroundPercent < 30 && nearestPoliceDist > 0.22 && obs.availableCash >= 145 && engine.taxiCancelCooldown <= 0 && rng.nextDouble() < bluffChance {
+        // Smart taxi bluffing: only when NOT already cornered, and only BEFORE broker arrives
+        // (prevents Extreme Thief from burning cash / stalling on endless bluffs!)
+        let bluffChance: Double = isHumanBaseline ? 0.14 : (difficulty == .extreme ? 0.11 : (difficulty == .standard ? 0.14 : 0.0))
+        if bluffChance > 0 && !obs.brokerArrived && obs.activeDispatch == nil && obs.surroundPercent < 25 && nearestPoliceDist > 0.22 && obs.availableCash >= 160 && engine.taxiCancelCooldown <= 0 && rng.nextDouble() < bluffChance {
             let farBaits = engine.chapter.nodes.filter {
                 $0.id != thief.currentNodeId &&
                 !policeNodes.contains($0.id) &&
@@ -226,31 +326,57 @@ public final class TacticalAI {
         }
 
         guard !thief.isMoving else {
-            // Extreme thief actively redirects mid-route if a police car closes in on its current path!
-            if difficulty == .extreme && nearestPoliceDist < 0.18 && obs.surroundPercent >= 20 {
+            // Extreme thief redirects mid-route only early on an edge when heavily surrounded (avoids zigzagging!)
+            if difficulty == .extreme && obs.surroundPercent >= 40 && thief.progress < 0.35 {
                 let candidates = engine.chapter.nodes.map(\.id).filter { $0 != thief.currentNodeId && !(engine.chapter.node(id: $0)?.isDeadEnd ?? false) }
                 let escape = pickSafestNode(from: candidates, avoiding: policeNodes, engine: engine)
                 if escape != thief.targetQueue.last {
-                    let mode: TransportMode = (obs.availableCash >= 25 && isMetroPair(thief.currentNodeId, escape, engine: engine)) ? .metro : .walk
+                    let mode: TransportMode = (obs.availableCash >= 15 && isMetroPair(thief.currentNodeId, escape, engine: engine)) ? .metro : (obs.availableCash >= 10 ? .bike : .walk)
                     engine.orderUnit(unitId: thief.id, to: escape, transport: mode)
                 }
             }
             return
         }
 
-        // If broker has arrived, dash to extraction gate (story hesitates slightly and walks; extreme uses metro/taxi)
+        // When pinned down during Hot Pursuit, duck into an adjacent secret alley to vanish & break pursuit!
+        if engine.isHotPursuitActive {
+            let secretTargets = engine.chapter.adjacentEdges(from: thief.currentNodeId)
+                .filter { $0.roadKind == .alley }
+                .compactMap { $0.otherNode(from: thief.currentNodeId) }
+                .filter { dest in
+                    guard !(engine.chapter.node(id: dest)?.isDeadEnd ?? false),
+                          !policeNodes.contains(dest) else { return false }
+                    let d = policeNodes.map { distance(from: dest, to: $0, engine: engine) }.min() ?? 1.0
+                    return d > 0.10
+                }
+            if let alleyExit = secretTargets.max(by: { a, b in
+                (policeNodes.map { distance(from: a, to: $0, engine: engine) }.min() ?? 0) <
+                (policeNodes.map { distance(from: b, to: $0, engine: engine) }.min() ?? 0)
+            }) {
+                engine.orderUnit(unitId: thief.id, to: alleyExit, transport: .walk)
+                return
+            }
+        }
+
+        // If broker has arrived, dash to extraction gate (story hesitates slightly and walks; extreme picks fastest route & avoids infinite stalling!)
         if obs.brokerArrived, let gate = obs.extractionNodeIds.first {
             let gateDistToPolice = policeNodes.map { distance(from: gate, to: $0, engine: engine) }.min() ?? 1.0
             if difficulty == .story {
                 engine.orderUnit(unitId: thief.id, to: gate, transport: .walk)
                 return
             }
-            if difficulty == .extreme && gateDistToPolice < 0.16 && obs.surroundPercent < 40 {
-                // Bait away from camped exit before making the final break!
+            if difficulty == .extreme && gateDistToPolice < 0.11 && obs.surroundPercent < 25 && obs.elapsedTime < engine.brokerArrivalTime + 35 {
+                // Brief decoy juke only if exit is tightly camped and plenty of time remains
                 let decoyCandidates = engine.chapter.nodes.map(\.id).filter { $0 != gate && $0 != thief.currentNodeId && !(engine.chapter.node(id: $0)?.isDeadEnd ?? false) }
                 let safe = pickSafestNode(from: decoyCandidates, avoiding: policeNodes, engine: engine)
                 engine.orderUnit(unitId: thief.id, to: safe, transport: isMetroPair(thief.currentNodeId, safe, engine: engine) ? .metro : .walk)
                 return
+            }
+            if difficulty == .extreme && engine.sprintCooldown(for: thief.id) <= 0 {
+                engine.triggerUrgentSprint(unitId: thief.id)
+            }
+            if difficulty == .extreme && engine.heldThiefFieldItem != nil {
+                engine.useFieldItem(role: .thief, unitId: thief.id)
             }
             let mode: TransportMode
             if difficulty == .extreme && obs.availableCash >= 35 {
@@ -263,6 +389,15 @@ public final class TacticalAI {
                 mode = .walk
             }
             engine.orderUnit(unitId: thief.id, to: gate, transport: mode)
+            return
+        }
+
+        // Grab nearby tactical field item drop when safe!
+        if difficulty != .story && engine.heldThiefFieldItem == nil && obs.surroundPercent < 22,
+           let nearbyDrop = obs.fieldDropNodeIds.min(by: { distance(from: thief.currentNodeId, to: $0, engine: engine) < distance(from: thief.currentNodeId, to: $1, engine: engine) }),
+           distance(from: thief.currentNodeId, to: nearbyDrop, engine: engine) < 0.20,
+           (policeNodes.map { distance(from: nearbyDrop, to: $0, engine: engine) }.min() ?? 1.0) > 0.18 {
+            engine.orderUnit(unitId: thief.id, to: nearbyDrop, transport: .walk)
             return
         }
 
@@ -299,8 +434,16 @@ public final class TacticalAI {
         }
 
         let transport: TransportMode
-        if difficulty == .extreme && obs.availableCash >= 20 && isMetroPair(thief.currentNodeId, target, engine: engine) {
-            transport = .metro
+        if difficulty == .extreme {
+            if isMetroPair(thief.currentNodeId, target, engine: engine) && obs.availableCash >= 15 {
+                transport = .metro
+            } else if nearestPoliceDist < 0.28 && obs.availableCash >= 35 {
+                transport = .moto
+            } else if obs.availableCash >= 10 {
+                transport = .bike
+            } else {
+                transport = .walk
+            }
         } else if difficulty != .story && obs.surroundPercent >= 35 && obs.availableCash >= 20 {
             transport = isMetroPair(thief.currentNodeId, target, engine: engine) ? .metro : .bike
         } else {

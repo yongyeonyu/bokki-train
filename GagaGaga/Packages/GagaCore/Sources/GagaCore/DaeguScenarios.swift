@@ -66,8 +66,8 @@ public enum DaeguScenarios {
             subtitle: "대구 전역 · 아홉 장의 제보",
             chapterId: "ch06_finale",
             imageAssetName: "relic_rabbit_camera",
-            policeNote: "옥분이네 카운터에서 사라진 토끼 귀 스티커 카메라. 메모리 카드엔 밥이 식을 때까지 둘을 찍은 세 번째 아이의 기록이 남아 있다.",
-            thiefNote: "편집으로 두 친구의 시간을 잘랐던 사람은, 사실 같이 놀고 싶었던 사진 밖의 한 사람이었다.",
+            policeNote: "교동 야간 거점 사물함에서 회수된 구형 카메라. 메모리 카드엔 04:40 수송차 사건 직전까지 찍힌 2초 공백의 원본이 들어 있다.",
+            thiefNote: "편집으로 두 사람의 시간을 잘라 낸 손은, 늘 프레임 밖에 서 있던 세 번째 공범이었다.",
             qClue: "6/6 유물 회수 완료. 진실 엔딩 — '토끼 귀 스티커의 주인'이 열립니다."
         )
     ]
@@ -76,21 +76,21 @@ public enum DaeguScenarios {
         CutsceneBeat(
             id: "true_1",
             speaker: .narrator,
-            text: "여섯 점의 유물이 옥분이네 식탁 위에 나란히 놓였다. 그 끝엔 비뚤어진 토끼 귀 스티커 카메라.",
-            mood: .warm,
+            text: "여섯 점의 증거물이 젖은 철제 탁자 위에 나란히 올랐다. 맨 끝엔 낡은 토끼 귀 스티커가 붙은 구형 카메라.",
+            mood: .tense,
             cutsceneImageName: "cutscene_daegu_finale"
         ),
         CutsceneBeat(
             id: "true_2",
             speaker: .taesu,
-            text: "《이 사진에 아이가 몇 명일까요?》 조회수 1회… 그 링크, 내한테만 보냈지?",
+            text: "《이 사진에 아이가 몇 명일까요?》 조회수 1회. 그 비공개 링크, 내한테만 보냈지?",
             mood: .tense,
             cutsceneImageName: "cutscene_daegu_finale"
         ),
         CutsceneBeat(
             id: "true_3",
             speaker: .q,
-            text: "한 명 더 있어요. 맨날 찍는 애는 사진에 안 나오거든요… 이름은 아직 비밀. 전국을 다 돌고 남산에서 불러 줘요.",
+            text: "한 명 더 있어요. 셔터를 누르는 사람은 늘 프레임에 안 잡히거든요. 이름은 아직 봉인. 전국의 판을 다 걷어내고 남산에서 부르세요.",
             mood: .twist,
             triggerBlackAndWhiteSlash: true,
             cutsceneImageName: "cutscene_daegu_finale"
@@ -98,22 +98,22 @@ public enum DaeguScenarios {
         CutsceneBeat(
             id: "true_4",
             speaker: .narrator,
-            text: "잘린 2초의 원본이 흐른다 — \"지원 불러 놓고 혼자 왔다고 거짓말할 순 없잖아요.\"",
+            text: "잘려 나간 2초의 무전 원본이 잡음을 뚫고 흐른다 — \"지원 불러 놓고 혼자 왔다고 거짓말할 순 없잖아요.\"",
             mood: .twist,
             cutsceneImageName: "cutscene_treasure_found"
         ),
         CutsceneBeat(
             id: "true_5",
             speaker: .okbun,
-            text: "토끼 귀 카메라는 원래 우리 집 카운터에 있던 기다. 그 세 번째 아이가… 밥 식을 때까지 너희 둘 찍었제.",
-            mood: .warm,
+            text: "저 카메라, 옛날부터 내 가게 금고에 있던 거다. 프레임 밖의 그 아이가… 그날 새벽 수송차 번호판까지 다 찍어 뒀어.",
+            mood: .tense,
             cutsceneImageName: "cutscene_daegu_finale"
         ),
         CutsceneBeat(
             id: "true_6",
             speaker: .donggu,
-            text: "태수야, 달걀 두 알 값 아직 안 잊었다. 다음엔 사진 밖의 그 애도 같이 뛰게 하자.",
-            mood: .warm,
+            text: "태수야, 빚은 끝났다. 다음 판은 도망자가 아니라 같은 쪽에 서서 깐다.",
+            mood: .tense,
             cutsceneImageName: "cutscene_daegu_finale"
         )
     ]
@@ -186,8 +186,8 @@ public enum DaeguScenarios {
             index: 0,
             code: "EP.01-1",
             districtName: "중구",
-            title: "새벽의 한 프레임",
-            subtitle: "3분 전 영상이 찍어 준 골목 끝, 담 넘는 놈은 내 친구였다",
+            title: "새벽 04:40 교동",
+            subtitle: "현금 수송차가 증발했다. CCTV에 빈 2초 — 놈은 벌써 골목을 탔다",
             gimmick: .delayedFootage,
             gimmickSummary: "초반 3분 전 지연 영상 제보가 울립니다. 잔상이 아닌 '다음 길목'을 짚으세요.",
             timeOfDay: .dawn,
@@ -213,7 +213,7 @@ public enum DaeguScenarios {
                 TreasureSpot(
                     id: "ch01_spot_relic",
                     title: "은색 새 반쪽 목걸이",
-                    riddle: "국밥집 굴뚝 연기가 닿는 약전골목, 달걀 두 알 값을 치른 뒷문 아래.",
+                    riddle: "붉은 벽돌이 젖은 약전골목 막다른 뒷문. 수송차 기사들이 밤새 현금을 돌리던 야간 정산소.",
                     nodeId: 10,
                     isMajorRelic: true,
                     relicId: relic.id
@@ -235,46 +235,46 @@ public enum DaeguScenarios {
             ],
             majorRelic: relic,
             policeOpeningCutscene: [
-                CutsceneBeat(id: "c1po1", speaker: .narrator, text: "첫 출근 전날 밤. 조회수 1회 일부 공개 영상 — 《이 사진에 아이가 몇 명일까요?》", mood: .warm, cutsceneImageName: "cutscene_ch1_reveal"),
-                CutsceneBeat(id: "c1po2", speaker: .q, text: "한 명 더 있어요. 맨날 찍는 애는 사진에 안 나오거든요. 가끔 막히면 먼저 여쭤봐 주세요 ㅎㅎ", mood: .tense, cutsceneImageName: "cutscene_ch1_reveal"),
-                CutsceneBeat(id: "c1po3", speaker: .okbun, text: "순경 됐다고 외상은 안 잊었다. 한 알은 니 친구 몫이다. 차 온다, 얼른 먹어.", mood: .warm),
-                CutsceneBeat(id: "c1po4", speaker: .q, text: "형사님, 이 판엔 영원한 친구도 원수도 없어요. 피해자와 아는 사이십니까?", mood: .tense),
-                CutsceneBeat(id: "c1po5", speaker: .taesu, text: "아니요. 저기 밑장 빼고 담 넘는 놈이요.", mood: .tense)
+                CutsceneBeat(id: "c1po1", speaker: .narrator, text: "새벽 04:40 · 대구 교동. 현금 수송차 한 대가 흔적도 없이 증발했다.", mood: .tense, cutsceneImageName: "cutscene_ch1_reveal"),
+                CutsceneBeat(id: "c1po2", speaker: .q, text: "CCTV가 딱 2초 비었습니다. 조회수 1회짜리 제보 영상, 잘린 문장 뒤에 진짜 출구가 있습니다.", mood: .tense, cutsceneImageName: "cutscene_ch1_reveal"),
+                CutsceneBeat(id: "c1po3", speaker: .okbun, text: "수사관이라고 봐주는 거 없다. 이 골목에서 빚진 돈은 피로 정산하는 법이야.", mood: .tense),
+                CutsceneBeat(id: "c1po4", speaker: .q, text: "형사님, 이 판엔 영원한 공범도 친구도 없습니다. 용의자와 아는 사이십니까?", mood: .tense),
+                CutsceneBeat(id: "c1po5", speaker: .taesu, text: "아니요. 밑장 빼고 빗속으로 담 넘는 놈이요.", mood: .tense)
             ],
             thiefOpeningCutscene: [
-                CutsceneBeat(id: "c1to1", speaker: .narrator, text: "05:20 · 옥분이네 뒷문. 합격 현수막 달아 준 놈이 제 발로 자수하러 왔다.", mood: .warm, cutsceneImageName: "cutscene_ch1_reveal"),
-                CutsceneBeat(id: "c1to2", speaker: .donggu, text: "한태수, 첫 출근 축하한다. 이모집 뒷문에서 보자. 니 혼자 온나.", mood: .warm),
-                CutsceneBeat(id: "c1to3", speaker: .q, text: "동구야, 지금 뒷문 가지 마. 방금 온 음성 들어 봐 — \"지원 불러.\"", mood: .twist, triggerBlackAndWhiteSlash: true, cutsceneImageName: "cutscene_ch1_reveal")
+                CutsceneBeat(id: "c1to1", speaker: .narrator, text: "04:40 · 교동 뒷골목. 수송차 시동이 꺼지고 2초 뒤, 도시 전체의 사이렌이 울렸다.", mood: .tense, cutsceneImageName: "cutscene_ch1_reveal"),
+                CutsceneBeat(id: "c1to2", speaker: .donggu, text: "태수야, 약속대로 뒷문에 섰다. 판 뒤집기 전에 혼자 내려와.", mood: .tense),
+                CutsceneBeat(id: "c1to3", speaker: .q, text: "멈춰. 방금 감청된 2초 무전 들어 — \"지원 불러.\" 넌 팔렸다.", mood: .twist, triggerBlackAndWhiteSlash: true, cutsceneImageName: "cutscene_ch1_reveal")
             ],
             policeTwistCutscene: [
-                CutsceneBeat(id: "c1pt1", speaker: .narrator, text: "교동 골목, 마지막 운송책이 복면을 벗었다. 한 이불 덮고 자던 소꿉친구였다.", mood: .twist),
-                CutsceneBeat(id: "c1pt2", speaker: .taesu, text: "…백동구? 니 서울서 유통한다매!", mood: .twist, triggerBlackAndWhiteSlash: true, cutsceneImageName: "cutscene_ch1_reveal"),
-                CutsceneBeat(id: "c1pt3", speaker: .donggu, text: "물건이 한 군데 가만있드나? 이모집 뒷문에서 보자, 니 혼자 온나.", mood: .tense),
-                CutsceneBeat(id: "c1pt4", speaker: .taesu, text: "지원 불러 놓고 혼자 왔다고 거짓말할 순 없잖아요. 이거 우리 둘만 알아요.", mood: .warm),
-                CutsceneBeat(id: "c1pt5", speaker: .q, text: "네. 이 대화는 저장하지 않을게요.", mood: .tense)
+                CutsceneBeat(id: "c1pt1", speaker: .narrator, text: "빗물이 고인 교동 골목 끝. 마지막 운반책이 복면을 벗었다.", mood: .twist),
+                CutsceneBeat(id: "c1pt2", speaker: .taesu, text: "…백동구? 죽었다고 보고 올라온 놈이 여기서 현금 가방을 들고 있어?", mood: .twist, triggerBlackAndWhiteSlash: true, cutsceneImageName: "cutscene_ch1_reveal"),
+                CutsceneBeat(id: "c1pt3", speaker: .donggu, text: "돈 냄새 맡고 살아 돌아왔다. 뒷문 봉쇄했으면, 이제 목숨 걸고 밟아 봐.", mood: .tense),
+                CutsceneBeat(id: "c1pt4", speaker: .taesu, text: "지원 불러 놓고 혼자 왔다고 거짓말할 순 없잖아. 수갑은 내 손으로 채운다.", mood: .tense),
+                CutsceneBeat(id: "c1pt5", speaker: .q, text: "알겠습니다. 이 교신 로그는 지웁니다.", mood: .tense)
             ],
             thiefTwistCutscene: [
-                CutsceneBeat(id: "c1tt1", speaker: .narrator, text: "수화기 너머 동전 떨어지는 소리. 잘려 온 2초 음성 — \"지원 불러.\"", mood: .twist, triggerBlackAndWhiteSlash: true, cutsceneImageName: "cutscene_ch1_reveal"),
-                CutsceneBeat(id: "c1tt2", speaker: .donggu, text: "뒷문 앞에 경찰차가 섰다… 태수야, 니 진짜 날 팔아넘긴 기가?", mood: .tense)
+                CutsceneBeat(id: "c1tt1", speaker: .narrator, text: "수화기 너머 철컥거리는 장전음. 잘려 온 2초 음성 — \"지원 불러.\"", mood: .twist, triggerBlackAndWhiteSlash: true, cutsceneImageName: "cutscene_ch1_reveal"),
+                CutsceneBeat(id: "c1tt2", speaker: .donggu, text: "골목 양끝이 막혔다. 태수, 네가 진짜 내 등에 칼 꽂은 거냐.", mood: .tense)
             ],
             policeWinCutscene: [
-                CutsceneBeat(id: "c1pw1", speaker: .taesu, text: "동구야… 가가 가가? 니 진짜 나한테 거짓말한 기가.", mood: .tense),
-                CutsceneBeat(id: "c1pw2", speaker: .donggu, text: "이송 내내 창밖만 볼란다. 대신 초등학교 사진, 손가락 걸린 원본은 니 챙기라.", mood: .warm)
+                CutsceneBeat(id: "c1pw1", speaker: .taesu, text: "동구야… 가가 가가? 수송차 털고 내한테까지 밑장 뺀 거냐.", mood: .tense),
+                CutsceneBeat(id: "c1pw2", speaker: .donggu, text: "수갑 꽉 조여라. 대신 내 주머니 속 찢긴 사진 조각, 검찰엔 넘기지 마라.", mood: .tense)
             ],
             policeLoseCutscene: [
-                CutsceneBeat(id: "c1pl1", speaker: .q, text: "반월당에서 놓쳤습니다. 3분 전 블랙박스는 이미 지나간 자리였어요.", mood: .tense),
-                CutsceneBeat(id: "c1pl2", speaker: .narrator, text: "국밥 두 그릇 값이 입금됐다. 입금자명 — '다신안본다'.", mood: .warm)
+                CutsceneBeat(id: "c1pl1", speaker: .q, text: "반월당에서 신호가 끊겼습니다. 블랙박스 3분 전 영상은 이미 빈 껍데기였습니다.", mood: .tense),
+                CutsceneBeat(id: "c1pl2", speaker: .narrator, text: "그날 밤 대포통장에서 현금 다발 대신 쪽지 한 장이 도착했다 — '다음 판은 부산이다.'", mood: .tense)
             ],
             thiefWinCutscene: [
-                CutsceneBeat(id: "c1tw1", speaker: .donggu, text: "국밥 두 그릇 값 보낸다. 입금자명은 '다신안본다'.", mood: .warm),
-                CutsceneBeat(id: "c1tw2", speaker: .narrator, text: "사진 가장자리에 걸린 작은 손가락. 첫 영상의 문방구 유리문과 같은 골목이었다.", mood: .twist)
+                CutsceneBeat(id: "c1tw1", speaker: .donggu, text: "뒷문 봉쇄는 뚫었다. 빚 계산은 끝났다, 태수야.", mood: .tense),
+                CutsceneBeat(id: "c1tw2", speaker: .narrator, text: "현금 가방 안감에서 찢어진 사진 조각이 떨어졌다. 세 번째 손가락이 프레임 끝에 걸려 있었다.", mood: .twist)
             ],
             thiefLoseCutscene: [
-                CutsceneBeat(id: "c1tl1", speaker: .taesu, text: "도망갈 데는 없다, 동구야. 근데… 뒷문 앞 경찰차, 진짜 나였을까?", mood: .tense)
+                CutsceneBeat(id: "c1tl1", speaker: .taesu, text: "도망갈 골목은 끝났다, 동구야. 근데… 뒷문 앞 포위망, 진짜 내가 부른 거 맞냐?", mood: .tense)
             ],
             cookieCutscene: [
-                CutsceneBeat(id: "c1ck1", speaker: .narrator, text: "형 태식이 보낸 상자. 파란 끈을 왼쪽으로 두 번 감은 매듭 — '한 대리 퇴직금 건'.", mood: .twist),
-                CutsceneBeat(id: "c1ck2", speaker: .okbun, text: "우리 가시나는 뭐든 밥 식을 때까지 찍고 앉았어. …비뚤어진 토끼 귀 스티커 카메라가 꺼졌다.", mood: .warm)
+                CutsceneBeat(id: "c1ck1", speaker: .narrator, text: "형 태식이 보낸 철제 상자. 파란 끈을 왼쪽으로 두 번 감은 매듭 — '한 대리 퇴직금 정산 건'.", mood: .twist),
+                CutsceneBeat(id: "c1ck2", speaker: .okbun, text: "가게 금고에 있던 구형 카메라 전원이 나갔다. 비뚤어진 토끼 귀 스티커 아래 붉은 불이 마지막으로 깜빡였다.", mood: .tense)
             ]
         )
     }()
@@ -477,7 +477,7 @@ public enum DaeguScenarios {
                 TreasureSpot(
                     id: "ch03_spot_a",
                     title: "들안길 영수증 봉투",
-                    riddle: "비 오는 네온사인 아래 늦은 밤까지 불 켜진 국밥집 창가.",
+                    riddle: "비 젖은 네온사인 아래 심야까지 셔터를 내려 두지 않는 접선지 창가.",
                     nodeId: 3
                 ),
                 TreasureSpot(
@@ -635,7 +635,7 @@ public enum DaeguScenarios {
                 CutsceneBeat(id: "c4tl1", speaker: .taesu, text: "테이프 같이 듣자. 내 목소리, 진짜 어디서 잘렸는지 끝까지 확인한다.", mood: .tense)
             ],
             cookieCutscene: [
-                CutsceneBeat(id: "c4ck1", speaker: .culprit, text: "기침 소리 하나까지 들켰네? ㅎㅎ …다음 편도 보러 와야지, 한태수.", mood: .twist)
+                CutsceneBeat(id: "c4ck1", speaker: .culprit, text: "기침 소리 하나까지 짚어 냈네. 판이 재미있어지겠다, 한태수.", mood: .twist)
             ]
         )
     }()
@@ -721,7 +721,7 @@ public enum DaeguScenarios {
                 TreasureSpot(
                     id: "ch05_spot_b",
                     title: "현풍장터 영수증",
-                    riddle: "남쪽 국밥 거리의 낡은 버스 정류장 시간표 뒷면.",
+                    riddle: "남쪽 시외 정류장의 녹슨 시간표 뒷면. 붉은 펜으로 그어진 도주 루트.",
                     nodeId: 10
                 )
             ],
@@ -836,7 +836,7 @@ public enum DaeguScenarios {
                 TreasureSpot(
                     id: "ch06_spot_relic",
                     title: "Q의 토끼 귀 스티커 카메라",
-                    riddle: "모든 사건이 시작된 곳, 두 그릇 국밥 김이 서리는 카운터 아래.",
+                    riddle: "모든 판이 시작된 야간 정산소, 두꺼운 철제 카운터 아래.",
                     nodeId: 15,
                     isMajorRelic: true,
                     relicId: relic.id
@@ -869,8 +869,8 @@ public enum DaeguScenarios {
                 CutsceneBeat(id: "c6tt1", speaker: .q, text: "동구야, 그 카메라… 밥이 식을 때까지 너희 둘 찍어 주던 세 번째 아이 거야. 이름은 아직 비밀.", mood: .twist, triggerBlackAndWhiteSlash: true, cutsceneImageName: "cutscene_daegu_finale")
             ],
             policeWinCutscene: [
-                CutsceneBeat(id: "c6pw1", speaker: .taesu, text: "검거 완료. 이제 대구 넘어 부산 영도 — 형 태식이 보낸 파란 끈 매듭을 따라간다.", mood: .warm),
-                CutsceneBeat(id: "c6pw2", speaker: .donggu, text: "달걀 두 알 값 갚으러 또 와야지. 이모, 그날까지 외상 장부 버리지 마이소.", mood: .warm)
+                CutsceneBeat(id: "c6pw1", speaker: .taesu, text: "대구 판, 오늘로 봉인한다. 이제 부산 영도 — 형 태식이 보낸 파란 끈의 출처를 친다.", mood: .tense),
+                CutsceneBeat(id: "c6pw2", speaker: .donggu, text: "빚은 반드시 돌려준다. 옥분 이모, 장부 찢지 말고 금고에 넣어 둬.", mood: .tense)
             ],
             policeLoseCutscene: [
                 CutsceneBeat(id: "c6pl1", speaker: .q, text: "수송차가 경계를 넘었습니다. 토끼 귀 카메라의 발신 로그가 전국으로 번지기 시작했어요.", mood: .tense)
@@ -882,8 +882,8 @@ public enum DaeguScenarios {
                 CutsceneBeat(id: "c6tl1", speaker: .taesu, text: "동구야, 카메라 이리 줘 봐. 다음엔 내가 먼저 웃으면서 찍어 줄게.", mood: .warm)
             ],
             cookieCutscene: [
-                CutsceneBeat(id: "c6ck1", speaker: .okbun, text: "파란 끈 두 번 감은 상자 또 왔다. 송장 끝 주소는… 부산 영도구.", mood: .twist),
-                CutsceneBeat(id: "c6ck2", speaker: .okbun, text: "둘 다 국밥 한 그릇씩 놓고 가라. 차 온다, 얼른 먹어.", mood: .warm)
+                CutsceneBeat(id: "c6ck1", speaker: .okbun, text: "파란 끈 두 번 감은 철제 상자 또 들어왔다. 송장 끝 주소는… 부산 영도구.", mood: .twist),
+                CutsceneBeat(id: "c6ck2", speaker: .okbun, text: "차 온다. 이번엔 살아서 돌아와라, 둘 다.", mood: .tense)
             ]
         )
     }()

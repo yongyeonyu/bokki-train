@@ -42,21 +42,32 @@ public final class ChaseEngine: @unchecked Sendable {
     public static let taxiWaitDuration: Double = 22.0
     public static let taxiCancelCooldown: Double = 15.0
     public static let verifyDuration: Double = 2.0
-    public static let equipmentSharedCooldown: Double = 3.0
+    public static let equipmentSharedCooldown: Double = 2.0
     public static let treasureSearchDuration: Double = 2.5
     public static let treasurePulseDuration: Double = 1.2
     public static let surroundContactFloor: Double = 18.0
-    public static let surroundSingleRate: Double = 10.5
-    public static let surroundPinchRate: Double = 17.5
+    public static let surroundSingleRate: Double = 14.5
+    public static let surroundPinchRate: Double = 26.5
     public static let surroundSingleCap: Double = 80.0
     public static let surroundDecayAboveCap: Double = 12.0
-    public static let surroundDecayLostContact: Double = 22.0
-    public static let surroundGraceSeconds: Double = 2.0
-    public static let brokerBoardDuration: Double = 1.6
+    public static let surroundDecayLostContact: Double = 14.0
+    public static let surroundGraceSeconds: Double = 1.5
+    public static let brokerBoardDuration: Double = 2.6
     public static let raidTotalSeconds: Double = 180.0
     public static let campaignMaxSeconds: Double = 420.0
     public static let sightRadiusNorm: Double = 0.145
-    public static let citizenReportInterval: Double = 18.0
+    public static let citizenReportInterval: Double = 7.5
+    public static let sprintCooldownDuration: Double = 8.5
+    public static let thiefSprintCooldownDuration: Double = 11.0
+    public static let sprintBoostDuration: Double = 2.8
+    public static let thiefSprintBoostDuration: Double = 2.4
+    public static let fieldDropSpawnInterval: Double = 20.0
+    public static let maxActiveFieldDrops: Int = 3
+    public static let hotPursuitDuration: Double = 3.2
+    public static let hotPursuitEncounterRadius: Double = 0.085
+    public static let hotPursuitCooldownDuration: Double = 7.5
+    public static let mediatorQCooldownDuration: Double = 18.0
+    public static let allyStipendInterval: Double = 22.0
     public static let comboSteps: [Double] = [1.0, 1.5, 2.0, 2.5, 3.0]
     public static let act2StartSeconds: Double = 75.0
     public static let act3StartSeconds: Double = 165.0
@@ -68,9 +79,13 @@ public final class ChaseEngine: @unchecked Sendable {
     public let mode: GameMode
     public let seed: UInt64
     public let activeLoadout: [EquipmentKind]
+    public let difficultyProfile: DifficultyProfile
 
     // Core simulation state
     public private(set) var rng: SplitMix64
+    public private(set) var mediatorQCooldown: Double = 0
+    public private(set) var mediatorQBrokerShiftUsedBy: Set<GameRole> = []
+    private var allyStipendTimer: Double = ChaseEngine.allyStipendInterval
     public private(set) var elapsedTime: Double = 0
     public var timeScale: Double = 1.0
     private var lastNonSlowTimeScale: Double = 1.0
@@ -102,13 +117,68 @@ public final class ChaseEngine: @unchecked Sendable {
     public private(set) var gimmickTriggered: Bool = false
     public private(set) var twistTriggered: Bool = false
     public private(set) var activeExtractionNodeIds: [Int]
-    public private(set) var brokerArrivalTime: Double = 95.0
+    public private(set) var brokerArrivalTime: Double = 115.0
     public private(set) var brokerArrived: Bool = false
     public private(set) var brokerNodeId: Int?
     public private(set) var brokerBoardingProgress: Double = 0
     public private(set) var cctvSweepTimer: Double = 25.0
     private var citizenReportTimer: Double = ChaseEngine.citizenReportInterval
     public private(set) var raidRemainingSeconds: Double?
+
+    // Chase Tension, Sprint, Hot Pursuit & Heat Trail
+    public private(set) var sprintCooldowns: [Int: Double] = [:]
+    public private(set) var heatTrail: [HeatTrailPoint] = []
+    private var heatTrailDropTimer: Double = 0
+    private var radioClashCooldown: Double = 0
+    private var highSurroundRadioFired: Bool = false
+    public private(set) var isHotPursuitActive: Bool = false
+    public private(set) var hotPursuitTimer: Double = 0
+    public private(set) var hotPursuitOfficerIds: Set<Int> = []
+    private var hotPursuitCooldown: Double = 0
+    private var manualOverrideTimers: [Int: Double] = [:]
+    private var pursuitRetargetTimer: Double = 0
+    private var disguiseSlipCooldown: Double = 0
+
+    public var secondsUntilBroker: Double {
+        if brokerArrived { return 0 }
+        return max(0, brokerArrivalTime - elapsedTime)
+    }
+
+    public var isPincerLocked: Bool {
+        guard surroundPercent >= 32 else { return false }
+        let thiefPos = unitPosition(thiefUnit)
+        let closeCount = policeUnits.filter { p in
+            hypot(unitPosition(p).x - thiefPos.x, unitPosition(p).y - thiefPos.y) <= 0.22
+        }.count
+        let adjEdges = Set((adjacency[thiefUnit.currentNodeId] ?? []).map(\.id))
+        let hasAdjBlock = policeUnits.contains { p in
+            guard p.isBlockActive, let bEdge = p.blockingEdgeId else { return false }
+            return adjEdges.contains(bEdge)
+        }
+        return closeCount >= 2 || hasAdjBlock || surroundPercent >= 65
+    }
+
+    public var chaseTension: Double {
+        let thiefPos = unitPosition(thiefUnit)
+        let minDist = policeUnits.map { p in
+            let pp = unitPosition(p)
+            return hypot(pp.x - thiefPos.x, pp.y - thiefPos.y)
+        }.min() ?? 1.0
+        let distTension = max(0.0, min(1.0, 1.0 - (minDist / 0.42)))
+        let surroundTension = max(0.0, min(1.0, surroundPercent / 100.0))
+        let base = max(distTension * 0.85, surroundTension)
+        if brokerArrived {
+            return max(base, 0.85)
+        }
+        if isHotPursuitActive {
+            return max(base, 0.78)
+        }
+        return max(0.0, min(1.0, base))
+    }
+
+    public func sprintCooldown(for unitId: Int) -> Double {
+        sprintCooldowns[unitId] ?? 0
+    }
 
     // Phase C: 7 Dopamine Mechanics State
     public private(set) var currentAct: Int = 1
@@ -133,7 +203,7 @@ public final class ChaseEngine: @unchecked Sendable {
     public private(set) var bridgeOpen: Bool = true
     private var bridgeCycleTimer: Double = 16.0
 
-    // New equipment active states
+    // New equipment & symmetrical field tactical item states
     public private(set) var droneReconTimer: Double = 0
     public private(set) var droneReconUnitId: Int?
     private var dronePingCooldown: Double = 0
@@ -142,6 +212,18 @@ public final class ChaseEngine: @unchecked Sendable {
     private var citywidePingTimer: Double = 0
     public private(set) var cctvJamTimer: Double = 0
     private var roadblockSnagCooldown: Double = 0
+    public private(set) var fieldItemDrops: [FieldItemDrop] = []
+    public private(set) var heldPoliceFieldItem: FieldItemKind?
+    public private(set) var heldThiefFieldItem: FieldItemKind?
+    public private(set) var empSlowTimer: Double = 0
+    public private(set) var chopperSpotTimer: Double = 0
+    private var chopperPingCooldown: Double = 0
+    private var fieldDropSpawnTimer: Double = 18.0
+    private var fieldDropCounter: Int = 0
+
+    public func heldFieldItem(for role: GameRole) -> FieldItemKind? {
+        role == .police ? heldPoliceFieldItem : heldThiefFieldItem
+    }
 
     public private(set) var feverAnnounced: Bool = false
     private var wasHighSurround: Bool = false
@@ -220,16 +302,18 @@ public final class ChaseEngine: @unchecked Sendable {
         if let loadout, !loadout.isEmpty {
             let filtered = loadout.filter { $0.ownerRole == playerRole }
             self.activeLoadout = filtered.isEmpty
-                ? (playerRole == .police ? [.roadblock, .verifyBoarding] : [.waitTaxi, .decoyBag])
-                : Array(filtered.prefix(2))
+                ? (playerRole == .police ? [.roadblock, .droneRecon, .verifyBoarding] : [.waitTaxi, .decoyBag, .cctvLoop])
+                : Array(filtered.prefix(3))
         } else {
-            self.activeLoadout = playerRole == .police ? [.roadblock, .verifyBoarding] : [.waitTaxi, .decoyBag]
+            self.activeLoadout = playerRole == .police ? [.roadblock, .droneRecon, .verifyBoarding] : [.waitTaxi, .decoyBag, .cctvLoop]
         }
         self.rng = SplitMix64(seed: seed)
+        let profile = DifficultyProfile.resolve(playerRole: playerRole, difficulty: difficulty, mode: mode)
+        self.difficultyProfile = profile
 
-        // Transparent, fair starting funds (zero hidden win-rate rigging!)
-        self.policeLedger = Ledger(startCash: 280)
-        self.thiefLedger = Ledger(startCash: 260)
+        // Role-aware transparent starting funds (zero hidden win-rate rigging!)
+        self.policeLedger = Ledger(startCash: profile.policeStartCash)
+        self.thiefLedger = Ledger(startCash: profile.thiefStartCash)
         self.treasureSpots = chapter.treasureSpots
         self.activeExtractionNodeIds = chapter.extractionNodeIds
         self.raidRemainingSeconds = mode == .treasureRaid ? Self.raidTotalSeconds : nil
@@ -276,10 +360,14 @@ public final class ChaseEngine: @unchecked Sendable {
 
         setupInitialUnits()
         setupInitialGimmickPings()
+        spawnInitialFieldDrops()
         recordCurrentSnapshot(force: true)
     }
 
     private func setupInitialUnits() {
+        var spawned: [UnitState] = []
+
+        // Police 1 (id: 0) — 한태수
         let off1 = UnitState(
             id: 0,
             role: .police,
@@ -288,16 +376,24 @@ public final class ChaseEngine: @unchecked Sendable {
             currentNodeId: chapter.policeStartNode,
             transport: .car
         )
-        let off2Speaker: CharacterSpeaker = chapter.index >= 3 ? .haejin : .narrator
-        let off2Label = chapter.index >= 3 ? "윤해진" : "박순경"
-        let off2 = UnitState(
-            id: 1,
-            role: .police,
-            label: off2Label,
-            speaker: off2Speaker,
-            currentNodeId: chapter.policeStartNodeSecondary,
-            transport: .car
-        )
+        spawned.append(off1)
+
+        // Police 2 (id: 1) — real uniformed officer portrait (NEVER narrator/Q!)
+        if difficultyProfile.policeCount >= 2 {
+            let isHaejin = chapter.index >= 3
+            let off2 = UnitState(
+                id: 1,
+                role: .police,
+                label: isHaejin ? "윤해진" : "박순경",
+                speaker: .haejin,
+                currentNodeId: chapter.policeStartNodeSecondary,
+                transport: .car,
+                portraitOverride: isHaejin ? nil : "portrait_officer_park"
+            )
+            spawned.append(off2)
+        }
+
+        // Thief (always id: 2 for backward compatibility with existing unit references)
         let suspect = StoryCatalog.thiefIdentity(for: chapter.id)
         let thief = UnitState(
             id: 2,
@@ -306,9 +402,33 @@ public final class ChaseEngine: @unchecked Sendable {
             speaker: suspect.speaker,
             currentNodeId: chapter.thiefStartNode,
             transport: .walk,
-            disguiseCharges: 1
+            disguiseCharges: difficultyProfile.initialDisguiseCharges
         )
-        self.units = [off1, off2, thief]
+        spawned.append(thief)
+
+        // Police 3 (id: 3) — 기동3팀 (spawned on Police Story / Thief Extreme)
+        if difficultyProfile.policeCount >= 3 {
+            let reserved = Set([chapter.policeStartNode, chapter.policeStartNodeSecondary, chapter.thiefStartNode])
+            let thiefNode = nodeMap[chapter.thiefStartNode]
+            let thirdStartNode = chapter.nodes
+                .filter { !reserved.contains($0.id) && !$0.isDeadEnd }
+                .max { a, b in
+                    let da = hypot(a.x - (thiefNode?.x ?? 0.5), a.y - (thiefNode?.y ?? 0.5))
+                    let db = hypot(b.x - (thiefNode?.x ?? 0.5), b.y - (thiefNode?.y ?? 0.5))
+                    return da < db
+                }?.id ?? chapter.policeStartNodeSecondary
+            let off3 = UnitState(
+                id: 3,
+                role: .police,
+                label: "기동3팀",
+                speaker: .taesik,
+                currentNodeId: thirdStartNode,
+                transport: .car
+            )
+            spawned.append(off3)
+        }
+
+        self.units = spawned
     }
 
     private func setupInitialGimmickPings() {
@@ -335,8 +455,9 @@ public final class ChaseEngine: @unchecked Sendable {
             )
         }
 
-        // 3-Act pacing: 170s standard broker arrival (205s finale)
-        brokerArrivalTime = chapter.gimmick == .finaleConvoy ? 205.0 : 170.0
+        // Balanced high-tension pacing: 115s standard broker arrival (135s finale), adjusted by role-aware DifficultyProfile
+        let baseBroker = chapter.gimmick == .finaleConvoy ? 135.0 : 115.0
+        brokerArrivalTime = max(75.0, baseBroker + difficultyProfile.brokerArrivalDelta)
         if mode == .treasureRaid {
             brokerArrivalTime = 0
             brokerArrived = false // Unlocks after treasures claimed (or always accessible once 3/3)
@@ -354,6 +475,251 @@ public final class ChaseEngine: @unchecked Sendable {
 
     private func emit(_ event: EngineEvent) {
         events.append(event)
+    }
+
+    private func emitRadioClash(speaker: CharacterSpeaker, line: String, isTaunt: Bool, force: Bool = false) {
+        guard force || radioClashCooldown <= 0 else { return }
+        radioClashCooldown = 8.0
+        emit(.radioClash(speaker: speaker, line: line, isTaunt: isTaunt))
+    }
+
+    @discardableResult
+    public func triggerUrgentSprint(unitId: Int) -> Bool {
+        guard !isFinished, let idx = unitIndex(id: unitId) else { return false }
+        guard sprintCooldown(for: unitId) <= 0 else {
+            emit(.toast("질주 재충전 중 (\(Int(ceil(sprintCooldown(for: unitId))))초)"))
+            return false
+        }
+        let role = units[idx].role
+        let cooldown = role == .police ? Self.sprintCooldownDuration : Self.thiefSprintCooldownDuration
+        let boost = role == .police ? Self.sprintBoostDuration : Self.thiefSprintBoostDuration
+        sprintCooldowns[unitId] = cooldown
+        units[idx].speedBoostTimer = max(units[idx].speedBoostTimer, boost)
+        let label = role == .police ? "긴급 폭주!" : "전력 질주!"
+        if role == .thief {
+            thiefStealthVanishTimer = max(thiefStealthVanishTimer, 0.6)
+            emit(.thiefVanished(point: unitPosition(units[idx]), reason: "질주 이탈 · 슉!"))
+            emitRadioClash(
+                speaker: units[idx].speaker,
+                line: "사이렌 소리 가깝네. 먼저 밟는다.",
+                isTaunt: true
+            )
+        } else {
+            emitRadioClash(
+                speaker: units[idx].speaker,
+                line: "전 차량 전속 추격! 놓치지 마라!",
+                isTaunt: false
+            )
+        }
+        emit(.sprintActivated(unitId: unitId, label: label))
+        emit(.sfx(role == .police ? "siren_blip" : "metro_boost"))
+        emit(.toast(role == .police ? "긴급 폭주 발동! (2.8초)" : "전력 질주 발동! 0.6초 은신·가속"))
+        return true
+    }
+
+    // MARK: - Symmetrical Tactical Field Item System
+
+    private func spawnInitialFieldDrops() {
+        spawnFieldDropIfPossible()
+        spawnFieldDropIfPossible()
+    }
+
+    @discardableResult
+    private func spawnFieldDropIfPossible() -> Bool {
+        guard fieldItemDrops.count < Self.maxActiveFieldDrops else { return false }
+        let excluded = Set([
+            chapter.policeStartNode,
+            chapter.policeStartNodeSecondary,
+            chapter.thiefStartNode
+        ] + fieldItemDrops.map(\.nodeId))
+        let candidates = chapter.nodes.filter { !excluded.contains($0.id) && !$0.isDeadEnd }
+        guard !candidates.isEmpty else { return false }
+        let picked = candidates[rng.nextInt(in: 0..<candidates.count)]
+        fieldDropCounter += 1
+        let drop = FieldItemDrop(id: "drop_\(fieldDropCounter)", nodeId: picked.id, spawnTime: elapsedTime)
+        fieldItemDrops.append(drop)
+        emit(.fieldItemSpawned(nodeId: picked.id))
+        return true
+    }
+
+    private func assignFieldItem(for role: GameRole, nodeId: Int) {
+        let pool = role == .police ? FieldItemKind.policeItems : FieldItemKind.thiefItems
+        let item = pool[rng.nextInt(in: 0..<pool.count)]
+        if role == .police {
+            heldPoliceFieldItem = item
+            policeLedger.earn(35)
+        } else {
+            heldThiefFieldItem = item
+            thiefLedger.earn(35)
+        }
+        emit(.fieldItemPickedUp(role: role, item: item, nodeId: nodeId))
+        emit(.sfx("treasure_claim"))
+        emit(.toast("\(role.displayName) 현장 아이템 획득: \(item.displayName) (+35만)"))
+    }
+
+    @discardableResult
+    public func useFieldItem(role: GameRole, unitId: Int? = nil) -> Bool {
+        guard !isFinished, let item = heldFieldItem(for: role) else { return false }
+        if role == .police {
+            heldPoliceFieldItem = nil
+        } else {
+            heldThiefFieldItem = nil
+        }
+
+        let thiefPos = unitPosition(thiefUnit)
+        switch item {
+        case .empPulse:
+            empSlowTimer = 4.5
+            if let tIdx = unitIndex(id: thiefUnit.id) {
+                units[tIdx].disguiseTimer = 0
+            }
+            thiefStealthVanishTimer = 0
+            addPing(nodeId: thiefUnit.currentNodeId, label: "EMP 정밀 포착!", kind: .sighting, ageLimit: 8.0, isExact: true)
+            emit(.fieldItemActivated(role: .police, item: item, point: thiefPos))
+            emitRadioClash(speaker: .taesu, line: "EMP 발사! 놈 장비 전부 먹통 만들었다!", isTaunt: false, force: true)
+            emit(.toast("EMP 재머 발동! 도둑 둔화·은신 강제 해제"))
+
+        case .chopperBeam:
+            chopperSpotTimer = 7.0
+            chopperPingCooldown = 0
+            addPing(nodeId: thiefUnit.currentNodeId, label: "헬기 서치라이트 포착!", kind: .sighting, ageLimit: 8.0, isExact: true)
+            emit(.fieldItemActivated(role: .police, item: item, point: thiefPos))
+            emitRadioClash(speaker: .taesu, line: "하늘에서 조명이 꽂혔다. 숨을 곳 없다!", isTaunt: false)
+            emit(.toast("헬기 서치라이트 가동! 7초간 실시간 추적"))
+
+        case .flashRoadblock:
+            let officerId = unitId ?? policeUnits.first?.id ?? 0
+            if let oIdx = unitIndex(id: officerId) {
+                let adjToThief = adjacency[thiefUnit.currentNodeId] ?? []
+                let targetEdge = adjToThief.first(where: { !isEdgeBlocked($0.id) })
+                    ?? adjacency[units[oIdx].currentNodeId]?.first
+                if let edge = targetEdge {
+                    units[oIdx].blockingEdgeId = edge.id
+                    units[oIdx].blockingPrepTimer = 0.3
+                    units[oIdx].blockingActiveTimer = Self.blockActiveDuration
+                    emit(.fieldItemActivated(role: .police, item: item, point: thiefPos))
+                    emit(.toast("긴급 바리케이드 투하! 0.3초 즉시 봉쇄!"))
+                }
+            }
+
+        case .smokeBomb:
+            for p in policeUnits {
+                let pp = unitPosition(p)
+                if hypot(pp.x - thiefPos.x, pp.y - thiefPos.y) <= 0.26 {
+                    stunnedUnitTimers[p.id] = max(stunnedUnitTimers[p.id] ?? 0, 1.6)
+                }
+            }
+            heatTrail.removeAll()
+            surroundPercent = max(0, surroundPercent - 15.0)
+            triggerThiefVanish(duration: 2.2, reason: "연막탄 · 슉!", clearSightings: true)
+            emit(.fieldItemActivated(role: .thief, item: item, point: thiefPos))
+            emitRadioClash(speaker: thiefUnit.speaker, line: "연기 속에서 잘 찾아봐. 난 반대편으로 빠진다.", isTaunt: true, force: true)
+            emit(.toast("연막탄 투척! 인근 경찰 1.6초 경직·흔적 제거"))
+
+        case .phantomSiren:
+            let farNode = chapter.nodes.max { a, b in
+                hypot(a.x - thiefPos.x, a.y - thiefPos.y) < hypot(b.x - thiefPos.x, b.y - thiefPos.y)
+            }
+            if let target = farNode {
+                addPing(nodeId: target.id, label: "위조 목격 신호", kind: .sighting, ageLimit: 12.0, isExact: false)
+                addPing(nodeId: target.id, label: "위조 CCTV 신호", kind: .cctv, ageLimit: 12.0, isExact: true)
+                emit(.fieldItemActivated(role: .thief, item: item, point: NormPoint(x: target.x, y: target.y)))
+                emitRadioClash(speaker: thiefUnit.speaker, line: "가짜 무전에 온 동네 순찰차 다 쏠리네.", isTaunt: true)
+                emit(.toast("위조 신호기 발동! 먼 구역에 가짜 포착 살포"))
+            }
+
+        case .nitroBoost:
+            if let tIdx = unitIndex(id: thiefUnit.id) {
+                units[tIdx].speedBoostTimer = max(units[tIdx].speedBoostTimer, 4.5)
+            }
+            surroundPercent = max(0, surroundPercent - 30.0)
+            emit(.fieldItemActivated(role: .thief, item: item, point: thiefPos))
+            emitRadioClash(speaker: thiefUnit.speaker, line: "니트로 켰다! 백미러에서 사라져 주지!", isTaunt: true)
+            emit(.toast("니트로 이탈! 4.5초 가속 · 포위율 -30%"))
+        }
+        emit(.sfx("metro_boost"))
+        return true
+    }
+
+    public func _testGrantFieldItem(role: GameRole, item: FieldItemKind) {
+        if role == .police {
+            heldPoliceFieldItem = item
+        } else {
+            heldThiefFieldItem = item
+        }
+    }
+
+    // MARK: - Neutral Mediator Q Channel (Serves Neither Police Nor Thief Exclusively)
+
+    @discardableResult
+    public func executeMediatorQDeal(_ deal: MediatorQDeal, role: GameRole) -> Bool {
+        guard !isFinished else { return false }
+        guard mediatorQCooldown <= 0 else {
+            emit(.toast("중재자 Q 채널 대기 중 (\(Int(ceil(mediatorQCooldown)))초)"))
+            return false
+        }
+        if deal == .brokerShift {
+            guard !brokerArrived && !mediatorQBrokerShiftUsedBy.contains(role) else {
+                emit(.toast("중재자 Q: 차량 시간 조정은 1회만 가능합니다."))
+                return false
+            }
+        }
+        let spent: Bool
+        if role == .police {
+            spent = policeLedger.spend(deal.cost)
+        } else {
+            spent = thiefLedger.spend(deal.cost)
+        }
+        guard spent else {
+            emit(.toast("자금 부족 (중재자 Q \(deal.shortLabel(for: role)) \(deal.cost)만 필요)"))
+            return false
+        }
+
+        mediatorQCooldown = Self.mediatorQCooldownDuration
+        let headline: String
+        let detail: String
+
+        switch deal {
+        case .intelScan:
+            if role == .police {
+                addPing(nodeId: thiefUnit.currentNodeId, label: "중재자 Q 익명 제보", kind: .sighting, ageLimit: 8.0, isExact: false)
+                headline = "중재자 Q · 익명 거래 성사"
+                detail = "익명 제보 수신 — 도둑 최근 목격 반경 갱신"
+            } else {
+                pings.removeAll { $0.kind == .sighting || $0.kind == .delayedFootage || $0.kind == .waybill }
+                let tPos = unitPosition(thiefUnit)
+                if let farNode = chapter.nodes.max(by: {
+                    hypot($0.x - tPos.x, $0.y - tPos.y) < hypot($1.x - tPos.x, $1.y - tPos.y)
+                }) {
+                    addPing(nodeId: farNode.id, label: "중재자 Q 교란 신호", kind: .sighting, ageLimit: 10.0, isExact: false)
+                }
+                headline = "중재자 Q · 교란 신호 살포"
+                detail = "일반 목격 잔상 소거 · 반대 구역 가짜 신호 송출"
+            }
+        case .supplyDrop:
+            if fieldItemDrops.count >= Self.maxActiveFieldDrops {
+                fieldItemDrops.removeFirst()
+            }
+            spawnFieldDropIfPossible()
+            headline = "중재자 Q · 중립 보급 투하"
+            detail = "양측 모두 선점 가능한 전술 보급 상자 투입"
+        case .brokerShift:
+            mediatorQBrokerShiftUsedBy.insert(role)
+            if role == .police {
+                brokerArrivalTime += 15.0
+                headline = "중재자 Q · 탈출 차량 지연"
+                detail = "탈출 차량 도착이 15초 늦춰졌습니다"
+            } else {
+                brokerArrivalTime = max(elapsedTime + 12.0, brokerArrivalTime - 15.0)
+                headline = "중재자 Q · 탈출 차량 가속"
+                detail = "탈출 차량 도착이 15초 앞당겨졌습니다"
+            }
+        }
+
+        emit(.mediatorQBroadcast(headline: headline, detail: detail))
+        emit(.sfx("confirm"))
+        emit(.toast("\(headline): \(detail)"))
+        return true
     }
 
     // MARK: - Time Control
@@ -622,9 +988,12 @@ public final class ChaseEngine: @unchecked Sendable {
     // MARK: - Commands
 
     @discardableResult
-    public func orderUnit(unitId: Int, to targetNodeId: Int, transport: TransportMode? = nil) -> Bool {
+    public func orderUnit(unitId: Int, to targetNodeId: Int, transport: TransportMode? = nil, isManual: Bool = false) -> Bool {
         guard !isFinished, let idx = unitIndex(id: unitId), nodeMap[targetNodeId] != nil else {
             return false
+        }
+        if isManual {
+            manualOverrideTimers[unitId] = 2.5
         }
         let unit = units[idx]
         let chosenTransport: TransportMode
@@ -646,6 +1015,9 @@ public final class ChaseEngine: @unchecked Sendable {
             units[idx].transport = chosenTransport == .walk ? .walk : chosenTransport
         } else {
             units[idx].transport = chosenTransport
+        }
+        if unit.role == .thief && units[idx].transport == .metro && isHotPursuitActive {
+            endHotPursuit(escaped: true)
         }
 
         // Track if police moved toward an active dispatch (for bluff scoring & stun target!)
@@ -690,20 +1062,23 @@ public final class ChaseEngine: @unchecked Sendable {
             emit(.toast("검문 재정비 중입니다 (\(Int(ceil(units[idx].blockCooldown)))초)"))
             return false
         }
-        // Changing existing block cancels old block + applies 3s cooldown
+        // Changing existing block cancels old block + applies cooldown (halved for solo officer!)
+        let isSoloOfficer = policeUnits.count == 1
+        let prepSec = isSoloOfficer ? Self.blockPrepDuration * 0.5 : Self.blockPrepDuration
+        let cooldownSec = isSoloOfficer ? Self.blockCooldownDuration * 0.5 : Self.blockCooldownDuration
         if let oldEdge = units[idx].blockingEdgeId, oldEdge != edgeId {
             units[idx].blockingEdgeId = nil
             units[idx].blockingPrepTimer = 0
             units[idx].blockingActiveTimer = 0
-            units[idx].blockCooldown = Self.blockCooldownDuration
-            emit(.toast("기존 검문 해제 · 재설치 대기 3초"))
+            units[idx].blockCooldown = cooldownSec
+            emit(.toast("기존 검문 해제 · 재설치 대기 \(isSoloOfficer ? "1.5" : "3")초"))
             return false
         }
         units[idx].blockingEdgeId = edgeId
-        units[idx].blockingPrepTimer = Self.blockPrepDuration
+        units[idx].blockingPrepTimer = prepSec
         units[idx].blockingActiveTimer = Self.blockActiveDuration
         emit(.sfx("siren_blip"))
-        emit(.toast("이동 검문 배치 중 — 2초 후 차단 활성"))
+        emit(.toast("이동 검문 배치 중 — \(isSoloOfficer ? "1" : "2")초 후 차단 활성"))
         return true
     }
 
@@ -711,10 +1086,11 @@ public final class ChaseEngine: @unchecked Sendable {
     public func cancelBlock(officerId: Int) -> Bool {
         guard let idx = unitIndex(id: officerId), units[idx].role == .police else { return false }
         guard units[idx].blockingEdgeId != nil else { return false }
+        let isSoloOfficer = policeUnits.count == 1
         units[idx].blockingEdgeId = nil
         units[idx].blockingPrepTimer = 0
         units[idx].blockingActiveTimer = 0
-        units[idx].blockCooldown = Self.blockCooldownDuration
+        units[idx].blockCooldown = isSoloOfficer ? Self.blockCooldownDuration * 0.5 : Self.blockCooldownDuration
         return true
     }
 
@@ -778,31 +1154,37 @@ public final class ChaseEngine: @unchecked Sendable {
 
         if policeMovedTowardDispatch {
             bluffsSucceeded += 1
-            // Mind-Game Counter reward: +150만, 1.2s stun on baited officer(s), combo escalation & cut-in!
+            // Mind-Game Counter reward: +150만, 0.9s stun on baited officer(s), combo escalation & cut-in!
             thiefLedger.earn(150)
             for oid in alertedOfficerIds {
-                stunnedUnitTimers[oid] = 1.2
+                stunnedUnitTimers[oid] = 0.9
             }
             if alertedOfficerIds.isEmpty, let firstPolice = policeUnits.first {
-                stunnedUnitTimers[firstPolice.id] = 1.2
+                stunnedUnitTimers[firstPolice.id] = 0.9
             }
             bumpCombo()
             replayRecorder.recordHighlight(
                 timestamp: elapsedTime,
                 kind: .bluffSuccess,
                 title: "택시 허위 배차 성공!",
-                detail: "경찰을 유인해 1.2초 혼란을 주고 +150만 원 보너스를 획득했습니다!",
+                detail: "경찰을 유인해 0.9초 혼란을 주고 +150만 원 보너스를 획득했습니다!",
                 nodeId: detourNodeId ?? thiefUnit.currentNodeId
             )
             emit(.mindGameCutIn(
                 speaker: .donggu,
                 headline: "허위 배차 완승!",
-                detail: "+150만 원 · 경찰 1.2초 경직 · \(String(format: "%.1fx", comboMultiplier)) 콤보",
+                detail: "+150만 원 · 경찰 0.9초 경직 · \(String(format: "%.1fx", comboMultiplier)) 콤보",
                 isPlayerWin: playerRole == .thief
             ))
             emit(.bluffResult(success: true, detail: "경찰이 유인됐습니다! 예약 취소·우회 성공 (+150만)"))
             emit(.sfx("bluff_hit"))
-            triggerThiefVanish(duration: 2.4, reason: "허위 배차 · 슉!", clearSightings: true)
+            emitRadioClash(
+                speaker: .donggu,
+                line: "빈 택시나 끌어안고 서 있어. 판은 벌써 넘어갔다.",
+                isTaunt: true,
+                force: true
+            )
+            triggerThiefVanish(duration: 1.5, reason: "허위 배차 · 슉!", clearSightings: true)
         } else {
             emit(.toast("택시 예약 취소 · 잔금 70만 반환 · 재예약 15초 대기"))
             emit(.sfx("taxi_cancel"))
@@ -915,13 +1297,14 @@ public final class ChaseEngine: @unchecked Sendable {
 
         case .cctvLoop:
             guard thiefLedger.spend(kind.cost) else {
-                emit(.toast("자금 부족 (CCTV 루프 25만 필요)"))
+                emit(.toast("자금 부족 (CCTV 루프 \(kind.cost)만 필요)"))
                 return false
             }
             thiefEquipmentCooldown = Self.equipmentSharedCooldown
-            cctvJamTimer = 8.0
+            cctvJamTimer = 10.0
+            pings.removeAll { $0.kind == .cctv }
             emit(.sfx("cctv_jam"))
-            emit(.toast("CCTV 루프 가동 — 8초간 카메라 포착 무력화!"))
+            emit(.toast("CCTV 루프 가동 — 10초간 감지 무력화 & 기존 핑 제거!"))
             triggerThiefVanish(duration: 2.5, reason: "CCTV 교란 · 슉!", clearSightings: true)
             return true
 
@@ -955,20 +1338,20 @@ public final class ChaseEngine: @unchecked Sendable {
 
         case .droneRecon:
             guard policeLedger.spend(kind.cost) else {
-                emit(.toast("수사비 부족 (드론 정찰 20만 필요)"))
+                emit(.toast("수사비 부족 (드론 정찰 \(kind.cost)만 필요)"))
                 return false
             }
             policeEquipmentCooldown = Self.equipmentSharedCooldown
-            droneReconTimer = 3.0
+            droneReconTimer = 6.0
             droneReconUnitId = unitId
             dronePingCooldown = 0
             emit(.sfx("drone_scan"))
-            emit(.toast("드론 정찰 개시 — 3초간 주변 도둑 탐색!"))
+            emit(.toast("드론 정찰 개시 — 6초간 광역 도둑 탐색!"))
             return true
 
         case .undercoverTaxi:
             guard policeLedger.spend(kind.cost) else {
-                emit(.toast("수사비 부족 (위장 잠복택시 25만 필요)"))
+                emit(.toast("수사비 부족 (위장 잠복택시 \(kind.cost)만 필요)"))
                 return false
             }
             policeEquipmentCooldown = Self.equipmentSharedCooldown
@@ -984,14 +1367,14 @@ public final class ChaseEngine: @unchecked Sendable {
 
         case .citywideAlert:
             guard policeLedger.spend(kind.cost) else {
-                emit(.toast("수사비 부족 (광역 수배령 20만 필요)"))
+                emit(.toast("수사비 부족 (광역 수배령 \(kind.cost)만 필요)"))
                 return false
             }
             policeEquipmentCooldown = Self.equipmentSharedCooldown
-            citywideAlertTimer = 6.0
+            citywideAlertTimer = 10.0
             citywidePingTimer = 0.5
             emit(.sfx("siren_blip"))
-            emit(.toast("광역 수배령 발령 — 6초간 시민 제보 폭주!"))
+            emit(.toast("광역 수배령 발령 — 10초간 시민 제보 폭주!"))
             return true
         }
     }
@@ -1007,6 +1390,7 @@ public final class ChaseEngine: @unchecked Sendable {
         units[idx].disguiseTimer = 15.0
         // Clears trail/sighting/delayedFootage pings, KEEPS CCTV / treasurePulse / dispatch pings intact!
         pings.removeAll { $0.kind == .sighting || $0.kind == .delayedFootage || $0.kind == .waybill }
+        heatTrail.removeAll()
         surroundPercent = max(0, surroundPercent - 20)
         if wasHighSurround && !clutchEscapeTriggered {
             clutchEscapeTriggered = true
@@ -1029,6 +1413,7 @@ public final class ChaseEngine: @unchecked Sendable {
         )
         emit(.sfx("disguise_swap"))
         emit(.toast("변장 발동! 목격·잔상 제거 (CCTV·보물 펄스는 유지)"))
+        endHotPursuit(escaped: true)
         triggerThiefVanish(duration: 3.5, reason: "변장 은신 · 슉!", clearSightings: false)
         return true
     }
@@ -1038,7 +1423,23 @@ public final class ChaseEngine: @unchecked Sendable {
         if clearSightings {
             pings.removeAll { $0.kind == .sighting || $0.kind == .delayedFootage }
         }
+        endHotPursuit(escaped: true)
         emit(.thiefVanished(point: unitPosition(thiefUnit), reason: reason))
+    }
+
+    private func endHotPursuit(escaped: Bool) {
+        guard isHotPursuitActive else { return }
+        isHotPursuitActive = false
+        hotPursuitTimer = 0
+        hotPursuitOfficerIds.removeAll()
+        pursuitRetargetTimer = 0
+        if escaped {
+            hotPursuitCooldown = Self.hotPursuitCooldownDuration
+        }
+        emit(.hotPursuitEnded(escaped: escaped))
+        if escaped {
+            emit(.toast("시야에서 벗어났다! 추격전 종료"))
+        }
     }
 
     // MARK: - Treasure Hunt & Radar
@@ -1266,6 +1667,76 @@ public final class ChaseEngine: @unchecked Sendable {
         cctvJamTimer = max(0, cctvJamTimer - dt)
         roadblockSnagCooldown = max(0, roadblockSnagCooldown - dt)
         thiefStealthVanishTimer = max(0, thiefStealthVanishTimer - dt)
+        radioClashCooldown = max(0, radioClashCooldown - dt)
+        empSlowTimer = max(0, empSlowTimer - dt)
+        hotPursuitCooldown = max(0, hotPursuitCooldown - dt)
+        mediatorQCooldown = max(0, mediatorQCooldown - dt)
+        disguiseSlipCooldown = max(0, disguiseSlipCooldown - dt)
+
+        // Thief ally stipend (syndicate tier supports thief every 22s!)
+        if difficultyProfile.allyStipendAmount > 0 {
+            allyStipendTimer -= dt
+            if allyStipendTimer <= 0 {
+                allyStipendTimer = Self.allyStipendInterval
+                thiefLedger.earn(difficultyProfile.allyStipendAmount)
+                if playerRole == .thief {
+                    emit(.toast("조력자 비상금 +\(difficultyProfile.allyStipendAmount)만 원 지원!"))
+                }
+            }
+        }
+        pursuitRetargetTimer = max(0, pursuitRetargetTimer - dt)
+        for (uid, t) in Array(manualOverrideTimers) {
+            let next = t - dt
+            if next <= 0 {
+                manualOverrideTimers.removeValue(forKey: uid)
+            } else {
+                manualOverrideTimers[uid] = next
+            }
+        }
+
+        // Field item drop periodic spawn
+        fieldDropSpawnTimer -= dt
+        if fieldDropSpawnTimer <= 0 {
+            fieldDropSpawnTimer = Self.fieldDropSpawnInterval
+            spawnFieldDropIfPossible()
+        }
+
+        // Chopper spotlight continuous tracking
+        if chopperSpotTimer > 0 {
+            chopperSpotTimer = max(0, chopperSpotTimer - dt)
+            chopperPingCooldown = max(0, chopperPingCooldown - dt)
+            if chopperPingCooldown <= 0 {
+                chopperPingCooldown = 1.2
+                addPing(nodeId: thiefUnit.currentNodeId, label: "헬기 조명 포착!", kind: .sighting, ageLimit: 6.0, isExact: true)
+            }
+        }
+
+        // Sprint cooldown decay
+        for (uid, cd) in Array(sprintCooldowns) {
+            let next = cd - dt
+            if next <= 0 {
+                sprintCooldowns.removeValue(forKey: uid)
+            } else {
+                sprintCooldowns[uid] = next
+            }
+        }
+
+        // Heat trail decay & footprint drops while thief moves unvanished/undisguised/off-metro
+        for i in heatTrail.indices {
+            heatTrail[i].intensity -= dt / 10.0
+        }
+        heatTrail.removeAll { $0.intensity <= 0.02 }
+        heatTrailDropTimer -= dt
+        if thiefUnit.isMoving && !isThiefVanished && thiefUnit.disguiseTimer <= 0 && thiefUnit.transport != .metro {
+            if heatTrailDropTimer <= 0 {
+                heatTrailDropTimer = 0.9
+                let pos = unitPosition(thiefUnit)
+                heatTrail.append(HeatTrailPoint(x: pos.x, y: pos.y, intensity: 1.0))
+                if heatTrail.count > 14 {
+                    heatTrail.removeFirst(heatTrail.count - 14)
+                }
+            }
+        }
 
         // Combo decay if idle too long
         if comboIndex > 0 {
@@ -1299,7 +1770,7 @@ public final class ChaseEngine: @unchecked Sendable {
             if let uid = droneReconUnitId, let droneUnit = unit(id: uid), dronePingCooldown <= 0 {
                 let dp = unitPosition(droneUnit)
                 let tp = unitPosition(thiefUnit)
-                if hypot(dp.x - tp.x, dp.y - tp.y) <= 0.24 {
+                if hypot(dp.x - tp.x, dp.y - tp.y) <= 0.30 {
                     addPing(nodeId: thiefUnit.currentNodeId, label: "드론 정찰 포착!", kind: .sighting, ageLimit: 10.0, isExact: true)
                     emit(.toast("드론 정찰 성공! 도둑 위치 포착!"))
                     dronePingCooldown = 1.2
@@ -1313,7 +1784,7 @@ public final class ChaseEngine: @unchecked Sendable {
             citywideAlertTimer = max(0, citywideAlertTimer - dt)
             citywidePingTimer -= dt
             if citywidePingTimer <= 0 {
-                citywidePingTimer = 2.2
+                citywidePingTimer = 1.8
                 if thiefUnit.disguiseTimer <= 0 && thiefUnit.transport != .metro {
                     addPing(nodeId: thiefUnit.currentNodeId, label: "광역 수배 제보", kind: .sighting, ageLimit: 8.0, isExact: false)
                 }
@@ -1401,9 +1872,12 @@ public final class ChaseEngine: @unchecked Sendable {
             // Movement along graph edges
             if let edgeId = units[idx].edgeId, let toId = units[idx].toNodeId, let edge = edgeMap[edgeId] {
                 var duration = effectiveEdgeCost(edge: edge, for: units[idx].role, transport: units[idx].transport)
-                // Slight global pacing lift for rich 3-act chases
-                duration *= 1.15
+                // Balanced high-tension chase pacing
+                duration *= 0.78
                 if units[idx].speedBoostTimer > 0 { duration *= 0.50 }
+                if units[idx].role == .thief && empSlowTimer > 0 {
+                    duration *= 1.55
+                }
                 if units[idx].role == .thief && adrenalineTimer > 0 {
                     // +15% adrenaline speed reward from Near-Miss!
                     duration /= 1.15
@@ -1411,7 +1885,14 @@ public final class ChaseEngine: @unchecked Sendable {
                 if units[idx].role == .police {
                     // Wanted Stars speed up patrolling police in Treasure Raid (1.0 / 1.07 / 1.14)
                     let starMult: Double = wantedStars == 3 ? 1.14 : (wantedStars == 2 ? 1.07 : 1.0)
-                    duration *= 0.87 / starMult
+                    duration *= 0.78 / starMult
+                }
+                if isHotPursuitActive {
+                    if units[idx].role == .thief {
+                        duration /= 1.34
+                    } else if hotPursuitOfficerIds.contains(units[idx].id) {
+                        duration /= 1.05
+                    }
                 }
                 units[idx].progress += dt / max(0.8, duration)
 
@@ -1428,6 +1909,11 @@ public final class ChaseEngine: @unchecked Sendable {
                         detail: "4초 노출 · +20만 원 보너스 · \(String(format: "%.1fx", comboMultiplier)) 콤보",
                         isPlayerWin: playerRole == .police
                     ))
+                    emitRadioClash(
+                        speaker: .taesu,
+                        line: "바리케이드 걸렸다. 숨을 골목 끝났다.",
+                        isTaunt: false
+                    )
                 }
 
                 if units[idx].progress >= 1.0 {
@@ -1435,6 +1921,12 @@ public final class ChaseEngine: @unchecked Sendable {
                     units[idx].edgeId = nil
                     units[idx].toNodeId = nil
                     units[idx].progress = 0
+
+                    // Check Field Tactical Item pickup
+                    if let dIdx = fieldItemDrops.firstIndex(where: { $0.nodeId == toId }) {
+                        fieldItemDrops.remove(at: dIdx)
+                        assignFieldItem(for: units[idx].role, nodeId: toId)
+                    }
 
                     // If edge has CCTV and thief is not disguised/metro/cctv-jammed, emit CCTV ping
                     if units[idx].role == .thief && edge.hasCCTV && units[idx].transport != .metro && units[idx].disguiseTimer <= 0 && cctvJamTimer <= 0 {
@@ -1505,6 +1997,11 @@ public final class ChaseEngine: @unchecked Sendable {
                 isPlayerWin: playerRole == .police
             ))
             emit(.toast("승차 대조 완료: 가짜 배차 간파! 비용 환급·4초 노출"))
+            emitRadioClash(
+                speaker: .taesu,
+                line: "수작은 끝났다. 빈 택시 뒤에 숨은 네놈 번호 땄어.",
+                isTaunt: false
+            )
         }
         emit(.sfx("verify_done"))
     }
@@ -1678,10 +2175,83 @@ public final class ChaseEngine: @unchecked Sendable {
             return hypot(pp.x - thiefPos.x, pp.y - thiefPos.y) <= radius
         }
 
+        let encounterOfficers = policeUnits.filter { p in
+            if p.currentNodeId == thiefUnit.currentNodeId && !p.isMoving && !thiefUnit.isMoving {
+                return true
+            }
+            if let pe = p.edgeId, pe == thiefUnit.edgeId {
+                return true
+            }
+            let pp = unitPosition(p)
+            return hypot(pp.x - thiefPos.x, pp.y - thiefPos.y) <= Self.hotPursuitEncounterRadius
+        }
+
         let sameEdgeAsPolice = policeUnits.contains { p in
             p.edgeId != nil && p.edgeId == thiefUnit.edgeId
         }
-        let suppressedByStealth = isThiefVanished && surroundPercent < 40 && !sameEdgeAsPolice
+        let suppressedByStealth = isThiefVanished && surroundPercent < 25 && !sameEdgeAsPolice
+
+        if thiefUnit.disguiseTimer > 0 {
+            if isHotPursuitActive {
+                endHotPursuit(escaped: true)
+            }
+            if let slipOfficer = encounterOfficers.first, disguiseSlipCooldown <= 0 {
+                disguiseSlipCooldown = 6.0
+                emit(.disguiseSlipPast(officerId: slipOfficer.id, nodeId: thiefUnit.currentNodeId))
+                emit(.toast("변장 통과! 경찰이 정체를 알아보지 못했다!"))
+            }
+        } else if !encounterOfficers.isEmpty && !suppressedByStealth && thiefUnit.transport != .metro && (isHotPursuitActive || hotPursuitCooldown <= 0) {
+            let wasActive = isHotPursuitActive
+            let chaseNode = thiefUnit.toNodeId ?? thiefUnit.currentNodeId
+            // Initial-lock-only: each spotting officer executes 180° U-turn / lock once on encounter
+            // so manual steering and thief jukes remain meaningful (no endless 30Hz mirroring).
+            for officer in encounterOfficers where !wasActive || !hotPursuitOfficerIds.contains(officer.id) {
+                hotPursuitOfficerIds.insert(officer.id)
+                if (manualOverrideTimers[officer.id] ?? 0) <= 0 {
+                    if let oIdx = unitIndex(id: officer.id),
+                       let oEdge = units[oIdx].edgeId,
+                       oEdge == thiefUnit.edgeId,
+                       units[oIdx].toNodeId == thiefUnit.currentNodeId {
+                        // 180° U-turn on same edge when passing head-on!
+                        let prevFrom = units[oIdx].currentNodeId
+                        units[oIdx].currentNodeId = units[oIdx].toNodeId ?? prevFrom
+                        units[oIdx].toNodeId = prevFrom
+                        units[oIdx].progress = max(0, min(1, 1.0 - units[oIdx].progress))
+                        units[oIdx].targetQueue = []
+                    } else if officer.toNodeId != chaseNode && officer.currentNodeId != chaseNode {
+                        let pursuitTransport: TransportMode = officer.transport == .walk ? .walk : .car
+                        orderUnit(unitId: officer.id, to: chaseNode, transport: pursuitTransport, isManual: false)
+                    }
+                }
+            }
+            if !wasActive {
+                isHotPursuitActive = true
+                hotPursuitTimer = Self.hotPursuitDuration
+                let lead = encounterOfficers[0]
+                emit(.hotPursuitStarted(officerId: lead.id, nodeId: thiefUnit.currentNodeId))
+                emit(.sfx("siren"))
+                emitRadioClash(
+                    speaker: lead.speaker,
+                    line: "발견했다! 변장 안 했어 — 즉시 추격 돌입!",
+                    isTaunt: false,
+                    force: true
+                )
+            } else {
+                hotPursuitTimer -= dt
+                if hotPursuitTimer <= 0 {
+                    endHotPursuit(escaped: true)
+                }
+            }
+        } else if isHotPursuitActive {
+            if thiefUnit.transport == .metro || suppressedByStealth {
+                endHotPursuit(escaped: true)
+            } else {
+                hotPursuitTimer -= dt
+                if hotPursuitTimer <= 0 {
+                    endHotPursuit(escaped: true)
+                }
+            }
+        }
 
         if inDirectSight && !suppressedByStealth {
             addPing(
@@ -1712,6 +2282,11 @@ public final class ChaseEngine: @unchecked Sendable {
                         nodeId: thiefUnit.currentNodeId
                     )
                     emit(.nearMiss(deltaSeconds: deltaSec, nodeId: thiefUnit.currentNodeId))
+                    emitRadioClash(
+                        speaker: thiefUnit.speaker,
+                        line: "아슬아슬했네. 손끝 하나 닿기 전에 사라져 주지.",
+                        isTaunt: true
+                    )
                 }
             }
         }
@@ -1739,7 +2314,7 @@ public final class ChaseEngine: @unchecked Sendable {
     private func updateSurroundCapture(dt: Double) {
         let thief = thiefUnit
         let thiefPos = unitPosition(thief)
-        let contactRadius = 0.095
+        let contactRadius = 0.115
 
         var closePolice: [UnitState] = []
         for p in policeUnits {
@@ -1827,6 +2402,17 @@ public final class ChaseEngine: @unchecked Sendable {
             }
         }
 
+        if surroundPercent >= 65.0 && !highSurroundRadioFired {
+            highSurroundRadioFired = true
+            emitRadioClash(
+                speaker: .taesu,
+                line: "포위망 조여든다! 전 병력 출구 봉쇄해!",
+                isTaunt: false
+            )
+        } else if surroundPercent < 40.0 {
+            highSurroundRadioFired = false
+        }
+
         if surroundPercent >= 90.0 {
             wasHighSurround = true
         }
@@ -1901,6 +2487,12 @@ public final class ChaseEngine: @unchecked Sendable {
             emit(.sfx("broker_horn"))
             let nName = nodeMap[pick]?.name ?? "탈출구"
             emit(.toast("브로커 차량 도착! → \(nName)"))
+            emitRadioClash(
+                speaker: thiefUnit.speaker,
+                line: "\(nName)에 차 섰다. 10초 안에 이 판 털고 나간다.",
+                isTaunt: true,
+                force: true
+            )
         }
 
         if brokerArrived, let bn = brokerNodeId {
@@ -2016,6 +2608,9 @@ public final class ChaseEngine: @unchecked Sendable {
         )
 
         outcome = result
+        if isHotPursuitActive {
+            endHotPursuit(escaped: winner != .police)
+        }
         recordCurrentSnapshot(force: true)
         emit(.matchEnded(result))
     }
@@ -2151,7 +2746,8 @@ public final class ChaseEngine: @unchecked Sendable {
             extractionNodeIds: activeExits,
             unclaimedTreasureHintNodeIds: unclaimedHintNodes,
             brokerArrived: brokerArrived,
-            remainingRaidSeconds: raidRemainingSeconds
+            remainingRaidSeconds: raidRemainingSeconds,
+            fieldDropNodeIds: fieldItemDrops.map(\.nodeId)
         )
     }
 

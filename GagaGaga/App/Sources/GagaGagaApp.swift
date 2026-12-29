@@ -27,6 +27,18 @@ struct GagaGagaApp: App {
                     DramaCutsceneOverlay(vm: vm)
                         .transition(.opacity)
                 }
+
+                // Cinematic National Korea Map -> District Zoom-In Transition
+                if let targetChapter = vm.zoomTransitionTarget {
+                    NationalMapZoomOverlay(
+                        provinceId: vm.zoomTransitionProvinceId,
+                        chapter: targetChapter,
+                        role: vm.selectedRole,
+                        progress: vm.zoomTransitionProgress
+                    )
+                    .transition(.opacity)
+                    .zIndex(90)
+                }
             }
             .preferredColorScheme(.dark)
             .statusBarHidden(true)
