@@ -80,7 +80,10 @@ public struct DifficultyProfile: Codable, Sendable, Equatable {
     public let brokerArrivalDelta: Double
 
     public var summaryText: String {
-        "경찰 \(policeCount)명 · 도둑 자금 \(thiefStartCash)만 · \(allyTier.displayName)"
+        if policeCount == 1 {
+            return "경찰 1명(고속기동) · 도둑 자금 \(thiefStartCash)만 · \(allyTier.displayName)"
+        }
+        return "경찰 \(policeCount)명 · 도둑 자금 \(thiefStartCash)만 · \(allyTier.displayName)"
     }
 
     public static func resolve(playerRole: GameRole, difficulty: Difficulty, mode: GameMode) -> DifficultyProfile {
@@ -89,12 +92,12 @@ public struct DifficultyProfile: Codable, Sendable, Equatable {
             case .story:
                 return DifficultyProfile(
                     policeCount: 1,
-                    thiefStartCash: 360,
-                    policeStartCash: 220,
+                    thiefStartCash: 340,
+                    policeStartCash: 240,
                     allyTier: .syndicate,
                     initialDisguiseCharges: 2,
-                    allyStipendAmount: 25,
-                    brokerArrivalDelta: -18
+                    allyStipendAmount: 20,
+                    brokerArrivalDelta: 12
                 )
             case .standard:
                 return DifficultyProfile(
@@ -109,12 +112,12 @@ public struct DifficultyProfile: Codable, Sendable, Equatable {
             case .extreme:
                 return DifficultyProfile(
                     policeCount: 3,
-                    thiefStartCash: 160,
-                    policeStartCash: 340,
+                    thiefStartCash: 180,
+                    policeStartCash: 320,
                     allyTier: .none,
                     initialDisguiseCharges: 0,
                     allyStipendAmount: 0,
-                    brokerArrivalDelta: 15
+                    brokerArrivalDelta: -18
                 )
             }
         } else {
@@ -123,11 +126,11 @@ public struct DifficultyProfile: Codable, Sendable, Equatable {
                 return DifficultyProfile(
                     policeCount: 3,
                     thiefStartCash: 180,
-                    policeStartCash: 340,
+                    policeStartCash: 320,
                     allyTier: .none,
                     initialDisguiseCharges: 0,
                     allyStipendAmount: 0,
-                    brokerArrivalDelta: 15
+                    brokerArrivalDelta: -18
                 )
             case .standard:
                 return DifficultyProfile(
@@ -142,12 +145,12 @@ public struct DifficultyProfile: Codable, Sendable, Equatable {
             case .extreme:
                 return DifficultyProfile(
                     policeCount: 1,
-                    thiefStartCash: 380,
-                    policeStartCash: 220,
+                    thiefStartCash: 340,
+                    policeStartCash: 240,
                     allyTier: .syndicate,
                     initialDisguiseCharges: 2,
-                    allyStipendAmount: 25,
-                    brokerArrivalDelta: -18
+                    allyStipendAmount: 20,
+                    brokerArrivalDelta: 12
                 )
             }
         }

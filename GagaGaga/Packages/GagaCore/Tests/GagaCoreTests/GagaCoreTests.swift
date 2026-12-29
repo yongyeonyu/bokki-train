@@ -935,10 +935,10 @@ final class GagaCoreTests: XCTestCase {
     // MARK: - 28. Role-Aware Difficulty (Police Count, Thief Cash, Allies), Police 2 Visuals & Neutral Mediator Q
 
     func testRoleAwareDifficultyPoliceCountCashAlliesAndMediatorQ() {
-        // Thief difficulty scaling: Story (1 cop, 360 cash, syndicate, 2 disguise) -> Standard (2, 260, local, 1) -> Extreme (3, 160, none, 0)
+        // Thief difficulty scaling: Story (1 cop, 340 cash, syndicate, 2 disguise) -> Standard (2, 260, local, 1) -> Extreme (3, 180, none, 0)
         let tStory = ChaseEngine(chapter: DaeguScenarios.ch01Junggu, playerRole: .thief, difficulty: .story, seed: 3001)
         XCTAssertEqual(tStory.policeUnits.count, 1)
-        XCTAssertEqual(tStory.thiefLedger.startCash, 360)
+        XCTAssertEqual(tStory.thiefLedger.startCash, 340)
         XCTAssertEqual(tStory.difficultyProfile.allyTier, .syndicate)
         XCTAssertEqual(tStory.thiefUnit.disguiseCharges, 2)
 
@@ -950,11 +950,11 @@ final class GagaCoreTests: XCTestCase {
 
         let tExt = ChaseEngine(chapter: DaeguScenarios.ch01Junggu, playerRole: .thief, difficulty: .extreme, seed: 3003)
         XCTAssertEqual(tExt.policeUnits.count, 3)
-        XCTAssertEqual(tExt.thiefLedger.startCash, 160)
+        XCTAssertEqual(tExt.thiefLedger.startCash, 180)
         XCTAssertEqual(tExt.difficultyProfile.allyTier, .none)
         XCTAssertEqual(tExt.thiefUnit.disguiseCharges, 0)
 
-        // Police difficulty scaling: Story (3 cops, 180 cash, none) -> Standard (2, 260, local) -> Extreme (1, 380, syndicate)
+        // Police difficulty scaling: Story (3 cops, 180 cash, none) -> Standard (2, 260, local) -> Extreme (1, 340, syndicate)
         let pStory = ChaseEngine(chapter: DaeguScenarios.ch01Junggu, playerRole: .police, difficulty: .story, seed: 3004)
         XCTAssertEqual(pStory.policeUnits.count, 3)
         XCTAssertEqual(pStory.thiefLedger.startCash, 180)
@@ -967,7 +967,7 @@ final class GagaCoreTests: XCTestCase {
 
         let pExt = ChaseEngine(chapter: DaeguScenarios.ch01Junggu, playerRole: .police, difficulty: .extreme, seed: 3006)
         XCTAssertEqual(pExt.policeUnits.count, 1)
-        XCTAssertEqual(pExt.thiefLedger.startCash, 380)
+        XCTAssertEqual(pExt.thiefLedger.startCash, 340)
         XCTAssertEqual(pExt.difficultyProfile.allyTier, .syndicate)
 
         // Police 2 must NEVER use .narrator or portrait_q across all chapters

@@ -67,7 +67,7 @@ public final class ChaseEngine: @unchecked Sendable {
     public static let hotPursuitEncounterRadius: Double = 0.085
     public static let hotPursuitCooldownDuration: Double = 7.5
     public static let mediatorQCooldownDuration: Double = 18.0
-    public static let allyStipendInterval: Double = 22.0
+    public static let allyStipendInterval: Double = 25.0
     public static let comboSteps: [Double] = [1.0, 1.5, 2.0, 2.5, 3.0]
     public static let act2StartSeconds: Double = 75.0
     public static let act3StartSeconds: Double = 165.0
@@ -455,8 +455,8 @@ public final class ChaseEngine: @unchecked Sendable {
             )
         }
 
-        // Balanced high-tension pacing: 115s standard broker arrival (135s finale), adjusted by role-aware DifficultyProfile
-        let baseBroker = chapter.gimmick == .finaleConvoy ? 135.0 : 115.0
+        // Balanced high-tension pacing: 98s standard broker arrival (118s finale), adjusted by role-aware DifficultyProfile
+        let baseBroker = chapter.gimmick == .finaleConvoy ? 118.0 : 98.0
         brokerArrivalTime = max(75.0, baseBroker + difficultyProfile.brokerArrivalDelta)
         if mode == .treasureRaid {
             brokerArrivalTime = 0
@@ -1062,23 +1062,24 @@ public final class ChaseEngine: @unchecked Sendable {
             emit(.toast("검문 재정비 중입니다 (\(Int(ceil(units[idx].blockCooldown)))초)"))
             return false
         }
-        // Changing existing block cancels old block + applies cooldown (halved for solo officer!)
+        // Changing existing block cancels old block + applies cooldown (rapid-response for solo officer!)
         let isSoloOfficer = policeUnits.count == 1
-        let prepSec = isSoloOfficer ? Self.blockPrepDuration * 0.5 : Self.blockPrepDuration
-        let cooldownSec = isSoloOfficer ? Self.blockCooldownDuration * 0.5 : Self.blockCooldownDuration
+        let prepSec = isSoloOfficer ? Self.blockPrepDuration * 0.4 : Self.blockPrepDuration
+        let activeSec = isSoloOfficer ? 18.0 : Self.blockActiveDuration
+        let cooldownSec = isSoloOfficer ? 1.2 : Self.blockCooldownDuration
         if let oldEdge = units[idx].blockingEdgeId, oldEdge != edgeId {
             units[idx].blockingEdgeId = nil
             units[idx].blockingPrepTimer = 0
             units[idx].blockingActiveTimer = 0
             units[idx].blockCooldown = cooldownSec
-            emit(.toast("기존 검문 해제 · 재설치 대기 \(isSoloOfficer ? "1.5" : "3")초"))
+            emit(.toast("기존 검문 해제 · 재설치 대기 \(isSoloOfficer ? "1.2" : "3")초"))
             return false
         }
         units[idx].blockingEdgeId = edgeId
         units[idx].blockingPrepTimer = prepSec
-        units[idx].blockingActiveTimer = Self.blockActiveDuration
+        units[idx].blockingActiveTimer = activeSec
         emit(.sfx("siren_blip"))
-        emit(.toast("이동 검문 배치 중 — \(isSoloOfficer ? "1" : "2")초 후 차단 활성"))
+        emit(.toast("이동 검문 배치 중 — \(isSoloOfficer ? "0.8" : "2")초 후 차단 활성"))
         return true
     }
 
@@ -1090,7 +1091,7 @@ public final class ChaseEngine: @unchecked Sendable {
         units[idx].blockingEdgeId = nil
         units[idx].blockingPrepTimer = 0
         units[idx].blockingActiveTimer = 0
-        units[idx].blockCooldown = isSoloOfficer ? Self.blockCooldownDuration * 0.5 : Self.blockCooldownDuration
+        units[idx].blockCooldown = isSoloOfficer ? 1.2 : Self.blockCooldownDuration
         return true
     }
 
@@ -1885,7 +1886,14 @@ public final class ChaseEngine: @unchecked Sendable {
                 if units[idx].role == .police {
                     // Wanted Stars speed up patrolling police in Treasure Raid (1.0 / 1.07 / 1.14)
                     let starMult: Double = wantedStars == 3 ? 1.14 : (wantedStars == 2 ? 1.07 : 1.0)
-                    duration *= 0.78 / starMult
+                    duration *= 0.88 / starMult
+                    if policeUnits.count == 1 {
+                        // Solo rapid-response speed boost so 1-officer Police Extreme / Thief Story stays tense!
+                        duration /= 1.24
+                    } else if policeUnits.count >= 3 {
+                        // 3-unit patrol coordination / traffic spacing prevents instant 33s lockouts
+                        duration *= 1.24
+                    }
                 }
                 if isHotPursuitActive {
                     if units[idx].role == .thief {
@@ -2355,7 +2363,7 @@ public final class ChaseEngine: @unchecked Sendable {
         // Determine directional pinch coverage:
         // True pinch requires EITHER:
         //   (a) 2 police units approaching from different directions / covering distinct adjacent exits, OR
-        //   (b) 1 close police unit + an active roadblock on an edge adjacent to the thief.
+        //   (b) 1 close police unit + an active roadblock (on an adjacent edge, or deployed anywhere for solo rapid-response cordon).
         let thiefNode = nodeMap[thief.currentNodeId]
         let isDeadEnd = thiefNode?.isDeadEnd ?? false
         let isBroke = thiefLedger.available < 15
@@ -2378,11 +2386,16 @@ public final class ChaseEngine: @unchecked Sendable {
             guard p.isBlockActive, let bEdge = p.blockingEdgeId else { return false }
             return adjacentEdgeIds.contains(bEdge)
         }
+        let hasSoloCordonBlock = policeUnits.count == 1 && policeUnits.contains { $0.isBlockActive }
 
-        let canPinchTo100 = twoOfficersPinch || hasAdjacentActiveBlock || isDeadEnd || isBroke
+        let canPinchTo100 = twoOfficersPinch || hasAdjacentActiveBlock || hasSoloCordonBlock || isDeadEnd || isBroke
+
+        let squadCount = policeUnits.count
+        let pinchRateMult: Double = squadCount == 1 ? 0.72 : (squadCount >= 3 ? 0.56 : 0.82)
+        let singleRateMult: Double = squadCount == 1 ? 1.0 : (squadCount >= 3 ? 0.72 : 1.0)
 
         if canPinchTo100 {
-            let nextVal = surroundPercent + Self.surroundPinchRate * dt
+            let nextVal = surroundPercent + (Self.surroundPinchRate * pinchRateMult) * dt
             if nextVal >= 99.0 && !surroundGraceConsumed {
                 surroundPercent = 99.0
                 surroundGraceTimer += dt
@@ -2398,7 +2411,7 @@ public final class ChaseEngine: @unchecked Sendable {
             if surroundPercent > Self.surroundSingleCap {
                 surroundPercent = max(Self.surroundSingleCap, surroundPercent - Self.surroundDecayAboveCap * dt)
             } else {
-                surroundPercent = min(Self.surroundSingleCap, surroundPercent + Self.surroundSingleRate * dt)
+                surroundPercent = min(Self.surroundSingleCap, surroundPercent + (Self.surroundSingleRate * singleRateMult) * dt)
             }
         }
 

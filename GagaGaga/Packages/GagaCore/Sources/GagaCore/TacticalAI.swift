@@ -38,9 +38,9 @@ public final class TacticalAI {
         guard !engine.isFinished else { return }
         let interval: Double
         switch difficulty {
-        case .story: interval = role == .thief ? 4.4 : 4.2
+        case .story: interval = role == .thief ? 2.1 : 2.0
         case .standard: interval = role == .thief ? 1.30 : 1.20
-        case .extreme: interval = role == .thief ? 0.65 : 0.60
+        case .extreme: interval = role == .thief ? 0.90 : 0.88
         }
         decisionTimers[role, default: 0] -= dt
         guard decisionTimers[role, default: 0] <= 0 else { return }
@@ -97,19 +97,22 @@ public final class TacticalAI {
             }
         }
 
-        // Story police stays slightly looser & doesn't retarget mid-edge aggressively
+        // Story police stays slightly looser & doesn't retarget mid-edge aggressively, but still drives patrol car
         let off1NeedsOrder = !off1.isMoving || (off1.targetQueue.last != targetNode && difficulty != .story)
         if off1NeedsOrder && off1.currentNodeId != targetNode {
-            engine.orderUnit(unitId: off1.id, to: targetNode, transport: difficulty == .story ? .walk : .car)
+            engine.orderUnit(unitId: off1.id, to: targetNode, transport: .car)
         }
 
-        // Solo officer mode (e.g. Thief Story / Police Extreme): off1 deploys opportunistic roadblocks alone
+        // Solo officer mode (e.g. Thief Story / Police Extreme): off1 actively pursues & deploys tactical cordon roadblocks
         if officers.count == 1 {
-            if difficulty != .story && (obs.surroundPercent >= 16 || off1Dist < 0.24 || obs.brokerArrived) && off1.blockingEdgeId == nil && off1.blockCooldown <= 0 {
+            if off1.blockingEdgeId == nil && off1.blockCooldown <= 0 && (obs.surroundPercent >= (difficulty == .story ? 28 : 12) || (difficulty != .story && off1Dist < 0.34) || obs.brokerArrived) {
                 if let blockEdge = engine.chapter.adjacentEdges(from: targetNode).first(where: { $0.id != off1.edgeId })
                     ?? engine.chapter.adjacentEdges(from: targetNode).first {
                     engine.orderBlock(officerId: off1.id, edgeId: blockEdge.id)
                 }
+            }
+            if difficulty != .story && engine.sprintCooldown(for: off1.id) <= 0 && (off1Dist < 0.34 || obs.brokerArrived) {
+                engine.triggerUrgentSprint(unitId: off1.id)
             }
             return
         }
@@ -209,11 +212,6 @@ public final class TacticalAI {
             }
             if (!off3.isMoving || off3.targetQueue.last != off3Target) && off3.currentNodeId != off3Target {
                 engine.orderUnit(unitId: off3.id, to: off3Target, transport: difficulty == .story ? .walk : .car)
-            }
-            if difficulty == .extreme && off3.blockingEdgeId == nil && off3.blockCooldown <= 0 {
-                if let edge = engine.chapter.adjacentEdges(from: off3Target).first(where: { $0.id != off2.blockingEdgeId }) {
-                    engine.orderBlock(officerId: off3.id, edgeId: edge.id)
-                }
             }
         }
     }
@@ -423,10 +421,14 @@ public final class TacticalAI {
         let candidates = engine.chapter.nodes.map(\.id).filter { $0 != thief.currentNodeId && !(engine.chapter.node(id: $0)?.isDeadEnd ?? false) }
         let target: Int
         if difficulty == .story {
-            let adj = engine.chapter.adjacentEdges(from: thief.currentNodeId)
-                .compactMap { $0.otherNode(from: thief.currentNodeId) }
-                .filter { !policeNodes.contains($0) }
-            target = (adj.isEmpty ? candidates : adj).randomElement(using: &rng) ?? candidates[0]
+            if rng.nextDouble() < 0.65 {
+                target = pickSafestNode(from: candidates, avoiding: policeNodes, engine: engine)
+            } else {
+                let adj = engine.chapter.adjacentEdges(from: thief.currentNodeId)
+                    .compactMap { $0.otherNode(from: thief.currentNodeId) }
+                    .filter { !policeNodes.contains($0) }
+                target = (adj.isEmpty ? candidates : adj).randomElement(using: &rng) ?? candidates[0]
+            }
         } else if difficulty == .extreme {
             target = pickSafestNodeExtreme(from: candidates, avoiding: policeNodes, engine: engine)
         } else {
