@@ -357,8 +357,8 @@ final class GagaCoreTests: XCTestCase {
             XCTAssertEqual(chapter.regionPackId, chapter.id, "regionPackId mismatch in \(chapter.id)")
 
             if generatedIds.contains(chapter.id) {
-                XCTAssertEqual(chapter.mapBaseAsset, "", "\(chapter.id) should use NationalTileKit")
-                XCTAssertEqual(chapter.mapGlowAsset, "", "\(chapter.id) should use NationalTileKit")
+                XCTAssertTrue(chapter.mapBaseAsset.hasPrefix("map_"), "\(chapter.id) should have a bespoke map_*_base asset")
+                XCTAssertEqual(chapter.mapGlowAsset, "", "\(chapter.id) should use NationalTileKit lighting")
                 XCTAssertNotEqual(chapter.gimmick, .bridgeLift, "\(chapter.id) must not use .bridgeLift")
                 XCTAssertGreaterThanOrEqual(chapter.nodes.count, 12)
                 XCTAssertGreaterThanOrEqual(chapter.edges.count, 18)
@@ -369,10 +369,10 @@ final class GagaCoreTests: XCTestCase {
             }
         }
 
-        // Busan Yeongdo & Gyeongju Hwangridan also switched to NationalTileKit
-        XCTAssertEqual(NationalScenarios.busanYeongdo.mapBaseAsset, "")
+        // Busan Yeongdo & Gyeongju Hwangridan now use bespoke diorama map plates + NationalTileKit overlays
+        XCTAssertEqual(NationalScenarios.busanYeongdo.mapBaseAsset, "map_busan_base")
         XCTAssertEqual(NationalScenarios.busanYeongdo.mapGlowAsset, "")
-        XCTAssertEqual(NationalScenarios.gyeongjuHwangridan.mapBaseAsset, "")
+        XCTAssertEqual(NationalScenarios.gyeongjuHwangridan.mapBaseAsset, "map_gyeongbuk_base")
         XCTAssertEqual(NationalScenarios.gyeongjuHwangridan.mapGlowAsset, "")
     }
 
@@ -1000,5 +1000,27 @@ final class GagaCoreTests: XCTestCase {
         XCTAssertTrue(qEng.executeMediatorQDeal(.brokerShift, role: .police))
         XCTAssertEqual(qEng.brokerArrivalTime, beforeBroker + 15.0, accuracy: 0.01)
         XCTAssertTrue(qEng.policeLedger.isValid && qEng.thiefLedger.isValid)
+    }
+
+    // MARK: - 29. Four-Act Story Partition & All 75 Chapters Bespoke Map Assets
+
+    func testAllSeventyFiveChaptersHaveMapBaseAssetsAndFourStoryActs() {
+        XCTAssertEqual(StoryAct.allCases.count, 4)
+        XCTAssertEqual(StoryAct.act1.provinceIds.count, 6)
+        XCTAssertEqual(StoryAct.act2.provinceIds.count, 6)
+        XCTAssertEqual(StoryAct.act3.provinceIds.count, 5)
+        XCTAssertEqual(StoryAct.act4.provinceIds.count, 1)
+
+        let partitioned = StoryCatalog.orderedStoryProvinceIds
+        XCTAssertEqual(partitioned.count, 18)
+        XCTAssertEqual(Set(partitioned), Set(NationalScenarios.provinces.map(\.id)))
+        XCTAssertEqual(partitioned.first, "daegu")
+        XCTAssertEqual(partitioned.last, "seoul")
+
+        XCTAssertEqual(NationalScenarios.allChapters.count, 75)
+        for ch in NationalScenarios.allChapters {
+            XCTAssertFalse(ch.mapBaseAsset.isEmpty, "Missing mapBaseAsset in \(ch.id)")
+            XCTAssertTrue(ch.mapBaseAsset.hasPrefix("map_"), "Unexpected mapBaseAsset '\(ch.mapBaseAsset)' in \(ch.id)")
+        }
     }
 }

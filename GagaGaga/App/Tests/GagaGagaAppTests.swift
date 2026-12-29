@@ -175,5 +175,11 @@ final class GagaGagaAppTests: XCTestCase {
         for imgName in cutsceneAssets.sorted() {
             XCTAssertNotNil(UIImage(named: imgName, in: appBundle, compatibleWith: nil), "Broken cutsceneImageName in bundle: \(imgName)")
         }
+
+        // Verify EVERY chapter across all 4 Story Acts (75/75) resolves a bespoke overhead map asset!
+        for ch in NationalScenarios.allChapters {
+            XCTAssertFalse(ch.mapBaseAsset.isEmpty, "Chapter \(ch.id) missing mapBaseAsset")
+            XCTAssertNotNil(UIImage(named: ch.mapBaseAsset, in: appBundle, compatibleWith: nil), "Missing map asset '\(ch.mapBaseAsset)' for chapter \(ch.id)")
+        }
     }
 }

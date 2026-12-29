@@ -271,7 +271,7 @@ public enum MetroScenarios {
             gimmick: gimmick,
             gimmickSummary: gimmickSummary,
             timeOfDay: timeOfDay,
-            mapBaseAsset: "",
+            mapBaseAsset: defaultMapBaseAsset(for: id),
             mapGlowAsset: "",
             regionPackId: id,
             biome: biome,
@@ -2571,4 +2571,26 @@ public enum MetroScenarios {
 
     public static let allNewChapters: [ChapterDefinition] =
         [daeguSeogu] + busanChapters + daejeonChapters + gwangjuChapters + incheonChapters + seoulChapters
+
+    public static func defaultMapBaseAsset(for chapterId: String) -> String {
+        if chapterId == "daegu_seogu" { return "map_daegu_seogu_base" }
+        if chapterId.hasPrefix("busan_") { return "map_busan_base" }
+        if chapterId.hasPrefix("ulsan_") { return "map_ulsan_base" }
+        if chapterId.hasPrefix("daejeon_") { return "map_daejeon_base" }
+        if chapterId.hasPrefix("gwangju_") { return "map_gwangju_base" }
+        if chapterId.hasPrefix("incheon_") { return "map_incheon_base" }
+        if chapterId.hasPrefix("gyeongju_") || chapterId.hasPrefix("gb_") { return "map_gyeongbuk_base" }
+        if chapterId.hasPrefix("gn_") { return "map_gyeongnam_base" }
+        if chapterId.hasPrefix("jb_") { return "map_jeonbuk_base" }
+        if chapterId.hasPrefix("jn_") { return "map_jeonnam_base" }
+        if chapterId.hasPrefix("sejong_") { return "map_sejong_base" }
+        if chapterId.hasPrefix("cb_") { return "map_chungbuk_base" }
+        if chapterId.hasPrefix("cn_") { return "map_chungnam_base" }
+        if chapterId.hasPrefix("gw_") { return "map_gangwon_base" }
+        if chapterId.hasPrefix("gg_") { return "map_gyeonggi_base" }
+        if chapterId.hasPrefix("jj_") { return "map_jeju_base" }
+        if chapterId.hasPrefix("ulleung_") { return "map_ulleungdo_base" }
+        if chapterId.hasPrefix("seoul_") { return "map_seoul_base" }
+        return "map_ch01_junggu_base"
+    }
 }

@@ -212,6 +212,69 @@ public enum GameMode: String, Codable, Sendable, CaseIterable, Equatable {
     }
 }
 
+public enum StoryAct: String, Codable, Sendable, CaseIterable, Equatable, Identifiable {
+    case act1
+    case act2
+    case act3
+    case act4
+
+    public var id: String { rawValue }
+
+    public var shortTitle: String {
+        switch self {
+        case .act1: return "1막 · 발단"
+        case .act2: return "2막 · 확대"
+        case .act3: return "3막 · 균열"
+        case .act4: return "4막 · 종결"
+        }
+    }
+
+    public var compactLabel: String {
+        switch self {
+        case .act1: return "1막 발단"
+        case .act2: return "2막 확대"
+        case .act3: return "3막 균열"
+        case .act4: return "4막 종결"
+        }
+    }
+
+    public var episodeRangeLabel: String {
+        switch self {
+        case .act1: return "EP.01–06"
+        case .act2: return "EP.07–12"
+        case .act3: return "EP.13–17"
+        case .act4: return "EP.18"
+        }
+    }
+
+    public var subtitle: String {
+        switch self {
+        case .act1: return "증발한 수송차와 가족·옛 인연"
+        case .act2: return "전국 비자금 세탁망과 배후의 꼬리"
+        case .act3: return "단골집 뒷문과 마지막 바닷길"
+        case .act4: return "서울 남산 생방송 · 3단 대반전"
+        }
+    }
+
+    public var colorHex: String {
+        switch self {
+        case .act1: return "#38BDF8"
+        case .act2: return "#F59E0B"
+        case .act3: return "#EF4444"
+        case .act4: return "#FACC15"
+        }
+    }
+
+    public var provinceIds: [String] {
+        switch self {
+        case .act1: return ["daegu", "busan", "ulsan", "daejeon", "gwangju", "incheon"]
+        case .act2: return ["gyeongbuk", "gyeongnam", "jeonbuk", "jeonnam", "sejong", "chungbuk"]
+        case .act3: return ["chungnam", "gangwon", "gyeonggi", "jeju", "ulleungdo"]
+        case .act4: return ["seoul"]
+        }
+    }
+}
+
 public enum TimeOfDay: String, Codable, Sendable, Equatable {
     case dawn
     case day

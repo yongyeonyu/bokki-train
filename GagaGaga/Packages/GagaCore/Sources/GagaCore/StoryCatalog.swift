@@ -413,6 +413,12 @@ public enum StoryCatalog {
         "daegu", "gyeongbuk", "chungnam", "jeju", "seoul"
     ]
 
+    public static let orderedStoryProvinceIds: [String] = StoryAct.allCases.flatMap(\.provinceIds)
+
+    public static func storyAct(for provinceId: String) -> StoryAct {
+        StoryAct.allCases.first(where: { $0.provinceIds.contains(provinceId) }) ?? .act1
+    }
+
     public static func provinceDisplayName(for provinceId: String) -> String {
         switch provinceId {
         case "daegu": return "대구"

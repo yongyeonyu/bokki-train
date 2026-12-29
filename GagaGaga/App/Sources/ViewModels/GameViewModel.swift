@@ -910,6 +910,24 @@ final class GameViewModel: ObservableObject {
             selectedRole = .thief
             selectedDifficulty = .extreme
             route = .campaign
+        case "campaign_act2":
+            selectedProvinceId = "gyeongbuk"
+            selectedRole = .police
+            selectedDifficulty = .standard
+            route = .campaign
+        case "campaign_act4_seoul":
+            selectedProvinceId = "seoul"
+            selectedRole = .police
+            selectedDifficulty = .standard
+            route = .campaign
+        case "ingame_act3_ulleung":
+            persistence.setFullGameUnlocked(true); progressSnapshot = persistence.progress
+            launchEngine(chapter: NationalScenarios.chapter(id: "ulleung_dokdo"), role: .police, mode: .campaign, skipIntro: true)
+            engine?.step(rawDelta: 8.0); refreshHUDFromEngine()
+        case "ingame_act4_seoul":
+            persistence.setFullGameUnlocked(true); progressSnapshot = persistence.progress
+            launchEngine(chapter: NationalScenarios.chapter(id: "seoul_finale"), role: .police, mode: .campaign, skipIntro: true)
+            engine?.step(rawDelta: 8.0); refreshHUDFromEngine()
         case "police_q_separation":
             selectedRole = .police
             selectedDifficulty = .story

@@ -47,10 +47,11 @@ struct KoreaRegionPin: Identifiable {
     }
 }
 
-// MARK: - Stylized K-Noir South Korea Tactical Map
+// MARK: - Stylized K-Noir South Korea Tactical Map (4-Act Progression)
 
 struct KoreaNationalMapView: View {
     let selectedProvinceId: String
+    let selectedActFilter: StoryAct?
     let role: GameRole
     let clearedCountByProvince: [String: Int]
     let totalCountByProvince: [String: Int]
@@ -60,7 +61,10 @@ struct KoreaNationalMapView: View {
     @State private var pulseExpanded: Bool = false
 
     private var accentColor: Color {
-        role == .police ? NoirTheme.sirenBlue : NoirTheme.amber
+        if let filter = selectedActFilter {
+            return NoirTheme.color(hex: filter.colorHex)
+        }
+        return role == .police ? NoirTheme.sirenBlue : NoirTheme.amber
     }
 
     var body: some View {
@@ -93,8 +97,9 @@ struct KoreaNationalMapView: View {
                     }
                     ctx.stroke(grid, with: .color(Color.cyan.opacity(0.07)), lineWidth: 0.8)
 
-                    // Sonar rings centered on Daegu
-                    let center = CGPoint(x: size.width * 0.65, y: size.height * 0.56)
+                    // Sonar rings centered on selected region or Seoul/Daegu
+                    let focusPin = KoreaRegionPin.pin(for: selectedProvinceId)
+                    let center = CGPoint(x: size.width * focusPin.x, y: size.height * focusPin.y)
                     for rFrac in [0.18, 0.34, 0.52, 0.72] {
                         let r = min(size.width, size.height) * rFrac
                         let circle = Path(ellipseIn: CGRect(x: center.x - r, y: center.y - r, width: r * 2, height: r * 2))
@@ -136,21 +141,44 @@ struct KoreaNationalMapView: View {
                     let dok = Path(ellipseIn: dokRect)
                     ctx.fill(dok, with: .color(NoirTheme.gold.opacity(0.95)))
 
-                    // Transit & Sea-Lane Network Arcs
+                    // Subtle base transit arcs
                     for (aId, bId) in KoreaRegionPin.transitLinks {
                         let a = KoreaRegionPin.pin(for: aId)
                         let b = KoreaRegionPin.pin(for: bId)
-                        let p1 = CGPoint(x: a.x * size.width, y: a.y * size.height)
-                        let p2 = CGPoint(x: b.x * size.width, y: b.y * size.height)
                         var link = Path()
-                        link.move(to: p1)
-                        link.addLine(to: p2)
-                        let isHighlighted = (aId == selectedProvinceId || bId == selectedProvinceId)
+                        link.move(to: CGPoint(x: a.x * size.width, y: a.y * size.height))
+                        link.addLine(to: CGPoint(x: b.x * size.width, y: b.y * size.height))
                         let isSea = (a.isIsland || b.isIsland)
                         ctx.stroke(
                             link,
-                            with: .color(isHighlighted ? accentColor.opacity(0.85) : (isSea ? Color.cyan.opacity(0.35) : Color.white.opacity(0.18))),
-                            style: StrokeStyle(lineWidth: isHighlighted ? 1.8 : 0.9, dash: isSea ? [4, 4] : [])
+                            with: .color(isSea ? Color.cyan.opacity(0.18) : Color.white.opacity(0.09)),
+                            style: StrokeStyle(lineWidth: 0.8, dash: isSea ? [4, 4] : [])
+                        )
+                    }
+
+                    // Ordered 4-Act Story Progression Trail (1막 -> 2막 -> 3막 -> 4막 Seoul!)
+                    let ordered = StoryCatalog.orderedStoryProvinceIds
+                    for idx in 0..<(ordered.count - 1) {
+                        let fromId = ordered[idx]
+                        let toId = ordered[idx + 1]
+                        let act = StoryCatalog.storyAct(for: toId)
+                        let matchesFilter = (selectedActFilter == nil || selectedActFilter == act || selectedActFilter == StoryCatalog.storyAct(for: fromId))
+                        let a = KoreaRegionPin.pin(for: fromId)
+                        let b = KoreaRegionPin.pin(for: toId)
+                        let p1 = CGPoint(x: a.x * size.width, y: a.y * size.height)
+                        let p2 = CGPoint(x: b.x * size.width, y: b.y * size.height)
+                        var trail = Path()
+                        trail.move(to: p1)
+                        trail.addLine(to: p2)
+                        let actColor = NoirTheme.color(hex: act.colorHex)
+                        let isSea = (a.isIsland || b.isIsland)
+                        ctx.stroke(
+                            trail,
+                            with: .color(actColor.opacity(matchesFilter ? 0.72 : 0.14)),
+                            style: StrokeStyle(
+                                lineWidth: matchesFilter ? (act == .act4 ? 2.6 : 1.75) : 0.9,
+                                dash: isSea ? [5, 4] : []
+                            )
                         )
                     }
                 }
@@ -169,13 +197,16 @@ struct KoreaNationalMapView: View {
                     .foregroundStyle(Color.cyan.opacity(0.32))
                     .position(x: w * 0.56, y: h * 0.86)
 
-                // Interactive Region Pins (All 18)
+                // Interactive Region Pins (All 18 color-coded by 1막~4막 StoryAct)
                 ForEach(KoreaRegionPin.allPins) { pin in
                     let isSelected = (pin.id == selectedProvinceId)
+                    let pinAct = StoryCatalog.storyAct(for: pin.id)
+                    let actColor = NoirTheme.color(hex: pinAct.colorHex)
+                    let matchesAct = (selectedActFilter == nil || selectedActFilter == pinAct)
                     let done = clearedCountByProvince[pin.id] ?? 0
                     let total = totalCountByProvince[pin.id] ?? 1
                     let allDone = done >= total && total > 0
-                    let pinColor: Color = isSelected ? accentColor : (allDone ? NoirTheme.gold : (pin.id == "daegu" ? NoirTheme.amber : Color.white.opacity(0.85)))
+                    let pinColor: Color = isSelected ? actColor : (allDone ? NoirTheme.gold : actColor.opacity(0.92))
 
                     Button {
                         if interactive {
@@ -185,17 +216,17 @@ struct KoreaNationalMapView: View {
                         ZStack {
                             if isSelected {
                                 Circle()
-                                    .strokeBorder(accentColor.opacity(pulseExpanded ? 0.15 : 0.85), lineWidth: 2.0)
-                                    .frame(width: pulseExpanded ? 34 : 18, height: pulseExpanded ? 34 : 18)
+                                    .strokeBorder(actColor.opacity(pulseExpanded ? 0.15 : 0.88), lineWidth: 2.2)
+                                    .frame(width: pulseExpanded ? 36 : 18, height: pulseExpanded ? 36 : 18)
                                 Circle()
-                                    .fill(accentColor.opacity(0.22))
+                                    .fill(actColor.opacity(0.24))
                                     .frame(width: 22, height: 22)
                             }
                             Circle()
                                 .fill(pinColor)
-                                .frame(width: isSelected ? 11 : 7.5, height: isSelected ? 11 : 7.5)
+                                .frame(width: isSelected ? 11.5 : (pinAct == .act4 ? 9.5 : 7.5), height: isSelected ? 11.5 : (pinAct == .act4 ? 9.5 : 7.5))
                                 .overlay(Circle().stroke(NoirTheme.abyss, lineWidth: 1.4))
-                                .shadow(color: isSelected ? accentColor : .clear, radius: 6)
+                                .shadow(color: isSelected ? actColor : (pinAct == .act4 ? NoirTheme.gold.opacity(0.75) : .clear), radius: 6)
 
                             Text(pin.shortName)
                                 .font(.system(size: isSelected ? 10 : 8.5, weight: isSelected ? .black : .bold))
@@ -203,15 +234,16 @@ struct KoreaNationalMapView: View {
                                 .padding(.horizontal, isSelected ? 6 : 4)
                                 .padding(.vertical, isSelected ? 2 : 1)
                                 .background(
-                                    Capsule().fill(isSelected ? accentColor : NoirTheme.abyss.opacity(0.82))
+                                    Capsule().fill(isSelected ? actColor : NoirTheme.abyss.opacity(0.84))
                                 )
                                 .overlay(
-                                    Capsule().strokeBorder(isSelected ? Color.white.opacity(0.85) : pinColor.opacity(0.4), lineWidth: 0.7)
+                                    Capsule().strokeBorder(isSelected ? Color.white.opacity(0.88) : actColor.opacity(0.55), lineWidth: 0.8)
                                 )
                                 .offset(y: pin.id == "seoul" || pin.id == "sejong" ? -15 : 14)
                         }
                     }
                     .buttonStyle(.plain)
+                    .opacity(matchesAct || isSelected ? 1.0 : 0.30)
                     .allowsHitTesting(interactive)
                     .position(x: pin.x * w, y: pin.y * h)
                 }
@@ -245,6 +277,7 @@ struct NationalMapZoomOverlay: View {
     var body: some View {
         let pin = KoreaRegionPin.pin(for: provinceId)
         let provName = StoryCatalog.provinceDisplayName(for: provinceId)
+        let act = StoryCatalog.storyAct(for: provinceId)
         let eased = min(1.0, max(0.0, progress))
         let zoomScale = 1.0 + pow(eased, 1.8) * 5.2
 
@@ -254,6 +287,7 @@ struct NationalMapZoomOverlay: View {
 
                 KoreaNationalMapView(
                     selectedProvinceId: provinceId,
+                    selectedActFilter: act,
                     role: role,
                     clearedCountByProvince: [:],
                     totalCountByProvince: [:],
@@ -267,6 +301,7 @@ struct NationalMapZoomOverlay: View {
                 // Locking Tactical Reticle & Breadcrumb Callout
                 VStack(spacing: 12) {
                     HStack(spacing: 8) {
+                        NoirStampBadge(text: act.shortTitle, color: NoirTheme.color(hex: act.colorHex))
                         NoirStampBadge(text: chapter.code, color: accentColor)
                         NoirStampBadge(
                             text: role == .police ? "형사 한태수 출동" : "도둑 백동구 침투",
@@ -274,7 +309,7 @@ struct NationalMapZoomOverlay: View {
                         )
                     }
 
-                    Text("대한민국 → \(provName) → \(chapter.districtName)")
+                    Text("\(act.shortTitle) · \(provName) → \(chapter.districtName)")
                         .font(.system(size: 26, weight: .black))
                         .foregroundStyle(.white)
                         .shadow(color: accentColor.opacity(0.85), radius: 14)
@@ -313,6 +348,7 @@ struct NationalMapZoomOverlay: View {
 /// National Campaign Map — Interactive South Korea Map (all 18 regions) paired with chapter cards & 3-slot item deck.
 struct DaeguCampaignMapView: View {
     @ObservedObject var vm: GameViewModel
+    @State private var selectedActFilter: StoryAct? = nil
 
     private let columns = [
         GridItem(.flexible(), spacing: 10),
@@ -442,12 +478,22 @@ struct DaeguCampaignMapView: View {
                     .noirCard(border: NoirTheme.gold.opacity(0.38), fill: NoirTheme.slate, radius: 10)
                     .padding(.horizontal, 18)
 
-                    // Split-Screen Body: Left = South Korea Interactive Map (42%), Right = Selected Region + 3-Slot Deck (58%)
+                    // Split-Screen Body: Left = 4-Act Selector + South Korea Interactive Map (40%), Right = Selected Region + 3-Slot Deck (60%)
                     HStack(spacing: 14) {
-                        // LEFT: Full-height South Korea Tactical Map
+                        // LEFT: 4-Act Filter Bar + Full-height South Korea Tactical Map
                         VStack(spacing: 6) {
+                            HStack(spacing: 4) {
+                                actFilterPill(nil, label: "전체", color: NoirTheme.teal)
+                                ForEach(StoryAct.allCases) { act in
+                                    actFilterPill(act, label: act.compactLabel, color: NoirTheme.color(hex: act.colorHex))
+                                }
+                            }
+                            .padding(3)
+                            .noirCard(radius: 10)
+
                             KoreaNationalMapView(
                                 selectedProvinceId: activeProvince.id,
+                                selectedActFilter: selectedActFilter,
                                 role: vm.selectedRole,
                                 clearedCountByProvince: clearedMap,
                                 totalCountByProvince: totalMap,
@@ -459,14 +505,16 @@ struct DaeguCampaignMapView: View {
                                 vm.audio.play(.uiTap, volumeScale: 0.65)
                             }
 
-                            HStack(spacing: 8) {
-                                Circle().fill(vm.selectedRole == .police ? NoirTheme.sirenBlue : NoirTheme.amber).frame(width: 7, height: 7)
-                                Text("선택: \(activeProvince.name) (\(clearedCount(in: activeProvince))/\(activeProvince.chapters.count))")
-                                    .font(.system(size: 10.5, weight: .black))
+                            let curAct = StoryCatalog.storyAct(for: activeProvince.id)
+                            HStack(spacing: 6) {
+                                Circle().fill(NoirTheme.color(hex: curAct.colorHex)).frame(width: 7, height: 7)
+                                Text("\(curAct.shortTitle) · \(activeProvince.name) (\(clearedCount(in: activeProvince))/\(activeProvince.chapters.count))")
+                                    .font(.system(size: 10, weight: .black))
                                     .foregroundStyle(.white)
+                                    .lineLimit(1)
                                 Spacer()
                                 Text("18권역 · \(NationalScenarios.allChapters.count)구역")
-                                    .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                                    .font(.system(size: 9.2, weight: .bold, design: .monospaced))
                                     .foregroundStyle(NoirTheme.mutedText)
                             }
                             .padding(.horizontal, 10)
@@ -492,7 +540,9 @@ struct DaeguCampaignMapView: View {
                                         .saturation(maskSuspect ? 0.25 : 1.0)
 
                                     VStack(alignment: .leading, spacing: 2) {
+                                        let dossierAct = StoryCatalog.storyAct(for: activeProvince.id)
                                         HStack(spacing: 6) {
+                                            NoirStampBadge(text: dossierAct.compactLabel, color: NoirTheme.color(hex: dossierAct.colorHex))
                                             NoirStampBadge(text: dossier.episodeCode, color: roleAccent)
                                             Text(dossier.title)
                                                 .font(.system(size: 12.5, weight: .black))
@@ -572,6 +622,29 @@ struct DaeguCampaignMapView: View {
                 }
             }
         }
+    }
+
+    private func actFilterPill(_ act: StoryAct?, label: String, color: Color) -> some View {
+        let active = (selectedActFilter == act)
+        return Button {
+            withAnimation(.spring(response: 0.24)) {
+                selectedActFilter = act
+                if let act, let first = act.provinceIds.first {
+                    vm.selectedProvinceId = first
+                }
+            }
+            vm.audio.play(.uiTap, volumeScale: 0.6)
+        } label: {
+            Text(label)
+                .font(.system(size: 9.2, weight: .black))
+                .foregroundStyle(active ? NoirTheme.abyss : NoirTheme.paperText)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 5)
+                .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(active ? color : .clear))
+        }
+        .buttonStyle(.plain)
     }
 
     private func rolePill(_ role: GameRole, label: String, icon: String, tint: Color) -> some View {
