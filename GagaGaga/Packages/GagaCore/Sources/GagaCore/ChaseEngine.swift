@@ -113,9 +113,12 @@ public final class ChaseEngine: @unchecked Sendable {
     public private(set) var exposureBonusTimer: Double = 0
     public private(set) var policeSightRevealTimer: Double = 0
 
-    // Moving metro loop
+    // Moving metro loop (station-to-station braking, dwell & smooth door-open stops)
     public private(set) var metroSegmentIndex: Int = 0
     public private(set) var metroSegmentProgress: Double = 0
+    public private(set) var metroDwellTimer: Double = 0
+    public var isMetroAtStation: Bool { metroDwellTimer > 0 }
+    public private(set) var metroSpeedFactor: Double = 1.0
 
     // Gimmicks & Extraction
     public private(set) var gimmickTriggered: Bool = false
@@ -901,41 +904,34 @@ public final class ChaseEngine: @unchecked Sendable {
     }
 
     public func unitPosition(_ unit: UnitState) -> NormPoint {
-        guard let toId = unit.toNodeId,
-              let fromNode = nodeMap[unit.currentNodeId],
-              let toNode = nodeMap[toId] else {
+        guard let toId = unit.toNodeId else {
             let n = nodeMap[unit.currentNodeId]
             return NormPoint(x: n?.x ?? 0.5, y: n?.y ?? 0.5)
         }
-        let t = max(0, min(1, unit.progress))
-        return NormPoint(
-            x: fromNode.x + (toNode.x - fromNode.x) * t,
-            y: fromNode.y + (toNode.y - fromNode.y) * t
-        )
+        let roadKind: RoadKind = unit.edgeId.flatMap { eid in chapter.edge(id: eid)?.roadKind } ?? .road
+        return chapter.sampleNodePair(fromNodeId: unit.currentNodeId, toNodeId: toId, roadKind: roadKind, progress: unit.progress).point
     }
 
     public func unitHeading(for unit: UnitState) -> NormPoint? {
-        guard let toId = unit.toNodeId,
-              let fromNode = nodeMap[unit.currentNodeId],
-              let toNode = nodeMap[toId] else {
+        guard let toId = unit.toNodeId else {
             return nil
         }
-        let dx = toNode.x - fromNode.x
-        let dy = toNode.y - fromNode.y
-        let len = hypot(dx, dy)
-        guard len > 0.0001 else { return nil }
-        return NormPoint(x: dx / len, y: dy / len)
+        let roadKind: RoadKind = unit.edgeId.flatMap { eid in chapter.edge(id: eid)?.roadKind } ?? .road
+        let sample = chapter.sampleNodePair(fromNodeId: unit.currentNodeId, toNodeId: toId, roadKind: roadKind, progress: unit.progress)
+        return NormPoint(x: sample.tangentX, y: sample.tangentY)
     }
 
     public struct MetroCarSample: Sendable {
         public let point: NormPoint
         public let tangentX: Double
         public let tangentY: Double
+        public let isBridgeOrOverwater: Bool
 
-        public init(point: NormPoint, tangentX: Double, tangentY: Double) {
+        public init(point: NormPoint, tangentX: Double, tangentY: Double, isBridgeOrOverwater: Bool = false) {
             self.point = point
             self.tangentX = tangentX
             self.tangentY = tangentY
+            self.isBridgeOrOverwater = isBridgeOrOverwater
         }
     }
 
@@ -944,26 +940,46 @@ public final class ChaseEngine: @unchecked Sendable {
         guard loop.count >= 2 else { return nil }
         let fromId = loop[metroSegmentIndex % loop.count]
         let toId = loop[(metroSegmentIndex + 1) % loop.count]
-        guard let a = nodeMap[fromId], let b = nodeMap[toId] else { return nil }
-        return NormPoint(
-            x: a.x + (b.x - a.x) * metroSegmentProgress,
-            y: a.y + (b.y - a.y) * metroSegmentProgress
-        )
+        return chapter.sampleNodePair(fromNodeId: fromId, toNodeId: toId, roadKind: .metro, progress: metroSegmentProgress).point
     }
 
-    public func metroCarSamples(carCount: Int = 3, spacingNorm: Double = 0.032) -> [MetroCarSample] {
+    public func metroCarSamples(carCount: Int = 3, spacingNorm: Double = 0.030) -> [MetroCarSample] {
         let loop = chapter.metroLoopNodeIds
         let n = loop.count
         guard n >= 2, carCount > 0 else { return [] }
 
+        // Pre-sample each loop segment's curved .metro spline polyline and arc lengths
+        var segPolys: [[NormPoint]] = []
         var segLengths: [Double] = []
+        var segIsBridge: [Bool] = []
+        segPolys.reserveCapacity(n)
         segLengths.reserveCapacity(n)
+        segIsBridge.reserveCapacity(n)
+
         for i in 0..<n {
-            guard let a = nodeMap[loop[i]], let b = nodeMap[loop[(i + 1) % n]] else {
-                segLengths.append(0.0001)
-                continue
+            let fromId = loop[i]
+            let toId = loop[(i + 1) % n]
+            let edge = chapter.edges.first(where: { $0.connects(fromId, toId) && $0.roadKind == .metro })
+                ?? chapter.edge(between: fromId, and: toId)
+            let poly: [NormPoint]
+            if let edge {
+                poly = chapter.edgePolyline(for: edge, fromNodeId: fromId, toNodeId: toId, subdivisionsPerSpan: 12)
+                segIsBridge.append(edge.isBridgeOrOverwater)
+            } else if let a = nodeMap[fromId], let b = nodeMap[toId] {
+                poly = [NormPoint(x: a.x, y: a.y), NormPoint(x: b.x, y: b.y)]
+                segIsBridge.append(false)
+            } else {
+                poly = [NormPoint(x: 0.5, y: 0.5), NormPoint(x: 0.5, y: 0.5)]
+                segIsBridge.append(false)
             }
-            segLengths.append(max(hypot(b.x - a.x, b.y - a.y), 0.0001))
+            var total = 0.0
+            if poly.count >= 2 {
+                for j in 0..<(poly.count - 1) {
+                    total += hypot(poly[j + 1].x - poly[j].x, poly[j + 1].y - poly[j].y)
+                }
+            }
+            segPolys.append(poly)
+            segLengths.append(max(total, 0.0001))
         }
 
         let startSeg = ((metroSegmentIndex % n) + n) % n
@@ -975,21 +991,41 @@ public final class ChaseEngine: @unchecked Sendable {
             var segIdx = startSeg
             var distOnSeg = startProg * segLengths[segIdx] - Double(k) * spacingNorm
             var guardSteps = 0
-            while distOnSeg < 0 && guardSteps < n * 4 {
-                segIdx = (segIdx - 1 + n) % n
+            while distOnSeg < 0 && guardSteps < n * 2 {
+                let prevIdx = (segIdx - 1 + n) % n
+                let curFrom = loop[segIdx]
+                let curTo = loop[(segIdx + 1) % n]
+                let prevFrom = loop[prevIdx]
+                let prevTo = loop[(prevIdx + 1) % n]
+                if prevFrom == curTo && prevTo == curFrom {
+                    // Terminal shuttle reversal: smoothly trail remaining cars along the incoming track direction
+                    // so the 3-car consist never collapses to 0 length at a station stop.
+                    let overflow = -distOnSeg
+                    let prevLen = max(segLengths[prevIdx], 0.0001)
+                    let revT = max(0.0, min(1.0, overflow / prevLen))
+                    let sample = ChapterDefinition.samplePolyline(segPolys[prevIdx], progress: 1.0 - revT, isBridge: segIsBridge[prevIdx])
+                    samples.append(MetroCarSample(
+                        point: sample.point,
+                        tangentX: -sample.tangentX,
+                        tangentY: -sample.tangentY,
+                        isBridgeOrOverwater: sample.isBridgeOrOverwater
+                    ))
+                    distOnSeg = -999
+                    break
+                }
+                segIdx = prevIdx
                 distOnSeg += segLengths[segIdx]
                 guardSteps += 1
             }
+            if distOnSeg == -999 { continue }
             let len = segLengths[segIdx]
             let localT = max(0, min(1, distOnSeg / len))
-            guard let a = nodeMap[loop[segIdx]], let b = nodeMap[loop[(segIdx + 1) % n]] else { continue }
-            let dx = b.x - a.x
-            let dy = b.y - a.y
-            let rawLen = max(hypot(dx, dy), 0.0001)
+            let sample = ChapterDefinition.samplePolyline(segPolys[segIdx], progress: localT, isBridge: segIsBridge[segIdx])
             samples.append(MetroCarSample(
-                point: NormPoint(x: a.x + dx * localT, y: a.y + dy * localT),
-                tangentX: dx / rawLen,
-                tangentY: dy / rawLen
+                point: sample.point,
+                tangentX: sample.tangentX,
+                tangentY: sample.tangentY,
+                isBridgeOrOverwater: sample.isBridgeOrOverwater
             ))
         }
         return samples
@@ -2107,10 +2143,22 @@ public final class ChaseEngine: @unchecked Sendable {
     private func updateMetroLoop(dt: Double) {
         let loop = chapter.metroLoopNodeIds
         guard loop.count >= 2 else { return }
-        metroSegmentProgress += dt * 0.16
-        while metroSegmentProgress >= 1.0 {
-            metroSegmentProgress -= 1.0
+        if metroDwellTimer > 0 {
+            metroDwellTimer = max(0.0, metroDwellTimer - dt)
+            metroSpeedFactor = 0.0
+            return
+        }
+        // Smooth station-to-station trapezoidal/sine velocity curve:
+        // accelerates cleanly out of platform, cruises mid-line, brakes smoothly into next station.
+        let p = max(0.0, min(1.0, metroSegmentProgress))
+        let speedCurve = 0.42 + 0.88 * sin(.pi * p)
+        metroSpeedFactor = speedCurve
+        metroSegmentProgress += dt * 0.185 * speedCurve
+        if metroSegmentProgress >= 1.0 {
+            metroSegmentProgress = 0.0
             metroSegmentIndex = (metroSegmentIndex + 1) % loop.count
+            metroDwellTimer = 0.85
+            metroSpeedFactor = 0.0
         }
     }
 

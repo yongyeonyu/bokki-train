@@ -167,7 +167,7 @@ public enum NationalScenarios {
             MapEdge(id: 19, from: 1, to: 10, roadKind: .metro,    baseSeconds: 8.5, hasCCTV: true, label: "연안 셔틀선")
         ]
 
-        return ChapterDefinition(
+        return MapGeographyCatalog.calibrate(ChapterDefinition(
             id: "busan_yeongdo",
             index: 7,
             code: "EP.02-1",
@@ -251,7 +251,7 @@ public enum NationalScenarios {
                 CutsceneBeat(id: "bck1", speaker: .narrator, text: "부두 사무실 벽의 '배 회장님 쾌유 기원' 사진. 휠체어 손잡이 손목에 '전역 D-1' 시계.", mood: .twist),
                 CutsceneBeat(id: "bck2", speaker: .taesik, text: "용돈 봉투 두 장… 수취인 끝 글자가 각각 '수'와 '오'다.", mood: .twist)
             ]
-        )
+        ))
     }()
 
     // MARK: - EP.02-2 경주 황리단길 · 암시장의 금관
@@ -295,7 +295,7 @@ public enum NationalScenarios {
             MapEdge(id: 19, from: 7, to: 11, roadKind: .metro,    baseSeconds: 9.0, hasCCTV: true, label: "경주 급행 셔틀")
         ]
 
-        return ChapterDefinition(
+        return MapGeographyCatalog.calibrate(ChapterDefinition(
             id: "gyeongju_hwangridan",
             index: 30,
             code: "EP.07-1",
@@ -376,7 +376,7 @@ public enum NationalScenarios {
             cookieCutscene: [
                 CutsceneBeat(id: "gck1", speaker: .myeongja, text: "장부 뒷장의 수행원 이름 '강필구'… 배 회장 휠체어를 밀던 놈이 왜 네 옛 동기야?", mood: .twist)
             ]
-        )
+        ))
     }()
 
     // MARK: - Unified Catalogs (75 Chapters across 18 Regions)
@@ -389,14 +389,14 @@ public enum NationalScenarios {
         MetroScenarios.daeguSeogu,
         DaeguScenarios.ch05Dalseo,
         DaeguScenarios.ch06Finale
-    ]
+    ].map(MapGeographyCatalog.calibrate)
 
-    public static let busanAllChapters: [ChapterDefinition] = [busanYeongdo] + MetroScenarios.busanChapters
+    public static let busanAllChapters: [ChapterDefinition] = ([busanYeongdo] + MetroScenarios.busanChapters).map(MapGeographyCatalog.calibrate)
 
-    public static let gyeongbukAllChapters: [ChapterDefinition] = [gyeongjuHwangridan] + ProvinceScenarios.gyeongbukChapters
+    public static let gyeongbukAllChapters: [ChapterDefinition] = ([gyeongjuHwangridan] + ProvinceScenarios.gyeongbukChapters).map(MapGeographyCatalog.calibrate)
 
     public static let allChapters: [ChapterDefinition] =
-        daeguExpandedChapters
+        (daeguExpandedChapters
         + busanAllChapters
         + ExpandedNationalScenarios.ulsanChapters
         + MetroScenarios.daejeonChapters
@@ -413,27 +413,27 @@ public enum NationalScenarios {
         + ProvinceScenarios.gyeonggiChapters
         + ProvinceScenarios.jejuChapters
         + ExpandedNationalScenarios.ulleungChapters
-        + MetroScenarios.seoulChapters
+        + MetroScenarios.seoulChapters).map(MapGeographyCatalog.calibrate)
 
     public static let provinces: [ProvinceGroup] = [
         ProvinceGroup(id: "daegu", name: "대구광역시", chapters: daeguExpandedChapters),
         ProvinceGroup(id: "busan", name: "부산광역시", chapters: busanAllChapters),
-        ProvinceGroup(id: "ulsan", name: "울산광역시", chapters: ExpandedNationalScenarios.ulsanChapters),
-        ProvinceGroup(id: "daejeon", name: "대전광역시", chapters: MetroScenarios.daejeonChapters),
-        ProvinceGroup(id: "gwangju", name: "광주광역시", chapters: MetroScenarios.gwangjuChapters),
-        ProvinceGroup(id: "incheon", name: "인천광역시", chapters: MetroScenarios.incheonChapters),
+        ProvinceGroup(id: "ulsan", name: "울산광역시", chapters: ExpandedNationalScenarios.ulsanChapters.map(MapGeographyCatalog.calibrate)),
+        ProvinceGroup(id: "daejeon", name: "대전광역시", chapters: MetroScenarios.daejeonChapters.map(MapGeographyCatalog.calibrate)),
+        ProvinceGroup(id: "gwangju", name: "광주광역시", chapters: MetroScenarios.gwangjuChapters.map(MapGeographyCatalog.calibrate)),
+        ProvinceGroup(id: "incheon", name: "인천광역시", chapters: MetroScenarios.incheonChapters.map(MapGeographyCatalog.calibrate)),
         ProvinceGroup(id: "gyeongbuk", name: "경상북도", chapters: gyeongbukAllChapters),
-        ProvinceGroup(id: "gyeongnam", name: "경상남도", chapters: ProvinceScenarios.gyeongnamChapters),
-        ProvinceGroup(id: "jeonbuk", name: "전북특별자치도", chapters: ProvinceScenarios.jeonbukChapters),
-        ProvinceGroup(id: "jeonnam", name: "전라남도", chapters: ProvinceScenarios.jeonnamChapters),
-        ProvinceGroup(id: "sejong", name: "세종특별자치시", chapters: ExpandedNationalScenarios.sejongChapters),
-        ProvinceGroup(id: "chungbuk", name: "충청북도", chapters: ProvinceScenarios.chungbukChapters),
-        ProvinceGroup(id: "chungnam", name: "충청남도", chapters: ProvinceScenarios.chungnamChapters),
-        ProvinceGroup(id: "gangwon", name: "강원특별자치도", chapters: ProvinceScenarios.gangwonChapters),
-        ProvinceGroup(id: "gyeonggi", name: "경기도", chapters: ProvinceScenarios.gyeonggiChapters),
-        ProvinceGroup(id: "jeju", name: "제주특별자치도", chapters: ProvinceScenarios.jejuChapters),
-        ProvinceGroup(id: "ulleungdo", name: "울릉도·독도", chapters: ExpandedNationalScenarios.ulleungChapters),
-        ProvinceGroup(id: "seoul", name: "서울특별시", chapters: MetroScenarios.seoulChapters)
+        ProvinceGroup(id: "gyeongnam", name: "경상남도", chapters: ProvinceScenarios.gyeongnamChapters.map(MapGeographyCatalog.calibrate)),
+        ProvinceGroup(id: "jeonbuk", name: "전북특별자치도", chapters: ProvinceScenarios.jeonbukChapters.map(MapGeographyCatalog.calibrate)),
+        ProvinceGroup(id: "jeonnam", name: "전라남도", chapters: ProvinceScenarios.jeonnamChapters.map(MapGeographyCatalog.calibrate)),
+        ProvinceGroup(id: "sejong", name: "세종특별자치시", chapters: ExpandedNationalScenarios.sejongChapters.map(MapGeographyCatalog.calibrate)),
+        ProvinceGroup(id: "chungbuk", name: "충청북도", chapters: ProvinceScenarios.chungbukChapters.map(MapGeographyCatalog.calibrate)),
+        ProvinceGroup(id: "chungnam", name: "충청남도", chapters: ProvinceScenarios.chungnamChapters.map(MapGeographyCatalog.calibrate)),
+        ProvinceGroup(id: "gangwon", name: "강원특별자치도", chapters: ProvinceScenarios.gangwonChapters.map(MapGeographyCatalog.calibrate)),
+        ProvinceGroup(id: "gyeonggi", name: "경기도", chapters: ProvinceScenarios.gyeonggiChapters.map(MapGeographyCatalog.calibrate)),
+        ProvinceGroup(id: "jeju", name: "제주특별자치도", chapters: ProvinceScenarios.jejuChapters.map(MapGeographyCatalog.calibrate)),
+        ProvinceGroup(id: "ulleungdo", name: "울릉도·독도", chapters: ExpandedNationalScenarios.ulleungChapters.map(MapGeographyCatalog.calibrate)),
+        ProvinceGroup(id: "seoul", name: "서울특별시", chapters: MetroScenarios.seoulChapters.map(MapGeographyCatalog.calibrate))
     ]
 
     public static func chapter(id: String) -> ChapterDefinition {

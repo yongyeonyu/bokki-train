@@ -168,7 +168,7 @@ final class GameViewModel: ObservableObject {
 
         wireSceneCallbacks()
         audio.setVolumes(music: progressSnapshot.musicVolume, sfx: progressSnapshot.sfxVolume)
-        audio.startBGM(rain: false, state: .calm)
+        audio.startTitleBGM()
     }
 
     private func wireSceneCallbacks() {
@@ -293,7 +293,7 @@ final class GameViewModel: ObservableObject {
         self.ftueStep = (mode == .campaign && !progressSnapshot.hasCompletedFTUE) ? 0 : nil
         self.route = .match
         scene.configure(with: newEngine)
-        audio.startMatchAudio(biome: chapter.biome, timeOfDay: chapter.timeOfDay, state: mode == .treasureRaid ? .chase : .calm)
+        audio.startMatchAudio(for: chapter, state: mode == .treasureRaid ? .chase : .calm)
         refreshHUDFromEngine()
 
         if !skipIntro && !chapter.openingCutscene(role: role).isEmpty {
@@ -310,7 +310,7 @@ final class GameViewModel: ObservableObject {
         isMatchPaused = false
         ftueStep = nil
         audio.setSlowMoHeartbeat(false)
-        audio.startBGM(rain: false, state: .calm)
+        audio.startTitleBGM()
         route = .home
     }
 
@@ -498,9 +498,13 @@ final class GameViewModel: ObservableObject {
                 scene.spawnFloatingPop(text: headline, subtext: detail, colorHex: hex, at: pt, scale: 1.25)
             case .uTurnExecuted(let unitId, let role, let isMetro, let pt, let rem):
                 scene.triggerUTurnVFX(unitId: unitId, isMetro: isMetro, isPolice: role == .police, normPoint: pt, remainingTickets: rem)
-                audio.play(isMetro ? .uiConfirm : .nearMissWhoosh, volumeScale: 0.95, haptic: .heavy)
+                if isMetro {
+                    audio.playMetroDepart(volumeScale: 0.90, haptic: .medium)
+                } else {
+                    audio.playTireScreech(volumeScale: 0.95, haptic: .heavy)
+                }
             case .metroUTurnQueued(_, _):
-                audio.play(.uiConfirm, volumeScale: 0.75, haptic: .medium)
+                audio.playMetroDepart(volumeScale: 0.72, haptic: .medium)
             case .cityEventStarted(let kind, _):
                 activeCityEvent = engine.activeCityEvent
                 scene.triggerCityEventBannerFX(kind: kind)
@@ -520,7 +524,7 @@ final class GameViewModel: ObservableObject {
                 let isPolice = engine.unit(id: unitId)?.role == .police
                 scene.triggerSprintBurst(unitId: unitId, isPolice: isPolice)
                 scene.triggerSpeedLines(colorHex: isPolice ? "#38BDF8" : "#FACC15", duration: 0.60)
-                audio.playOrderWhoosh(volumeScale: 1.0, haptic: .heavy)
+                audio.playEngineSurge(volumeScale: 0.95, haptic: .heavy)
             case .fieldItemSpawned:
                 audio.play(.radarWarm, volumeScale: 0.45)
             case .fieldItemPickedUp(let role, let item, let nodeId):
@@ -539,6 +543,7 @@ final class GameViewModel: ObservableObject {
                 scene.triggerHotPursuitFlash(normPoint: engine.unitPosition(engine.thiefUnit))
                 scene.triggerSpeedLines(colorHex: "#EF4444", duration: 0.90)
                 audio.play(.sirenPulse, volumeScale: 1.0, haptic: .heavy)
+                audio.playTireScreech(volumeScale: 0.72)
                 audio.setBGMState(.climax)
             case .hotPursuitEnded(let escaped):
                 if escaped {
@@ -754,7 +759,13 @@ final class GameViewModel: ObservableObject {
     func setSelectedTransport(_ mode: TransportMode) {
         selectedTransport = mode
         if ftueStep == 1 { ftueStep = 2 }
-        audio.play(.uiTap, volumeScale: 0.65)
+        if mode == .metro {
+            audio.playMetroDepart(volumeScale: 0.58, haptic: .light)
+        } else if mode.isRoadVehicle {
+            audio.playEngineSurge(volumeScale: 0.55, haptic: .light)
+        } else {
+            audio.play(.uiTap, volumeScale: 0.65)
+        }
         refreshHUDFromEngine()
     }
 
@@ -1642,6 +1653,49 @@ final class GameViewModel: ObservableObject {
             replayShowTruth = true
             route = .replay
             updateReplayFrame()
+        case "v21_daegu_25d":
+            persistence.setFullGameUnlocked(true); progressSnapshot = persistence.progress
+            launchEngine(chapter: DaeguScenarios.ch01Junggu, role: .police, mode: .campaign, skipIntro: true)
+            ftueStep = nil
+            if let eng = engine {
+                eng.orderUnit(unitId: 0, to: 1, transport: .car)
+                eng.orderUnit(unitId: eng.thiefUnit.id, to: 9, transport: .taxi)
+                eng.bookTaxi(to: 12)
+                for _ in 0..<32 { eng.step(rawDelta: 0.1) }
+            }
+            refreshHUDFromEngine()
+        case "v21_suseong_25d":
+            persistence.setFullGameUnlocked(true); progressSnapshot = persistence.progress
+            launchEngine(chapter: DaeguScenarios.ch03Suseong, role: .thief, mode: .campaign, skipIntro: true)
+            ftueStep = nil
+            selectedTransport = .allyCar
+            if let eng = engine {
+                eng.orderUnit(unitId: 0, to: 1, transport: .moto)
+                eng.orderUnit(unitId: eng.thiefUnit.id, to: 8, transport: .allyCar)
+                for _ in 0..<30 { eng.step(rawDelta: 0.1) }
+            }
+            refreshHUDFromEngine()
+        case "v21_seoul_25d":
+            persistence.setFullGameUnlocked(true); progressSnapshot = persistence.progress
+            launchEngine(chapter: NationalScenarios.chapter(id: "seoul_finale"), role: .police, mode: .campaign, skipIntro: true)
+            ftueStep = nil
+            if let eng = engine {
+                eng.orderUnit(unitId: 0, to: 7, transport: .car)
+                eng.orderUnit(unitId: 1, to: 9, transport: .moto)
+                eng.orderUnit(unitId: eng.thiefUnit.id, to: 8, transport: .taxi)
+                for _ in 0..<38 { eng.step(rawDelta: 0.1) }
+            }
+            refreshHUDFromEngine()
+        case "v21_incheon_25d":
+            persistence.setFullGameUnlocked(true); progressSnapshot = persistence.progress
+            launchEngine(chapter: NationalScenarios.chapter(id: "incheon_finale"), role: .police, mode: .campaign, skipIntro: true)
+            ftueStep = nil
+            if let eng = engine {
+                eng.orderUnit(unitId: 0, to: 7, transport: .car)
+                eng.orderUnit(unitId: eng.thiefUnit.id, to: 1, transport: .taxi)
+                for _ in 0..<34 { eng.step(rawDelta: 0.1) }
+            }
+            refreshHUDFromEngine()
         default: break
         }
         #endif

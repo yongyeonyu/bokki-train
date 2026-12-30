@@ -726,6 +726,20 @@ public struct MapNode: Codable, Sendable, Equatable, Identifiable, Hashable {
     }
 }
 
+public struct EdgeSplineSample: Sendable, Equatable {
+    public let point: NormPoint
+    public let tangentX: Double
+    public let tangentY: Double
+    public let isBridgeOrOverwater: Bool
+
+    public init(point: NormPoint, tangentX: Double, tangentY: Double, isBridgeOrOverwater: Bool = false) {
+        self.point = point
+        self.tangentX = tangentX
+        self.tangentY = tangentY
+        self.isBridgeOrOverwater = isBridgeOrOverwater
+    }
+}
+
 public struct MapEdge: Codable, Sendable, Equatable, Identifiable, Hashable {
     public let id: Int
     public let from: Int
@@ -735,6 +749,10 @@ public struct MapEdge: Codable, Sendable, Equatable, Identifiable, Hashable {
     public let baseSeconds: Double
     public let hasCCTV: Bool
     public let label: String?
+    /// Intermediate normalized `(0...1, 0...1)` points aligning the road/bridge/rail spline to the 2.5D map plate.
+    public let waypoints: [NormPoint]
+    /// True when this edge routes over a painted river/sea bridge deck.
+    public let isBridgeOrOverwater: Bool
 
     public init(
         id: Int,
@@ -743,7 +761,9 @@ public struct MapEdge: Codable, Sendable, Equatable, Identifiable, Hashable {
         roadKind: RoadKind,
         baseSeconds: Double,
         hasCCTV: Bool = false,
-        label: String? = nil
+        label: String? = nil,
+        waypoints: [NormPoint] = [],
+        isBridgeOrOverwater: Bool = false
     ) {
         self.id = id
         self.from = from
@@ -752,6 +772,25 @@ public struct MapEdge: Codable, Sendable, Equatable, Identifiable, Hashable {
         self.baseSeconds = baseSeconds
         self.hasCCTV = hasCCTV
         self.label = label
+        self.waypoints = waypoints
+        self.isBridgeOrOverwater = isBridgeOrOverwater
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id, from, to, roadKind, baseSeconds, hasCCTV, label, waypoints, isBridgeOrOverwater
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.id = try c.decode(Int.self, forKey: .id)
+        self.from = try c.decode(Int.self, forKey: .from)
+        self.to = try c.decode(Int.self, forKey: .to)
+        self.roadKind = try c.decode(RoadKind.self, forKey: .roadKind)
+        self.baseSeconds = try c.decode(Double.self, forKey: .baseSeconds)
+        self.hasCCTV = try c.decodeIfPresent(Bool.self, forKey: .hasCCTV) ?? false
+        self.label = try c.decodeIfPresent(String.self, forKey: .label)
+        self.waypoints = try c.decodeIfPresent([NormPoint].self, forKey: .waypoints) ?? []
+        self.isBridgeOrOverwater = try c.decodeIfPresent(Bool.self, forKey: .isBridgeOrOverwater) ?? false
     }
 
     public func connects(_ a: Int, _ b: Int) -> Bool {
@@ -1377,6 +1416,167 @@ public struct ChapterDefinition: Codable, Sendable, Equatable, Identifiable {
     public func adjacentEdges(from nodeId: Int) -> [MapEdge] {
         edges.filter { $0.from == nodeId || $0.to == nodeId }
     }
+
+    // MARK: - 2.5D Curved Edge Splines (Catmull-Rom, Arc-Length Parameterized)
+
+    /// Returns ordered normalized control points `[from, ...waypoints, to]`.
+    public func controlPoints(for edge: MapEdge, fromNodeId: Int, toNodeId: Int) -> [NormPoint] {
+        guard let a = node(id: fromNodeId), let b = node(id: toNodeId) else { return [] }
+        let pStart = NormPoint(x: a.x, y: a.y)
+        let pEnd = NormPoint(x: b.x, y: b.y)
+        if edge.waypoints.isEmpty {
+            return [pStart, pEnd]
+        }
+        let orderedWaypoints: [NormPoint] = (edge.from == fromNodeId && edge.to == toNodeId)
+            ? edge.waypoints
+            : Array(edge.waypoints.reversed())
+        return [pStart] + orderedWaypoints + [pEnd]
+    }
+
+    /// Evaluates a smooth, overshoot-free cubic Hermite spline polyline (clamped chord-length tangents)
+    /// through an edge's control points so roads and bridges hug painted corridors with zero S-loops.
+    public func edgePolyline(for edge: MapEdge, fromNodeId: Int, toNodeId: Int, subdivisionsPerSpan: Int = 14) -> [NormPoint] {
+        let ctrl = controlPoints(for: edge, fromNodeId: fromNodeId, toNodeId: toNodeId)
+        guard ctrl.count >= 2 else { return ctrl }
+        if ctrl.count == 2 {
+            return ctrl
+        }
+        let n = ctrl.count
+        var segLen = [Double](repeating: 0.0, count: n - 1)
+        for i in 0..<(n - 1) {
+            segLen[i] = max(hypot(ctrl[i + 1].x - ctrl[i].x, ctrl[i + 1].y - ctrl[i].y), 0.0001)
+        }
+        // Compute clamped Hermite tangents per control point (prevents overshoot when span lengths differ sharply).
+        var tangents = [NormPoint](repeating: NormPoint(x: 0, y: 0), count: n)
+        for i in 0..<n {
+            if i == 0 {
+                tangents[i] = NormPoint(
+                    x: (ctrl[1].x - ctrl[0].x) * 0.85,
+                    y: (ctrl[1].y - ctrl[0].y) * 0.85
+                )
+            } else if i == n - 1 {
+                tangents[i] = NormPoint(
+                    x: (ctrl[n - 1].x - ctrl[n - 2].x) * 0.85,
+                    y: (ctrl[n - 1].y - ctrl[n - 2].y) * 0.85
+                )
+            } else {
+                let dPrev = segLen[i - 1]
+                let dNext = segLen[i]
+                let vx = (ctrl[i + 1].x - ctrl[i - 1].x)
+                let vy = (ctrl[i + 1].y - ctrl[i - 1].y)
+                let vLen = max(hypot(vx, vy), 0.0001)
+                // Unit bisector direction scaled gently by shortest adjacent span (max 0.85x span length)
+                let targetScale = min(dPrev, dNext) * 0.72
+                tangents[i] = NormPoint(x: (vx / vLen) * targetScale, y: (vy / vLen) * targetScale)
+            }
+        }
+        let steps = max(4, subdivisionsPerSpan)
+        var out: [NormPoint] = []
+        out.reserveCapacity((n - 1) * steps + 1)
+        for i in 0..<(n - 1) {
+            let p0 = ctrl[i]
+            let p1 = ctrl[i + 1]
+            // Clamp per-span tangent magnitude to the span's own length to guarantee monotonicity & zero loops.
+            let spanMax = segLen[i] * 0.90
+            let m0Raw = hypot(tangents[i].x, tangents[i].y)
+            let m1Raw = hypot(tangents[i + 1].x, tangents[i + 1].y)
+            let m0Scale = m0Raw > spanMax ? (spanMax / m0Raw) : 1.0
+            let m1Scale = m1Raw > spanMax ? (spanMax / m1Raw) : 1.0
+            let m0x = tangents[i].x * m0Scale, m0y = tangents[i].y * m0Scale
+            let m1x = tangents[i + 1].x * m1Scale, m1y = tangents[i + 1].y * m1Scale
+
+            let count = (i == n - 2) ? steps : (steps - 1)
+            for s in 0...count {
+                let t = Double(s) / Double(steps)
+                let t2 = t * t
+                let t3 = t2 * t
+                let h00 = 2.0 * t3 - 3.0 * t2 + 1.0
+                let h10 = t3 - 2.0 * t2 + t
+                let h01 = -2.0 * t3 + 3.0 * t2
+                let h11 = t3 - t2
+                let x = h00 * p0.x + h10 * m0x + h01 * p1.x + h11 * m1x
+                let y = h00 * p0.y + h10 * m0y + h01 * p1.y + h11 * m1y
+                out.append(NormPoint(
+                    x: max(0.02, min(0.98, x)),
+                    y: max(0.02, min(0.98, y))
+                ))
+            }
+        }
+        return out
+    }
+
+    /// Samples position + unit tangent along an edge's curved spline at arc-length fraction `progress` (`0...1`).
+    public func sampleEdge(edge: MapEdge, fromNodeId: Int, toNodeId: Int, progress: Double) -> EdgeSplineSample {
+        let poly = edgePolyline(for: edge, fromNodeId: fromNodeId, toNodeId: toNodeId, subdivisionsPerSpan: 12)
+        return Self.samplePolyline(poly, progress: progress, isBridge: edge.isBridgeOrOverwater)
+    }
+
+    /// Samples position + unit tangent between any two node IDs (prefers matching edge spline if connected).
+    public func sampleNodePair(fromNodeId: Int, toNodeId: Int, roadKind: RoadKind = .road, progress: Double) -> EdgeSplineSample {
+        if let e = edges.first(where: { $0.connects(fromNodeId, toNodeId) && $0.roadKind == roadKind })
+            ?? edge(between: fromNodeId, and: toNodeId) {
+            return sampleEdge(edge: e, fromNodeId: fromNodeId, toNodeId: toNodeId, progress: progress)
+        }
+        guard let a = node(id: fromNodeId), let b = node(id: toNodeId) else {
+            return EdgeSplineSample(point: NormPoint(x: 0.5, y: 0.5), tangentX: 1.0, tangentY: 0.0, isBridgeOrOverwater: false)
+        }
+        let dx = b.x - a.x
+        let dy = b.y - a.y
+        let len = max(hypot(dx, dy), 0.0001)
+        let t = max(0.0, min(1.0, progress))
+        return EdgeSplineSample(
+            point: NormPoint(x: a.x + dx * t, y: a.y + dy * t),
+            tangentX: dx / len,
+            tangentY: dy / len,
+            isBridgeOrOverwater: false
+        )
+    }
+
+    /// Approximate arc length of an edge spline in normalized map coordinates.
+    public func edgeArcLength(edge: MapEdge) -> Double {
+        let poly = edgePolyline(for: edge, fromNodeId: edge.from, toNodeId: edge.to, subdivisionsPerSpan: 10)
+        guard poly.count >= 2 else { return 0.0001 }
+        var total = 0.0
+        for i in 0..<(poly.count - 1) {
+            total += hypot(poly[i + 1].x - poly[i].x, poly[i + 1].y - poly[i].y)
+        }
+        return max(total, 0.0001)
+    }
+
+    public static func samplePolyline(_ poly: [NormPoint], progress: Double, isBridge: Bool = false) -> EdgeSplineSample {
+        guard poly.count >= 2 else {
+            let p = poly.first ?? NormPoint(x: 0.5, y: 0.5)
+            return EdgeSplineSample(point: p, tangentX: 1.0, tangentY: 0.0, isBridgeOrOverwater: isBridge)
+        }
+        var cum: [Double] = [0.0]
+        cum.reserveCapacity(poly.count)
+        for i in 0..<(poly.count - 1) {
+            let d = hypot(poly[i + 1].x - poly[i].x, poly[i + 1].y - poly[i].y)
+            cum.append(cum[i] + d)
+        }
+        let total = cum[cum.count - 1]
+        guard total > 0.0001 else {
+            return EdgeSplineSample(point: poly[0], tangentX: 1.0, tangentY: 0.0, isBridgeOrOverwater: isBridge)
+        }
+        let targetDist = max(0.0, min(1.0, progress)) * total
+        var segIdx = 0
+        while segIdx < poly.count - 2 && cum[segIdx + 1] < targetDist {
+            segIdx += 1
+        }
+        let segLen = max(cum[segIdx + 1] - cum[segIdx], 0.0001)
+        let localT = max(0.0, min(1.0, (targetDist - cum[segIdx]) / segLen))
+        let a = poly[segIdx]
+        let b = poly[segIdx + 1]
+        let dx = b.x - a.x
+        let dy = b.y - a.y
+        let rawLen = max(hypot(dx, dy), 0.0001)
+        return EdgeSplineSample(
+            point: NormPoint(x: a.x + dx * localT, y: a.y + dy * localT),
+            tangentX: dx / rawLen,
+            tangentY: dy / rawLen,
+            isBridgeOrOverwater: isBridge
+        )
+    }
 }
 
 // MARK: - Live Simulation State Types
@@ -1619,7 +1819,7 @@ public struct HighlightEvent: Codable, Sendable, Equatable, Identifiable {
     }
 }
 
-public struct NormPoint: Codable, Sendable, Equatable {
+public struct NormPoint: Codable, Sendable, Equatable, Hashable {
     public let x: Double
     public let y: Double
 

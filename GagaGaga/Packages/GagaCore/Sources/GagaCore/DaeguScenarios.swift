@@ -127,7 +127,7 @@ public enum DaeguScenarios {
         ch04Bukgu,
         ch05Dalseo,
         ch06Finale
-    ]
+    ].map(MapGeographyCatalog.calibrate)
 
     public static func chapter(id: String) -> ChapterDefinition {
         allChapters.first(where: { $0.id == id }) ?? ch01Junggu
@@ -181,7 +181,7 @@ public enum DaeguScenarios {
         ]
 
         let relic = allRelics[0]
-        return ChapterDefinition(
+        return MapGeographyCatalog.calibrate(ChapterDefinition(
             id: "ch01_junggu",
             index: 0,
             code: "EP.01-1",
@@ -192,7 +192,7 @@ public enum DaeguScenarios {
             gimmickSummary: "초반 3분 전 지연 영상 제보가 울립니다. 잔상이 아닌 '다음 길목'을 짚으세요.",
             timeOfDay: .dawn,
             mapBaseAsset: "map_ch01_junggu_base",
-            mapGlowAsset: "map_ch01_junggu_glow",
+            mapGlowAsset: "",
             regionPackId: "ch01_junggu",
             biome: .metroDowntown,
             biomeTag: "metroDowntown",
@@ -276,7 +276,7 @@ public enum DaeguScenarios {
                 CutsceneBeat(id: "c1ck1", speaker: .narrator, text: "형 태식이 보낸 철제 상자. 파란 끈을 왼쪽으로 두 번 감은 매듭 — '한 대리 퇴직금 정산 건'.", mood: .twist),
                 CutsceneBeat(id: "c1ck2", speaker: .okbun, text: "가게 금고에 있던 구형 카메라 전원이 나갔다. 비뚤어진 토끼 귀 스티커 아래 붉은 불이 마지막으로 깜빡였다.", mood: .tense)
             ]
-        )
+        ))
     }()
 
     // CH.02 동구 · 두 개의 운송장
@@ -317,7 +317,7 @@ public enum DaeguScenarios {
             MapEdge(id: 18, from: 1, to: 6, roadKind: .metro,    baseSeconds: 7.0, hasCCTV: true)
         ]
         let relic = allRelics[1]
-        return ChapterDefinition(
+        return MapGeographyCatalog.calibrate(ChapterDefinition(
             id: "ch02_donggu",
             index: 1,
             code: "EP.01-2",
@@ -326,9 +326,9 @@ public enum DaeguScenarios {
             subtitle: "17번 시장 화물과 71번 열차 수하물, 진짜는 한 장뿐이다",
             gimmick: .dualWaybill,
             gimmickSummary: "17번·71번 이중 운송장이 동시에 뜹니다. 이동 속도와 승차 대조로 진짜를 가려내세요.",
-            timeOfDay: .day,
+            timeOfDay: .nightRain,
             mapBaseAsset: "map_ch02_donggu_base",
-            mapGlowAsset: "map_ch02_donggu_glow",
+            mapGlowAsset: "",
             regionPackId: "ch02_donggu",
             biome: .industrialHighway,
             biomeTag: "industrialHighway",
@@ -396,7 +396,7 @@ public enum DaeguScenarios {
             cookieCutscene: [
                 CutsceneBeat(id: "c2ck1", speaker: .okbun, text: "차 온다, 얼른 먹어. 방금 누가 닭똥집 봉투에 젖은 음표 스티커를 붙여 두고 갔더라.", mood: .twist)
             ]
-        )
+        ))
     }()
 
     // CH.03 수성구 · 분수가 멎는 순간
@@ -439,7 +439,7 @@ public enum DaeguScenarios {
             MapEdge(id: 20, from: 1, to: 7, roadKind: .arterial, baseSeconds: 8.0, hasCCTV: true, label: "들안길 서측")
         ]
         let relic = allRelics[2]
-        return ChapterDefinition(
+        return MapGeographyCatalog.calibrate(ChapterDefinition(
             id: "ch03_suseong",
             index: 2,
             code: "EP.01-3",
@@ -450,7 +450,7 @@ public enum DaeguScenarios {
             gimmickSummary: "중반 분수 공연이 끝나면 탈출구가 수성못 북문→남문으로 즉시 전환됩니다.",
             timeOfDay: .nightRain,
             mapBaseAsset: "map_ch03_suseong_base",
-            mapGlowAsset: "map_ch03_suseong_glow",
+            mapGlowAsset: "",
             regionPackId: "ch03_suseong",
             biome: .harborCoast,
             biomeTag: "harborCoast",
@@ -516,7 +516,7 @@ public enum DaeguScenarios {
             cookieCutscene: [
                 CutsceneBeat(id: "c3ck1", speaker: .narrator, text: "비 젖은 영수증 뒷면 — 칠성시장 관제 요원 교대 시각 '02:25'에 붉은 동그라미.", mood: .twist)
             ]
-        )
+        ))
     }()
 
     // CH.04 북구 · 칠성시장의 눈
@@ -559,7 +559,7 @@ public enum DaeguScenarios {
             MapEdge(id: 20, from: 7, to: 4, roadKind: .road,     baseSeconds: 6.5, hasCCTV: true, label: "북구 관제대로")
         ]
         let relic = allRelics[3]
-        return ChapterDefinition(
+        return MapGeographyCatalog.calibrate(ChapterDefinition(
             id: "ch04_bukgu",
             index: 3,
             code: "EP.01-4",
@@ -570,7 +570,7 @@ public enum DaeguScenarios {
             gimmickSummary: "관제 CCTV가 주기적으로 도로 위 이동 흔적을 스캔합니다. 변장과 지하철로 회피하세요.",
             timeOfDay: .nightRain,
             mapBaseAsset: "map_ch04_bukgu_base",
-            mapGlowAsset: "map_ch04_bukgu_glow",
+            mapGlowAsset: "",
             regionPackId: "ch04_bukgu",
             biome: .historicMarket,
             biomeTag: "historicMarket",
@@ -637,7 +637,7 @@ public enum DaeguScenarios {
             cookieCutscene: [
                 CutsceneBeat(id: "c4ck1", speaker: .culprit, text: "기침 소리 하나까지 짚어 냈네. 판이 재미있어지겠다, 한태수.", mood: .twist)
             ]
-        )
+        ))
     }()
 
     // CH.05 달서·달성 · 축제의 마지막 곡
@@ -677,7 +677,7 @@ public enum DaeguScenarios {
             MapEdge(id: 17, from: 5, to: 7, roadKind: .road,     baseSeconds: 9.5, hasCCTV: false)
         ]
         let relic = allRelics[4]
-        return ChapterDefinition(
+        return MapGeographyCatalog.calibrate(ChapterDefinition(
             id: "ch05_dalseo",
             index: 4,
             code: "EP.01-6",
@@ -688,7 +688,7 @@ public enum DaeguScenarios {
             gimmickSummary: "축제 종료 후 간선도로가 정체되고 빈 차량 미끼 신호가 발생합니다. 지하철·자전거를 활용하세요.",
             timeOfDay: .nightRain,
             mapBaseAsset: "map_ch05_dalseo_base",
-            mapGlowAsset: "map_ch05_dalseo_glow",
+            mapGlowAsset: "",
             regionPackId: "ch05_dalseo",
             biome: .industrialHighway,
             biomeTag: "industrialHighway",
@@ -753,7 +753,7 @@ public enum DaeguScenarios {
             cookieCutscene: [
                 CutsceneBeat(id: "c5ck1", speaker: .narrator, text: "사건 수첩 아홉 장의 귀퉁이를 겹치니 은색 새가 완성됐다. 문방구 반쪽 열쇠고리와 똑같았다.", mood: .twist)
             ]
-        )
+        ))
     }()
 
     // CH.06 대구 전역 · 아홉 장의 제보 (16 nodes!)
@@ -806,7 +806,7 @@ public enum DaeguScenarios {
             MapEdge(id: 26, from: 3,  to: 5,  roadKind: .highway,  baseSeconds: 8.5, hasCCTV: false)
         ]
         let relic = allRelics[5]
-        return ChapterDefinition(
+        return MapGeographyCatalog.calibrate(ChapterDefinition(
             id: "ch06_finale",
             index: 5,
             code: "EP.01-FINAL",
@@ -817,7 +817,7 @@ public enum DaeguScenarios {
             gimmickSummary: "1호·2호 수송차 분산 합류! 윤해진의 지원과 함께 마지막 탈출로를 봉쇄하거나 돌파하세요.",
             timeOfDay: .nightRain,
             mapBaseAsset: "map_ch06_finale_base",
-            mapGlowAsset: "map_ch06_finale_glow",
+            mapGlowAsset: "",
             regionPackId: "ch06_finale",
             biome: .metroDowntown,
             biomeTag: "metroDowntown",
@@ -885,6 +885,6 @@ public enum DaeguScenarios {
                 CutsceneBeat(id: "c6ck1", speaker: .okbun, text: "파란 끈 두 번 감은 철제 상자 또 들어왔다. 송장 끝 주소는… 부산 영도구.", mood: .twist),
                 CutsceneBeat(id: "c6ck2", speaker: .okbun, text: "차 온다. 이번엔 살아서 돌아와라, 둘 다.", mood: .tense)
             ]
-        )
+        ))
     }()
 }

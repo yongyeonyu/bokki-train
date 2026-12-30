@@ -75,24 +75,38 @@ final class DioramaMapScene: SKScene {
     // Dynamic node caches
     private var unitNodes: [Int: SKNode] = [:]
     private var unitCarNodes: [Int: SKNode] = [:]
+    private var unitCarSprites: [Int: SKSpriteNode] = [:]
     private var unitMotoNodes: [Int: SKNode] = [:]
+    private var unitMotoSprites: [Int: SKSpriteNode] = [:]
     private var unitAllyCarNodes: [Int: SKNode] = [:]
+    private var unitAllyCarSprites: [Int: SKSpriteNode] = [:]
     private var unitMetroHaloNodes: [Int: SKNode] = [:]
     private var unitPortraitGroups: [Int: SKNode] = [:]
-    private var unitLightbarRed: [Int: SKShapeNode] = [:]
-    private var unitLightbarBlue: [Int: SKShapeNode] = [:]
+    private var unitBadgeNodes: [Int: SKNode] = [:]
+    private var unitLightbarRed: [Int: SKSpriteNode] = [:]
+    private var unitLightbarBlue: [Int: SKSpriteNode] = [:]
     private var unitHeadlightCones: [Int: SKShapeNode] = [:]
     private var unitStealthRings: [Int: SKShapeNode] = [:]
     private var lastUnitHeadings: [Int: CGFloat] = [:]
+    private var smoothUnitHeadings: [Int: CGFloat] = [:]
     private var dispatchTaxiNode: SKNode?
+    private var dispatchTaxiSprite: SKSpriteNode?
+    private var brokerCarSprite: SKSpriteNode?
     private var sirenLeftNodes: [Int: SKSpriteNode] = [:]
     private var sirenRightNodes: [Int: SKSpriteNode] = [:]
     private var stunBubbles: [Int: SKLabelNode] = [:]
-    private var trafficDots: [(node: SKShapeNode, path: [TilePoint], phase: CGFloat, speed: CGFloat)] = []
+    private var trafficVehicles: [(root: SKNode, sprite: SKSpriteNode, headGlow: SKSpriteNode, tailGlow: SKSpriteNode, path: [NormPoint], phase: CGFloat, speed: CGFloat, reverse: Bool)] = []
     private var metroTrainRoot: SKNode?
     private var metroCarNodes: [SKNode] = []
+    private var metroCarSprites: [SKSpriteNode] = []
+    private var metroDoorGlows: [SKSpriteNode] = []
     private var metroCouplerNodes: [SKNode] = []
     private var metroHeadlightCone: SKShapeNode?
+    private var metroPantographSpark: SKSpriteNode?
+    private var metroRailPulseNodes: [SKShapeNode] = []
+    private var activeTransitKind: TransitKind = .subway
+    private var activeTransitLineHex: String = "#8B5CF6"
+    private var smoothCameraOffset: CGPoint = .zero
     private var brokerNode: SKNode?
     private var lastKnownThiefMarker: SKNode?
     private var instinctMarker: SKShapeNode?
@@ -533,8 +547,13 @@ final class DioramaMapScene: SKScene {
         if UIImage(named: chapter.mapBaseAsset) != nil {
             baseSprite.texture = SKTexture(image: UIImage(named: chapter.mapBaseAsset)!)
             baseSprite.isHidden = false
-            glowSprite.texture = UIImage(named: chapter.mapGlowAsset).map { SKTexture(image: $0) }
-            glowSprite.isHidden = (glowSprite.texture == nil)
+            if !chapter.mapGlowAsset.isEmpty, let glowImage = UIImage(named: chapter.mapGlowAsset) {
+                glowSprite.texture = SKTexture(image: glowImage)
+                glowSprite.isHidden = false
+            } else {
+                glowSprite.texture = nil
+                glowSprite.isHidden = true
+            }
         } else {
             baseSprite.texture = nil
             baseSprite.isHidden = true
@@ -864,33 +883,28 @@ final class DioramaMapScene: SKScene {
         let imgAspect = texSize.width / max(texSize.height, 1)
         let viewAspect = viewW / viewH
 
+        // Fit the 2.5D diorama plate edge-to-edge with minimal crop (<= 1.08x) so EVERY landmark
+        // sits cleanly inside HUD safe areas and 1:1 image-space UV mapping holds on all iPads.
         let targetSize: CGSize
         if viewAspect > imgAspect {
             let w = viewW
             let h = w / imgAspect
-            targetSize = CGSize(width: w, height: min(h, viewH * 1.18))
+            targetSize = CGSize(width: w, height: min(h, viewH * 1.08))
         } else {
             let h = viewH
             let w = h * imgAspect
-            targetSize = CGSize(width: min(w, viewW * 1.18), height: h)
+            targetSize = CGSize(width: min(w, viewW * 1.08), height: h)
         }
 
-        let isReplay = (customReplaySnapshot != nil)
-        let padX: CGFloat = isReplay ? 32 : 34
-        let padTop: CGFloat = isReplay ? 42 : 58
-        let padBottom: CGFloat = isReplay ? 24 : 96
-        let availW = max(viewW - padX * 2, 100)
-        let availH = max(viewH - padTop - padBottom, 100)
-        let safeW = min(availW, targetSize.width)
-        let safeH = min(availH, targetSize.height)
+        let fullCenter = CGPoint(x: viewW * 0.5, y: viewH * 0.5)
+        // Crucial 1:1 image-space projection: mapRect EXACTLY matches baseSprite frame!
         mapRect = CGRect(
-            x: (viewW - safeW) * 0.5,
-            y: padBottom + (availH - safeH) * 0.5,
-            width: safeW,
-            height: safeH
+            x: fullCenter.x - targetSize.width * 0.5,
+            y: fullCenter.y - targetSize.height * 0.5,
+            width: targetSize.width,
+            height: targetSize.height
         )
 
-        let fullCenter = CGPoint(x: viewW * 0.5, y: viewH * 0.5)
         baseSprite.position = fullCenter
         baseSprite.size = targetSize
         glowSprite.position = fullCenter
@@ -898,7 +912,7 @@ final class DioramaMapScene: SKScene {
         daylightScreenNode.position = fullCenter
         daylightScreenNode.size = targetSize
         tintOverlay.position = fullCenter
-        tintOverlay.size = CGSize(width: viewW, height: viewH)
+        tintOverlay.size = CGSize(width: viewW * 1.2, height: viewH * 1.2)
     }
 
     private func scenePoint(normX: Double, normY: Double) -> CGPoint {
@@ -909,10 +923,26 @@ final class DioramaMapScene: SKScene {
     }
 
     private func fullScenePoint(normX: Double, normY: Double) -> CGPoint {
-        CGPoint(
-            x: CGFloat(normX) * size.width,
-            y: size.height - CGFloat(normY) * size.height
-        )
+        scenePoint(normX: normX, normY: normY)
+    }
+
+    private func buildSplineCGPath(points: [NormPoint]) -> CGMutablePath {
+        let p = CGMutablePath()
+        guard let first = points.first else { return p }
+        p.move(to: scenePoint(normX: first.x, normY: first.y))
+        for np in points.dropFirst() {
+            p.addLine(to: scenePoint(normX: np.x, normY: np.y))
+        }
+        return p
+    }
+
+    private func polylineLength(scenePoints pts: [CGPoint]) -> CGFloat {
+        guard pts.count >= 2 else { return 0 }
+        var total: CGFloat = 0
+        for i in 0..<(pts.count - 1) {
+            total += hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y)
+        }
+        return total
     }
 
     // MARK: - NationalTileKit 2.5D Layer Rendering
@@ -922,8 +952,66 @@ final class DioramaMapScene: SKScene {
         tileRoadLayer.removeAllChildren()
         trafficLayer.removeAllChildren()
         tileBuildingLayer.removeAllChildren()
-        trafficDots.removeAll()
+        for tv in trafficVehicles { tv.root.removeFromParent() }
+        trafficVehicles.removeAll()
         waterShaders.removeAll()
+
+        let hasRasterBase = !baseSprite.isHidden
+        let tod = chapter.timeOfDay
+        let isDay = (tod == .day)
+        let viewW = max(size.width, 1)
+        let viewH = max(size.height, 1)
+
+        // When a bespoke 2.5D isometric diorama plate is present, NEVER stamp procedural pixel
+        // buildings or duplicate hero landmark labels on top of painted rivers/oceans/rooftops!
+        // Instead populate living 2.5D civilian vehicles gliding strictly along real road splines.
+        if hasRasterBase {
+            let splines = MapGeographyCatalog.ambientTrafficSplines(for: chapter.mapBaseAsset)
+            for (sIdx, spline) in splines.enumerated() where spline.count >= 2 {
+                let carsPerSpline = 2
+                for cIdx in 0..<carsPerSpline {
+                    let reverse = (cIdx % 2 == 1)
+                    let root = SKNode()
+                    let carSprite = SKSpriteNode()
+                    carSprite.size = Vehicle25DRenderer.Vehicle25DKind.civilianCar.sceneSize
+                    carSprite.alpha = isDay ? 0.92 : 0.86
+                    root.addChild(carSprite)
+
+                    let headGlow = SKSpriteNode(texture: Self.radialGlowTexture)
+                    headGlow.size = CGSize(width: 24, height: 14)
+                    headGlow.color = UIColor(red: 1.0, green: 0.94, blue: 0.72, alpha: 1.0)
+                    headGlow.colorBlendFactor = 1.0
+                    headGlow.blendMode = .add
+                    headGlow.alpha = isDay ? 0.08 : (tod == .dawn ? 0.42 : 0.78)
+                    headGlow.zPosition = -0.2
+                    root.addChild(headGlow)
+
+                    let tailGlow = SKSpriteNode(texture: Self.radialGlowTexture)
+                    tailGlow.size = CGSize(width: 16, height: 11)
+                    tailGlow.color = UIColor(red: 0.98, green: 0.22, blue: 0.24, alpha: 1.0)
+                    tailGlow.colorBlendFactor = 1.0
+                    tailGlow.blendMode = .add
+                    tailGlow.alpha = isDay ? 0.05 : (tod == .dawn ? 0.34 : 0.62)
+                    tailGlow.zPosition = -0.2
+                    root.addChild(tailGlow)
+
+                    trafficLayer.addChild(root)
+                    let phase = CGFloat((sIdx * 37 + cIdx * 51) % 100) / 100.0
+                    let speed = 0.048 + CGFloat((sIdx + cIdx) % 3) * 0.015
+                    trafficVehicles.append((
+                        root: root,
+                        sprite: carSprite,
+                        headGlow: headGlow,
+                        tailGlow: tailGlow,
+                        path: spline,
+                        phase: phase,
+                        speed: speed,
+                        reverse: reverse
+                    ))
+                }
+            }
+            return
+        }
 
         guard let pack = activeRegionPack,
               let streamer = activeStreamer,
@@ -931,288 +1019,127 @@ final class DioramaMapScene: SKScene {
               let nightAlbedoAtlas = Self.cachedAlbedoAtlas else { return }
 
         let emissiveAtlas = Self.cachedEmissiveAtlas
-        let hasRasterBase = !baseSprite.isHidden
-        let tod = chapter.timeOfDay
-        let isDay = (tod == .day)
-        // Use dedicated crisp sunlit Korean daylight tile atlas on .day!
         let albedoAtlas = (isDay ? Self.cachedDayAlbedoAtlas : nil) ?? nightAlbedoAtlas
-        let viewW = max(size.width, 1)
-        let viewH = max(size.height, 1)
 
-        // L1: For TileKit-native chapters, paint rich biome ground, water, parks & roads keyed to TimeOfDay!
-        if !hasRasterBase {
-            let bg = SKSpriteNode(color: groundColor(for: pack.biome, timeOfDay: tod), size: CGSize(width: viewW, height: viewH))
-            bg.position = CGPoint(x: viewW * 0.5, y: viewH * 0.5)
-            tilePolyLayer.addChild(bg)
+        // L1: For TileKit-native fallback chapters without raster plate, paint biome ground/water/parks
+        let bg = SKSpriteNode(color: groundColor(for: pack.biome, timeOfDay: tod), size: CGSize(width: viewW, height: viewH))
+        bg.position = CGPoint(x: viewW * 0.5, y: viewH * 0.5)
+        tilePolyLayer.addChild(bg)
 
-            // Fine subtle architectural grid backdrop
-            let gridPath = CGMutablePath()
-            for gx in stride(from: CGFloat(0), through: viewW, by: 56) {
-                gridPath.move(to: CGPoint(x: gx, y: 0))
-                gridPath.addLine(to: CGPoint(x: gx, y: viewH))
+        // Fine subtle architectural grid backdrop
+        let gridPath = CGMutablePath()
+        for gx in stride(from: CGFloat(0), through: viewW, by: 56) {
+            gridPath.move(to: CGPoint(x: gx, y: 0))
+            gridPath.addLine(to: CGPoint(x: gx, y: viewH))
+        }
+        for gy in stride(from: CGFloat(0), through: viewH, by: 56) {
+            gridPath.move(to: CGPoint(x: 0, y: gy))
+            gridPath.addLine(to: CGPoint(x: viewW, y: gy))
+        }
+        let grid = SKShapeNode(path: gridPath)
+        grid.strokeColor = isDay
+            ? UIColor(red: 0.22, green: 0.30, blue: 0.40, alpha: 0.07)
+            : UIColor.white.withAlphaComponent(0.035)
+        grid.lineWidth = 1
+        tilePolyLayer.addChild(grid)
+
+        // Water, Park & Plaza polygons
+        for poly in pack.polygons where poly.points.count >= 3 {
+            let path = CGMutablePath()
+            let first = fullScenePoint(normX: poly.points[0].x, normY: poly.points[0].y)
+            path.move(to: first)
+            for p in poly.points.dropFirst() {
+                path.addLine(to: fullScenePoint(normX: p.x, normY: p.y))
             }
-            for gy in stride(from: CGFloat(0), through: viewH, by: 56) {
-                gridPath.move(to: CGPoint(x: 0, y: gy))
-                gridPath.addLine(to: CGPoint(x: viewW, y: gy))
+            path.closeSubpath()
+            let shape = SKShapeNode(path: path)
+            switch poly.kind {
+            case .water, .sea:
+                let bounds = path.boundingBoxOfPath
+                if bounds.width > 12 && bounds.height > 12 {
+                    let crop = SKCropNode()
+                    let mask = SKShapeNode(path: path)
+                    mask.fillColor = .white
+                    mask.strokeColor = .clear
+                    crop.maskNode = mask
+
+                    let waterFallbackColor: UIColor = isDay
+                        ? uiColor(hex: poly.kind == .sea ? "#1F7ABD" : "#2E94D1")
+                        : (tod == .dawn ? uiColor(hex: "#1A476B") : uiColor(hex: pack.biome.waterTintHex))
+                    let waterSprite = SKSpriteNode(color: waterFallbackColor, size: bounds.size)
+                    waterSprite.position = CGPoint(x: bounds.midX, y: bounds.midY)
+                    let waterAspect = bounds.width / max(bounds.height, 1.0)
+                    waterSprite.shader = makeWaterShimmerShader(isSea: poly.kind == .sea, timeOfDay: tod, aspect: waterAspect)
+                    crop.addChild(waterSprite)
+                    tilePolyLayer.addChild(crop)
+                    if poly.kind == .sea {
+                        let foam = SKShapeNode(path: path)
+                        foam.fillColor = .clear
+                        foam.strokeColor = UIColor.white.withAlphaComponent(isDay ? 0.55 : 0.22)
+                        foam.lineWidth = 5.5
+                        tilePolyLayer.addChild(foam)
+                    }
+                    shape.fillColor = .clear
+                    shape.strokeColor = isDay
+                        ? uiColor(hex: "#7DD3FC").withAlphaComponent(0.75)
+                        : uiColor(hex: pack.biome.accentHex).withAlphaComponent(tod == .dawn ? 0.50 : 0.45)
+                    shape.lineWidth = poly.kind == .sea ? 2.4 : 2.0
+                    tilePolyLayer.addChild(shape)
+                }
+                continue
+            case .park:
+                shape.fillColor = isDay ? uiColor(hex: "#569968").withAlphaComponent(0.92) : UIColor(red: 0.10, green: 0.21, blue: 0.18, alpha: 0.88)
+                shape.strokeColor = isDay ? uiColor(hex: "#3E7A50").withAlphaComponent(0.65) : UIColor(red: 0.22, green: 0.36, blue: 0.26, alpha: 0.45)
+                shape.lineWidth = 1.4
+            case .tumuli:
+                shape.fillColor = isDay ? uiColor(hex: "#6BA862").withAlphaComponent(0.96) : UIColor(red: 0.16, green: 0.25, blue: 0.16, alpha: 0.96)
+                shape.strokeColor = isDay ? uiColor(hex: "#4C8244").withAlphaComponent(0.75) : UIColor(red: 0.42, green: 0.56, blue: 0.34, alpha: 0.6)
+                shape.lineWidth = 2.0
+            case .plaza:
+                shape.fillColor = isDay ? uiColor(hex: "#DDD6C4").withAlphaComponent(0.86) : UIColor(white: 0.16, alpha: 0.55)
+                shape.strokeColor = UIColor.white.withAlphaComponent(0.12)
+                shape.lineWidth = 1.0
             }
-            let grid = SKShapeNode(path: gridPath)
-            grid.strokeColor = isDay
-                ? UIColor(red: 0.22, green: 0.30, blue: 0.40, alpha: 0.07)
-                : UIColor.white.withAlphaComponent(0.035)
-            grid.lineWidth = 1
-            tilePolyLayer.addChild(grid)
-
-            // Water, Park & Plaza polygons
-            for poly in pack.polygons where poly.points.count >= 3 {
-                let path = CGMutablePath()
-                let first = fullScenePoint(normX: poly.points[0].x, normY: poly.points[0].y)
-                path.move(to: first)
-                for p in poly.points.dropFirst() {
-                    path.addLine(to: fullScenePoint(normX: p.x, normY: p.y))
-                }
-                path.closeSubpath()
-                let shape = SKShapeNode(path: path)
-                switch poly.kind {
-                case .water, .sea:
-                    let bounds = path.boundingBoxOfPath
-                    if bounds.width > 12 && bounds.height > 12 {
-                        let crop = SKCropNode()
-                        let mask = SKShapeNode(path: path)
-                        mask.fillColor = .white
-                        mask.strokeColor = .clear
-                        crop.maskNode = mask
-
-                        let waterFallbackColor: UIColor = isDay
-                            ? uiColor(hex: poly.kind == .sea ? "#1F7ABD" : "#2E94D1")
-                            : (tod == .dawn ? uiColor(hex: "#1A476B") : uiColor(hex: pack.biome.waterTintHex))
-                        let waterSprite = SKSpriteNode(color: waterFallbackColor, size: bounds.size)
-                        waterSprite.position = CGPoint(x: bounds.midX, y: bounds.midY)
-                        let waterAspect = bounds.width / max(bounds.height, 1.0)
-                        waterSprite.shader = makeWaterShimmerShader(isSea: poly.kind == .sea, timeOfDay: tod, aspect: waterAspect)
-                        crop.addChild(waterSprite)
-                        tilePolyLayer.addChild(crop)
-
-                        // Shoreline highlight edge (+ crisp coastal foam on sea)
-                        if poly.kind == .sea {
-                            let foam = SKShapeNode(path: path)
-                            foam.fillColor = .clear
-                            foam.strokeColor = UIColor.white.withAlphaComponent(isDay ? 0.55 : 0.22)
-                            foam.lineWidth = 5.5
-                            tilePolyLayer.addChild(foam)
-                        }
-                        shape.fillColor = .clear
-                        shape.strokeColor = isDay
-                            ? uiColor(hex: "#7DD3FC").withAlphaComponent(0.75)
-                            : uiColor(hex: pack.biome.accentHex).withAlphaComponent(tod == .dawn ? 0.50 : 0.45)
-                        shape.lineWidth = poly.kind == .sea ? 2.4 : 2.0
-                        tilePolyLayer.addChild(shape)
-                    } else {
-                        shape.fillColor = isDay ? uiColor(hex: "#2E94D1") : uiColor(hex: pack.biome.waterTintHex)
-                        shape.strokeColor = isDay ? uiColor(hex: "#7DD3FC").withAlphaComponent(0.6) : uiColor(hex: pack.biome.accentHex).withAlphaComponent(0.32)
-                        shape.lineWidth = 2.0
-                        tilePolyLayer.addChild(shape)
-                    }
-                    continue
-                case .park:
-                    switch tod {
-                    case .day:
-                        shape.fillColor = uiColor(hex: "#569968").withAlphaComponent(0.92)
-                        shape.strokeColor = uiColor(hex: "#3E7A50").withAlphaComponent(0.65)
-                    case .dawn:
-                        shape.fillColor = uiColor(hex: "#264A3B").withAlphaComponent(0.90)
-                        shape.strokeColor = uiColor(hex: "#456B57").withAlphaComponent(0.50)
-                    case .nightRain:
-                        shape.fillColor = pack.biome == .historicMarket
-                            ? UIColor(red: 0.14, green: 0.24, blue: 0.17, alpha: 0.92)
-                            : UIColor(red: 0.10, green: 0.21, blue: 0.18, alpha: 0.88)
-                        shape.strokeColor = UIColor(red: 0.22, green: 0.36, blue: 0.26, alpha: 0.45)
-                    }
-                    shape.lineWidth = 1.4
-                case .tumuli:
-                    switch tod {
-                    case .day:
-                        shape.fillColor = uiColor(hex: "#6BA862").withAlphaComponent(0.96)
-                        shape.strokeColor = uiColor(hex: "#4C8244").withAlphaComponent(0.75)
-                    case .dawn:
-                        shape.fillColor = uiColor(hex: "#325236").withAlphaComponent(0.95)
-                        shape.strokeColor = uiColor(hex: "#557D53").withAlphaComponent(0.62)
-                    case .nightRain:
-                        shape.fillColor = UIColor(red: 0.16, green: 0.25, blue: 0.16, alpha: 0.96)
-                        shape.strokeColor = UIColor(red: 0.42, green: 0.56, blue: 0.34, alpha: 0.6)
-                    }
-                    shape.lineWidth = 2.0
-                case .plaza:
-                    switch tod {
-                    case .day:
-                        shape.fillColor = uiColor(hex: "#DDD6C4").withAlphaComponent(0.86)
-                        shape.strokeColor = uiColor(hex: "#94A3B8").withAlphaComponent(0.35)
-                    case .dawn:
-                        shape.fillColor = uiColor(hex: "#334155").withAlphaComponent(0.62)
-                        shape.strokeColor = UIColor.white.withAlphaComponent(0.14)
-                    case .nightRain:
-                        shape.fillColor = UIColor(white: 0.16, alpha: 0.55)
-                        shape.strokeColor = UIColor.white.withAlphaComponent(0.10)
-                    }
-                    shape.lineWidth = 1.0
-                }
-                tilePolyLayer.addChild(shape)
-            }
-
-            // Ambient city block texture roads softened so playable streets stand out cleanly
-            tileRoadLayer.alpha = isDay ? 0.34 : 0.44
-            for road in pack.roads where road.points.count >= 2 {
-                let path = CGMutablePath()
-                path.move(to: fullScenePoint(normX: road.points[0].x, normY: road.points[0].y))
-                for p in road.points.dropFirst() {
-                    path.addLine(to: fullScenePoint(normX: p.x, normY: p.y))
-                }
-                let rNode = SKShapeNode(path: path)
-                rNode.lineCap = .round
-                switch road.kind {
-                case .highway:
-                    rNode.strokeColor = isDay ? uiColor(hex: "#526378").withAlphaComponent(0.88) : UIColor(red: 0.18, green: 0.26, blue: 0.38, alpha: 0.85)
-                    rNode.lineWidth = 14
-                    tileRoadLayer.addChild(rNode)
-                    let center = SKShapeNode(path: path)
-                    center.strokeColor = uiColor(hex: "#FACC15").withAlphaComponent(isDay ? 0.65 : 0.45)
-                    center.lineWidth = 1.4
-                    tileRoadLayer.addChild(center)
-                    continue
-                case .arterial:
-                    rNode.strokeColor = isDay ? uiColor(hex: "#7A8CA0").withAlphaComponent(0.82) : UIColor(red: 0.15, green: 0.21, blue: 0.31, alpha: 0.82)
-                    rNode.lineWidth = 9
-                case .rail:
-                    rNode.strokeColor = isDay ? uiColor(hex: "#5B4A8A").withAlphaComponent(0.55) : UIColor(red: 0.34, green: 0.28, blue: 0.46, alpha: 0.65)
-                    rNode.lineWidth = 4.5
-                case .road, .alley:
-                    rNode.strokeColor = isDay ? uiColor(hex: "#9AAABB").withAlphaComponent(0.75) : UIColor(red: 0.13, green: 0.17, blue: 0.25, alpha: 0.7)
-                    rNode.lineWidth = 5
-                }
-                tileRoadLayer.addChild(rNode)
-            }
+            tilePolyLayer.addChild(shape)
         }
 
-        // L2: Y-Sorted Chunk-Culled 2.5D Isometric Tiles!
-        let vp = TileViewport(minX: 0, minY: 0, maxX: 1, maxY: 1, zoom: Double(cameraZoom))
-        let instances = streamer.sortedInstances(in: vp)
-        let tileBaseAlpha: CGFloat = hasRasterBase ? 0.34 : 0.94
+        tileRoadLayer.alpha = isDay ? 0.34 : 0.44
+        for road in pack.roads where road.points.count >= 2 {
+            let path = CGMutablePath()
+            path.move(to: fullScenePoint(normX: road.points[0].x, normY: road.points[0].y))
+            for p in road.points.dropFirst() {
+                path.addLine(to: fullScenePoint(normX: p.x, normY: p.y))
+            }
+            let rNode = SKShapeNode(path: path)
+            rNode.lineCap = .round
+            rNode.strokeColor = isDay ? uiColor(hex: "#7A8CA0").withAlphaComponent(0.82) : UIColor(red: 0.15, green: 0.21, blue: 0.31, alpha: 0.82)
+            rNode.lineWidth = road.kind == .highway ? 14 : 6
+            tileRoadLayer.addChild(rNode)
+        }
 
-        for inst in instances {
+        let vp = TileViewport(minX: 0, minY: 0, maxX: 1, maxY: 1, zoom: Double(cameraZoom))
+        for inst in streamer.sortedInstances(in: vp) {
             guard let def = manifest.tile(key: inst.tileKey) else { continue }
             let uv = def.albedoRect.spriteKitRect(atlasWidth: manifest.atlasWidth, atlasHeight: manifest.atlasHeight)
-            let rect = CGRect(x: uv.u, y: uv.v, width: uv.width, height: uv.height)
-            let tex = SKTexture(rect: rect, in: albedoAtlas)
-            let px = CGFloat(hasRasterBase ? 40.0 : 58.0) * CGFloat(inst.scale)
-            // Directional cast shadow anchored under each building for crisp 2.5D depth
-            if !hasRasterBase {
-                let sOffX: CGFloat = isDay ? px * 0.14 : (tod == .dawn ? px * 0.22 : px * 0.06)
-                let sOffY: CGFloat = isDay ? -px * 0.08 : (tod == .dawn ? -px * 0.11 : -px * 0.04)
-                let castShadow = SKShapeNode(ellipseOf: CGSize(width: px * 0.62, height: px * 0.28))
-                castShadow.position = fullScenePoint(normX: inst.x, normY: inst.y)
-                castShadow.position.x += sOffX
-                castShadow.position.y += sOffY
-                castShadow.fillColor = (tod == .dawn
-                    ? UIColor(red: 0.12, green: 0.09, blue: 0.22, alpha: 0.30)
-                    : UIColor(red: 0.08, green: 0.13, blue: 0.22, alpha: isDay ? 0.20 : 0.34))
-                castShadow.strokeColor = .clear
-                castShadow.zPosition = CGFloat(inst.sortY) * 10.0 - 0.25
-                tileBuildingLayer.addChild(castShadow)
-            }
+            let tex = SKTexture(rect: CGRect(x: uv.u, y: uv.v, width: uv.width, height: uv.height), in: albedoAtlas)
+            let px = CGFloat(58.0) * CGFloat(inst.scale)
             let node = SKSpriteNode(texture: tex, size: CGSize(width: px, height: px))
             node.anchorPoint = CGPoint(x: CGFloat(def.anchorX), y: CGFloat(def.anchorY))
             node.position = fullScenePoint(normX: inst.x, normY: inst.y)
-            node.alpha = tileBaseAlpha
+            node.alpha = 0.94
             node.zPosition = CGFloat(inst.sortY) * 10.0
             tileBuildingLayer.addChild(node)
-
-            // Disable emissive night window glow during daytime!
             if !isDay, let emAtlas = emissiveAtlas {
                 let euv = def.emissiveRect.spriteKitRect(atlasWidth: manifest.atlasWidth, atlasHeight: manifest.atlasHeight)
                 let eTex = SKTexture(rect: CGRect(x: euv.u, y: euv.v, width: euv.width, height: euv.height), in: emAtlas)
                 let eNode = SKSpriteNode(texture: eTex, size: node.size)
                 eNode.anchorPoint = node.anchorPoint
                 eNode.position = node.position
-                eNode.blendMode = SKBlendMode.add
+                eNode.blendMode = .add
                 eNode.alpha = tod == .nightRain ? 0.94 : 0.46
                 eNode.zPosition = node.zPosition + 0.05
                 tileBuildingLayer.addChild(eNode)
             }
-        }
-
-        // Signature Hero Landmarks (`83타워`, `수성못 분수`, `영도대교`, `첨성대`, etc.)
-        for hero in pack.heroLandmarks {
-            guard let def = manifest.tile(key: hero.tileKey) else { continue }
-            let uv = def.albedoRect.spriteKitRect(atlasWidth: manifest.atlasWidth, atlasHeight: manifest.atlasHeight)
-            let tex = SKTexture(rect: CGRect(x: uv.u, y: uv.v, width: uv.width, height: uv.height), in: albedoAtlas)
-            let heroPx = CGFloat(hasRasterBase ? 92.0 : 128.0) * CGFloat(hero.scale)
-            let hNode = SKSpriteNode(texture: tex, size: CGSize(width: heroPx, height: heroPx))
-            hNode.anchorPoint = CGPoint(x: 0.5, y: 0.5)
-            hNode.position = fullScenePoint(normX: hero.x, normY: hero.y)
-            if isDay {
-                hNode.color = UIColor(red: 0.96, green: 0.98, blue: 1.0, alpha: 1.0)
-                hNode.colorBlendFactor = 0.10
-            }
-            hNode.zPosition = 12
-            tileBuildingLayer.addChild(hNode)
-
-            if let emAtlas = emissiveAtlas {
-                let euv = def.emissiveRect.spriteKitRect(atlasWidth: manifest.atlasWidth, atlasHeight: manifest.atlasHeight)
-                let eTex = SKTexture(rect: CGRect(x: euv.u, y: euv.v, width: euv.width, height: euv.height), in: emAtlas)
-                let eNode = SKSpriteNode(texture: eTex, size: hNode.size)
-                eNode.position = hNode.position
-                eNode.blendMode = SKBlendMode.add
-                eNode.alpha = isDay ? 0.15 : (tod == .dawn ? 0.65 : 0.96)
-                eNode.zPosition = 12.1
-                tileBuildingLayer.addChild(eNode)
-                if !isDay {
-                    let lowAlpha: CGFloat = (tod == .dawn) ? 0.42 : 0.64
-                    let highAlpha: CGFloat = (tod == .dawn) ? 0.72 : 1.0
-                    eNode.run(SKAction.repeatForever(SKAction.sequence([
-                        SKAction.fadeAlpha(to: lowAlpha, duration: 1.6),
-                        SKAction.fadeAlpha(to: highAlpha, duration: 1.6)
-                    ])))
-                }
-            }
-
-            let hTag = SKLabelNode(fontNamed: "AppleSDGothicNeo-Bold")
-            hTag.text = hero.name
-            hTag.fontSize = 9.5
-            hTag.fontColor = UIColor(red: 0.98, green: 0.88, blue: 0.45, alpha: 0.98)
-            hTag.verticalAlignmentMode = .center
-            hTag.horizontalAlignmentMode = .center
-            let pillW = hTag.frame.width + 10
-            let hPill = SKShapeNode(rectOf: CGSize(width: pillW, height: 14), cornerRadius: 4)
-            hPill.position = CGPoint(x: hNode.position.x, y: hNode.position.y - heroPx * 0.42)
-            hPill.fillColor = UIColor(red: 0.04, green: 0.06, blue: 0.11, alpha: isDay ? 0.78 : 0.55)
-            hPill.strokeColor = UIColor(red: 0.98, green: 0.80, blue: 0.25, alpha: 0.35)
-            hPill.lineWidth = 0.8
-            hPill.zPosition = 12.5
-            hPill.addChild(hTag)
-            tileBuildingLayer.addChild(hPill)
-        }
-
-        // Ambient Micro-Traffic Dots (daytime car capsules vs glowing night headlights/taillights)
-        for (idx, path) in pack.ambientTrafficPaths.enumerated() where path.count >= 2 {
-            let dot: SKShapeNode
-            if isDay {
-                dot = SKShapeNode(rectOf: CGSize(width: 4.5, height: 2.6), cornerRadius: 1.0)
-                let dayColors = [
-                    UIColor(white: 0.96, alpha: 0.92),
-                    UIColor(red: 0.76, green: 0.81, blue: 0.86, alpha: 0.90),
-                    UIColor(red: 0.35, green: 0.44, blue: 0.55, alpha: 0.88)
-                ]
-                dot.fillColor = dayColors[idx % dayColors.count]
-                dot.strokeColor = UIColor(red: 0.15, green: 0.20, blue: 0.28, alpha: 0.55)
-                dot.lineWidth = 0.5
-            } else {
-                dot = SKShapeNode(circleOfRadius: 2.4)
-                dot.fillColor = (idx % 2 == 0)
-                    ? UIColor(red: 0.98, green: 0.84, blue: 0.42, alpha: 0.88)
-                    : UIColor(red: 0.95, green: 0.42, blue: 0.42, alpha: 0.82)
-                dot.strokeColor = .clear
-            }
-            trafficLayer.addChild(dot)
-            trafficDots.append((node: dot, path: path, phase: CGFloat(idx) * 0.27, speed: 0.055 + CGFloat(idx % 3) * 0.018))
         }
     }
 
@@ -1289,16 +1216,23 @@ final class DioramaMapScene: SKScene {
 
         unitNodes.removeAll()
         unitCarNodes.removeAll()
+        unitCarSprites.removeAll()
         unitMotoNodes.removeAll()
+        unitMotoSprites.removeAll()
         unitAllyCarNodes.removeAll()
+        unitAllyCarSprites.removeAll()
         unitMetroHaloNodes.removeAll()
         unitPortraitGroups.removeAll()
+        unitBadgeNodes.removeAll()
         unitLightbarRed.removeAll()
         unitLightbarBlue.removeAll()
         unitHeadlightCones.removeAll()
         unitStealthRings.removeAll()
         lastUnitHeadings.removeAll()
+        smoothUnitHeadings.removeAll()
         dispatchTaxiNode = nil
+        dispatchTaxiSprite = nil
+        brokerCarSprite = nil
         sirenLeftNodes.removeAll()
         sirenRightNodes.removeAll()
         sirenConeLeftNodes.removeAll()
@@ -1316,8 +1250,14 @@ final class DioramaMapScene: SKScene {
         chopperLockBeam = nil
         metroTrainRoot = nil
         metroCarNodes.removeAll()
+        metroCarSprites.removeAll()
+        metroDoorGlows.removeAll()
         metroCouplerNodes.removeAll()
         metroHeadlightCone = nil
+        metroPantographSpark = nil
+        metroRailPulseNodes.removeAll()
+        activeTransitKind = chapter.transitKind
+        activeTransitLineHex = chapter.transitLineHex
         brokerNode = nil
         lastKnownThiefMarker = nil
         instinctMarker = nil
@@ -1328,193 +1268,287 @@ final class DioramaMapScene: SKScene {
 
         let isDay = (chapter.timeOfDay == .day)
 
+        // Multi-pass curved 2.5D road, bridge, subterranean subway tunnel & secret alley rendering
         for edge in chapter.edges {
-            guard let a = chapter.node(id: edge.from),
-                  let b = chapter.node(id: edge.to) else { continue }
-            let p1 = scenePoint(normX: a.x, normY: a.y)
-            let p2 = scenePoint(normX: b.x, normY: b.y)
-            let dx = p2.x - p1.x
-            let dy = p2.y - p1.y
-            let segLen = hypot(dx, dy)
-            let path = CGMutablePath()
-            path.move(to: p1)
-            path.addLine(to: p2)
+            guard chapter.node(id: edge.from) != nil,
+                  chapter.node(id: edge.to) != nil else { continue }
+            let polyNorm = chapter.edgePolyline(for: edge, fromNodeId: edge.from, toNodeId: edge.to, subdivisionsPerSpan: 14)
+            let scenePts = polyNorm.map { scenePoint(normX: $0.x, normY: $0.y) }
+            guard scenePts.count >= 2 else { continue }
+            let path = buildSplineCGPath(points: polyNorm)
+            let totalLen = polylineLength(scenePoints: scenePts)
+
+            // Helper: draw offset curved ribbon along polyline normals
+            func addCurvedOffset(offset: CGFloat, color: UIColor, width: CGFloat, dashed: [CGFloat]? = nil, z: CGFloat = 0) {
+                let op = CGMutablePath()
+                for i in 0..<scenePts.count {
+                    let prev = scenePts[max(0, i - 1)]
+                    let next = scenePts[min(scenePts.count - 1, i + 1)]
+                    let dx = next.x - prev.x
+                    let dy = next.y - prev.y
+                    let len = max(hypot(dx, dy), 0.001)
+                    let nx = -dy / len
+                    let ny = dx / len
+                    let pt = CGPoint(x: scenePts[i].x + nx * offset, y: scenePts[i].y + ny * offset)
+                    if i == 0 { op.move(to: pt) } else { op.addLine(to: pt) }
+                }
+                let finalPath = dashed.map { op.copy(dashingWithPhase: 0, lengths: $0) } ?? op
+                let node = SKShapeNode(path: finalPath)
+                node.strokeColor = color
+                node.lineWidth = width
+                node.lineCap = .round
+                node.lineJoin = .round
+                node.zPosition = z
+                roadLayer.addChild(node)
+            }
 
             switch edge.roadKind {
             case .highway:
-                // 1) Drop shadow (elevated viaduct feel)
+                // 1) Elevated viaduct ground drop shadow
                 let shadowPath = CGMutablePath()
-                shadowPath.move(to: CGPoint(x: p1.x, y: p1.y - 2.5))
-                shadowPath.addLine(to: CGPoint(x: p2.x, y: p2.y - 2.5))
+                for (i, sp) in scenePts.enumerated() {
+                    let pt = CGPoint(x: sp.x - 1.5, y: sp.y - 4.2)
+                    if i == 0 { shadowPath.move(to: pt) } else { shadowPath.addLine(to: pt) }
+                }
                 let shadow = SKShapeNode(path: shadowPath)
-                shadow.strokeColor = UIColor.black.withAlphaComponent(isDay ? 0.28 : 0.50)
-                shadow.lineWidth = 15.5
+                shadow.strokeColor = UIColor.black.withAlphaComponent(isDay ? 0.30 : 0.56)
+                shadow.lineWidth = 14.5
                 shadow.lineCap = .round
+                shadow.lineJoin = .round
+                shadow.zPosition = -0.3
                 roadLayer.addChild(shadow)
 
-                // 2) Concrete viaduct / guardrail casing
+                // Miniature concrete viaduct piers underneath curves & bridge spans
+                let pierStep = max(2, scenePts.count / 5)
+                for pi in stride(from: pierStep, to: scenePts.count - 1, by: pierStep) {
+                    let sp = scenePts[pi]
+                    let pier = SKShapeNode(rectOf: CGSize(width: 4.5, height: 6.0), cornerRadius: 1.0)
+                    pier.position = CGPoint(x: sp.x - 1.0, y: sp.y - 4.8)
+                    pier.fillColor = uiColor(hex: isDay ? "#64748B" : "#1E293B")
+                    pier.strokeColor = UIColor.black.withAlphaComponent(0.55)
+                    pier.lineWidth = 0.8
+                    pier.zPosition = -0.2
+                    roadLayer.addChild(pier)
+                }
+
+                // 2) Bridge deck / concrete guardrail casing
                 let casing = SKShapeNode(path: path)
-                casing.strokeColor = uiColor(hex: isDay ? "#475569" : "#1E293B")
-                casing.lineWidth = 13.0
+                casing.strokeColor = uiColor(hex: edge.isBridgeOrOverwater ? (isDay ? "#64748B" : "#334155") : (isDay ? "#475569" : "#1E293B"))
+                casing.lineWidth = edge.isBridgeOrOverwater ? 13.8 : 12.2
                 casing.lineCap = .round
+                casing.lineJoin = .round
                 roadLayer.addChild(casing)
 
-                // 3) Wide highway asphalt deck
+                // 3) Wide asphalt deck
                 let deck = SKShapeNode(path: path)
-                deck.strokeColor = uiColor(hex: isDay ? "#334155" : "#1E324B")
-                deck.lineWidth = 9.8
+                deck.strokeColor = uiColor(hex: isDay ? "#334155" : "#17253B").withAlphaComponent(0.94)
+                deck.lineWidth = 9.0
                 deck.lineCap = .round
+                deck.lineJoin = .round
                 roadLayer.addChild(deck)
 
-                // 4) Crisp white outer shoulder lines
-                addOffsetLine(to: roadLayer, from: p1, to: p2, offset: 3.9, color: UIColor.white.withAlphaComponent(0.78), width: 1.0)
-                addOffsetLine(to: roadLayer, from: p1, to: p2, offset: -3.9, color: UIColor.white.withAlphaComponent(0.78), width: 1.0)
+                // 4) Bridge glowing water reflection or clean white shoulders
+                addCurvedOffset(offset: 3.6, color: (edge.isBridgeOrOverwater ? uiColor(hex: "#E2E8F0") : UIColor.white).withAlphaComponent(0.76), width: 0.95)
+                addCurvedOffset(offset: -3.6, color: (edge.isBridgeOrOverwater ? uiColor(hex: "#E2E8F0") : UIColor.white).withAlphaComponent(0.76), width: 0.95)
 
-                // 5) Double solid golden-yellow median
+                // 5) Double golden-yellow median
                 let gold = uiColor(hex: "#FACC15").withAlphaComponent(0.95)
-                addOffsetLine(to: roadLayer, from: p1, to: p2, offset: 0.95, color: gold, width: 1.05)
-                addOffsetLine(to: roadLayer, from: p1, to: p2, offset: -0.95, color: gold, width: 1.05)
+                addCurvedOffset(offset: 0.9, color: gold, width: 1.0)
+                addCurvedOffset(offset: -0.9, color: gold, width: 1.0)
 
             case .arterial:
+                if edge.isBridgeOrOverwater {
+                    let bShadow = SKShapeNode(path: path)
+                    bShadow.position = CGPoint(x: -1.0, y: -3.4)
+                    bShadow.strokeColor = UIColor.black.withAlphaComponent(0.42)
+                    bShadow.lineWidth = 9.6
+                    bShadow.lineCap = .round
+                    bShadow.lineJoin = .round
+                    bShadow.zPosition = -0.2
+                    roadLayer.addChild(bShadow)
+                }
                 let casing = SKShapeNode(path: path)
-                casing.strokeColor = uiColor(hex: isDay ? "#334155" : "#0B1120").withAlphaComponent(0.90)
-                casing.lineWidth = 8.4
+                casing.strokeColor = uiColor(hex: edge.isBridgeOrOverwater ? "#475569" : (isDay ? "#334155" : "#0B1120")).withAlphaComponent(0.86)
+                casing.lineWidth = edge.isBridgeOrOverwater ? 9.2 : 7.8
                 casing.lineCap = .round
+                casing.lineJoin = .round
                 roadLayer.addChild(casing)
 
                 let deck = SKShapeNode(path: path)
-                deck.strokeColor = uiColor(hex: isDay ? "#64748B" : "#3B4D66")
-                deck.lineWidth = 5.8
+                deck.strokeColor = uiColor(hex: isDay ? "#5A6B80" : "#2D3E56").withAlphaComponent(0.92)
+                deck.lineWidth = 5.4
                 deck.lineCap = .round
+                deck.lineJoin = .round
                 roadLayer.addChild(deck)
 
-                let centerDash = SKShapeNode(path: path.copy(dashingWithPhase: 0, lengths: [7, 7]))
-                centerDash.strokeColor = UIColor.white.withAlphaComponent(isDay ? 0.85 : 0.55)
-                centerDash.lineWidth = 1.2
+                let centerDash = SKShapeNode(path: path.copy(dashingWithPhase: 0, lengths: [6.5, 6.5]))
+                centerDash.strokeColor = UIColor.white.withAlphaComponent(isDay ? 0.80 : 0.52)
+                centerDash.lineWidth = 1.05
+                centerDash.lineJoin = .round
                 roadLayer.addChild(centerDash)
 
             case .road:
                 let casing = SKShapeNode(path: path)
-                casing.strokeColor = uiColor(hex: isDay ? "#475569" : "#0B1120").withAlphaComponent(0.82)
-                casing.lineWidth = 5.2
+                casing.strokeColor = uiColor(hex: isDay ? "#475569" : "#0B1120").withAlphaComponent(0.76)
+                casing.lineWidth = edge.isBridgeOrOverwater ? 6.4 : 4.8
                 casing.lineCap = .round
+                casing.lineJoin = .round
                 roadLayer.addChild(casing)
 
                 let deck = SKShapeNode(path: path)
-                deck.strokeColor = uiColor(hex: isDay ? "#8A9BB0" : "#475569")
-                deck.lineWidth = 3.2
+                deck.strokeColor = uiColor(hex: isDay ? "#8294A8" : "#3E4E65").withAlphaComponent(0.88)
+                deck.lineWidth = 2.9
                 deck.lineCap = .round
+                deck.lineJoin = .round
                 roadLayer.addChild(deck)
 
             case .metro:
-                let lineHex = chapter.transitLineHex
-                let lineColor = uiColor(hex: lineHex)
+                let lineColor = uiColor(hex: chapter.transitLineHex)
                 switch chapter.transitKind {
                 case .ferry:
-                    // Maritime shipping lane (cyan-teal dashed lane + subtle wake chevrons)
                     let wake = SKShapeNode(path: path)
-                    wake.strokeColor = lineColor.withAlphaComponent(isDay ? 0.20 : 0.24)
-                    wake.lineWidth = 10.0
+                    wake.strokeColor = lineColor.withAlphaComponent(isDay ? 0.22 : 0.26)
+                    wake.lineWidth = 10.5
                     wake.lineCap = .round
+                    wake.lineJoin = .round
                     roadLayer.addChild(wake)
 
-                    let seaDash = SKShapeNode(path: path.copy(dashingWithPhase: 0, lengths: [9, 6]))
+                    let seaDash = SKShapeNode(path: path.copy(dashingWithPhase: 0, lengths: [8, 6]))
                     seaDash.strokeColor = UIColor.white.withAlphaComponent(isDay ? 0.85 : 0.72)
-                    seaDash.lineWidth = 2.0
+                    seaDash.lineWidth = 1.8
                     seaDash.lineCap = .round
+                    seaDash.lineJoin = .round
                     roadLayer.addChild(seaDash)
+                    metroRailPulseNodes.append(seaDash)
 
-                    let railColor = lineColor.withAlphaComponent(0.95)
-                    addOffsetLine(to: roadLayer, from: p1, to: p2, offset: 3.4, color: railColor, width: 1.1, dashed: [5, 7])
-                    addOffsetLine(to: roadLayer, from: p1, to: p2, offset: -3.4, color: railColor, width: 1.1, dashed: [5, 7])
+                    addCurvedOffset(offset: 3.4, color: lineColor.withAlphaComponent(0.92), width: 1.05, dashed: [5, 7])
+                    addCurvedOffset(offset: -3.4, color: lineColor.withAlphaComponent(0.92), width: 1.05, dashed: [5, 7])
 
                 case .brt:
-                    // Dedicated BRT bus-only emerald/amber corridor
                     let curb = SKShapeNode(path: path)
                     curb.strokeColor = uiColor(hex: isDay ? "#0F172A" : "#022C22").withAlphaComponent(0.75)
-                    curb.lineWidth = 10.0
+                    curb.lineWidth = 9.4
                     curb.lineCap = .round
+                    curb.lineJoin = .round
                     roadLayer.addChild(curb)
 
                     let lane = SKShapeNode(path: path)
-                    lane.strokeColor = lineColor.withAlphaComponent(isDay ? 0.90 : 0.72)
-                    lane.lineWidth = 6.8
+                    lane.strokeColor = lineColor.withAlphaComponent(isDay ? 0.90 : 0.74)
+                    lane.lineWidth = 6.2
                     lane.lineCap = .round
+                    lane.lineJoin = .round
                     roadLayer.addChild(lane)
 
-                    let dash = SKShapeNode(path: path.copy(dashingWithPhase: 0, lengths: [8, 6]))
-                    dash.strokeColor = UIColor.white.withAlphaComponent(0.88)
-                    dash.lineWidth = 1.4
+                    let dash = SKShapeNode(path: path.copy(dashingWithPhase: 0, lengths: [7, 6]))
+                    dash.strokeColor = UIColor.white.withAlphaComponent(0.86)
+                    dash.lineWidth = 1.3
                     roadLayer.addChild(dash)
+                    metroRailPulseNodes.append(dash)
 
-                case .subway, .rail:
-                    // 1) Line-colored aura
+                case .subway:
+                    if edge.isBridgeOrOverwater {
+                        // Elevated river-crossing steel metro truss bridge!
+                        let trussShadow = SKShapeNode(path: path)
+                        trussShadow.position = CGPoint(x: -1.5, y: -4.0)
+                        trussShadow.strokeColor = UIColor.black.withAlphaComponent(0.55)
+                        trussShadow.lineWidth = 11.2
+                        trussShadow.lineCap = .round
+                        roadLayer.addChild(trussShadow)
+
+                        let deck = SKShapeNode(path: path)
+                        deck.strokeColor = uiColor(hex: "#1E293B").withAlphaComponent(0.94)
+                        deck.lineWidth = 9.4
+                        deck.lineCap = .round
+                        roadLayer.addChild(deck)
+
+                        addCurvedOffset(offset: 4.1, color: lineColor.withAlphaComponent(0.92), width: 1.5)
+                        addCurvedOffset(offset: -4.1, color: lineColor.withAlphaComponent(0.92), width: 1.5)
+                    } else {
+                        // 2.5D Subterranean X-Ray Tunnel Cutaway (translucent glass tunnel + twin glowing guide-rails)
+                        let outerGlow = SKShapeNode(path: path)
+                        outerGlow.strokeColor = lineColor.withAlphaComponent(isDay ? 0.24 : 0.34)
+                        outerGlow.lineWidth = 12.6
+                        outerGlow.lineCap = .round
+                        outerGlow.lineJoin = .round
+                        outerGlow.blendMode = .add
+                        roadLayer.addChild(outerGlow)
+
+                        let glassTube = SKShapeNode(path: path)
+                        glassTube.strokeColor = uiColor(hex: "#0A101D").withAlphaComponent(isDay ? 0.56 : 0.68)
+                        glassTube.lineWidth = 9.0
+                        glassTube.lineCap = .round
+                        glassTube.lineJoin = .round
+                        roadLayer.addChild(glassTube)
+                    }
+
+                    // Twin glowing line-colored subterranean guide-rails (never chunky opaque ties over buildings!)
+                    addCurvedOffset(offset: 2.3, color: lineColor.withAlphaComponent(0.92), width: 1.6)
+                    addCurvedOffset(offset: -2.3, color: lineColor.withAlphaComponent(0.92), width: 1.6)
+
+                    // Subtle animated subway energy pulse along tunnel center
+                    let pulse = SKShapeNode(path: path.copy(dashingWithPhase: 0, lengths: [10, 18]))
+                    pulse.strokeColor = UIColor.white.withAlphaComponent(0.75)
+                    pulse.lineWidth = 1.45
+                    pulse.lineCap = .round
+                    pulse.blendMode = .add
+                    roadLayer.addChild(pulse)
+                    metroRailPulseNodes.append(pulse)
+
+                case .rail:
                     let aura = SKShapeNode(path: path)
-                    aura.strokeColor = lineColor.withAlphaComponent(isDay ? 0.24 : 0.30)
-                    aura.lineWidth = 10.5
+                    aura.strokeColor = lineColor.withAlphaComponent(isDay ? 0.22 : 0.28)
+                    aura.lineWidth = 10.0
                     aura.lineCap = .round
                     roadLayer.addChild(aura)
 
-                    // 2) Dark gravel ballast bed
                     let bed = SKShapeNode(path: path)
-                    bed.strokeColor = uiColor(hex: isDay ? "#1E293B" : "#111827").withAlphaComponent(0.92)
-                    bed.lineWidth = 8.6
+                    bed.strokeColor = uiColor(hex: isDay ? "#1E293B" : "#111827").withAlphaComponent(0.86)
+                    bed.lineWidth = 8.0
                     bed.lineCap = .round
                     roadLayer.addChild(bed)
 
-                    // 3) Procedural perpendicular railroad ties / sleepers (침목)
-                    if segLen > 2 {
-                        let nx = -dy / segLen
-                        let ny = dx / segLen
-                        let tiePath = CGMutablePath()
-                        let step: CGFloat = chapter.transitKind == .rail ? 6.5 : 7.5
-                        let halfTie: CGFloat = 4.6
-                        var dist: CGFloat = 4.0
-                        while dist < segLen - 3.0 {
-                            let t = dist / segLen
-                            let cx = p1.x + dx * t
-                            let cy = p1.y + dy * t
-                            tiePath.move(to: CGPoint(x: cx + nx * halfTie, y: cy + ny * halfTie))
-                            tiePath.addLine(to: CGPoint(x: cx - nx * halfTie, y: cy - ny * halfTie))
-                            dist += step
+                    // Overhead catenary portal crossbeams along curve
+                    if totalLen > 24 && scenePts.count >= 4 {
+                        let step = max(2, scenePts.count / 6)
+                        for gi in stride(from: step, to: scenePts.count - 1, by: step) {
+                            let prev = scenePts[max(0, gi - 1)]
+                            let next = scenePts[min(scenePts.count - 1, gi + 1)]
+                            let dx = next.x - prev.x, dy = next.y - prev.y
+                            let ln = max(hypot(dx, dy), 0.001)
+                            let nx = -dy / ln, ny = dx / ln
+                            let cp = CGMutablePath()
+                            cp.move(to: CGPoint(x: scenePts[gi].x - nx * 4.8, y: scenePts[gi].y - ny * 4.8))
+                            cp.addLine(to: CGPoint(x: scenePts[gi].x + nx * 4.8, y: scenePts[gi].y + ny * 4.8))
+                            let beam = SKShapeNode(path: cp)
+                            beam.strokeColor = lineColor.withAlphaComponent(0.65)
+                            beam.lineWidth = 1.4
+                            roadLayer.addChild(beam)
                         }
-                        let ties = SKShapeNode(path: tiePath)
-                        ties.strokeColor = lineColor.withAlphaComponent(isDay ? 0.72 : 0.80)
-                        ties.lineWidth = 1.9
-                        ties.lineCap = .butt
-                        roadLayer.addChild(ties)
                     }
 
-                    // 4) Twin parallel metallic rails
-                    let railColor = uiColor(hex: chapter.transitKind == .rail ? "#E2E8F0" : "#F8FAFC")
-                    addOffsetLine(to: roadLayer, from: p1, to: p2, offset: 2.3, color: railColor, width: 1.45)
-                    addOffsetLine(to: roadLayer, from: p1, to: p2, offset: -2.3, color: railColor, width: 1.45)
+                    addCurvedOffset(offset: 2.2, color: uiColor(hex: "#F1F5F9").withAlphaComponent(0.92), width: 1.4)
+                    addCurvedOffset(offset: -2.2, color: uiColor(hex: "#F1F5F9").withAlphaComponent(0.92), width: 1.4)
                 }
 
             case .alley:
-                // Secret passage / clandestine shortcut!
                 let halo = SKShapeNode(path: path.copy(dashingWithPhase: 0, lengths: [4, 5]))
-                halo.strokeColor = uiColor(hex: "#F59E0B").withAlphaComponent(isDay ? 0.22 : 0.20)
-                halo.lineWidth = 6.0
+                halo.strokeColor = uiColor(hex: "#F59E0B").withAlphaComponent(isDay ? 0.22 : 0.24)
+                halo.lineWidth = 5.4
                 halo.lineCap = .round
                 roadLayer.addChild(halo)
 
-                let recessed = SKShapeNode(path: path.copy(dashingWithPhase: 0, lengths: [4, 5]))
-                recessed.strokeColor = uiColor(hex: "#291507").withAlphaComponent(0.55)
-                recessed.lineWidth = 4.4
-                recessed.lineCap = .round
-                roadLayer.addChild(recessed)
-
                 let secret = SKShapeNode(path: path.copy(dashingWithPhase: 0, lengths: [3.5, 5.5]))
-                secret.strokeColor = uiColor(hex: isDay ? "#D97706" : "#FB923C").withAlphaComponent(0.96)
-                secret.lineWidth = 2.6
+                secret.strokeColor = uiColor(hex: isDay ? "#D97706" : "#FB923C").withAlphaComponent(0.94)
+                secret.lineWidth = 2.4
                 secret.lineCap = .round
                 roadLayer.addChild(secret)
 
-                if segLen > 48 {
-                    for frac in [CGFloat(0.16), CGFloat(0.84)] {
-                        let portal = SKShapeNode(rectOf: CGSize(width: 5.0, height: 5.0), cornerRadius: 0.8)
-                        portal.position = CGPoint(x: p1.x + dx * frac, y: p1.y + dy * frac)
+                if totalLen > 48 {
+                    for frac in [0.16, 0.84] {
+                        let sPt = ChapterDefinition.samplePolyline(polyNorm, progress: frac).point
+                        let sp = scenePoint(normX: sPt.x, normY: sPt.y)
+                        let portal = SKShapeNode(rectOf: CGSize(width: 4.8, height: 4.8), cornerRadius: 0.8)
+                        portal.position = sp
                         portal.zRotation = .pi / 4
                         portal.fillColor = uiColor(hex: "#F59E0B")
                         portal.strokeColor = uiColor(hex: "#291507")
@@ -1525,8 +1559,9 @@ final class DioramaMapScene: SKScene {
             }
 
             if edge.hasCCTV {
-                let mid = CGPoint(x: (p1.x + p2.x) * 0.5, y: (p1.y + p2.y) * 0.5)
-                let cam = SKShapeNode(circleOfRadius: 4.5)
+                let midNorm = ChapterDefinition.samplePolyline(polyNorm, progress: 0.5).point
+                let mid = scenePoint(normX: midNorm.x, normY: midNorm.y)
+                let cam = SKShapeNode(circleOfRadius: 4.2)
                 cam.position = mid
                 cam.fillColor = UIColor(red: 0.98, green: 0.80, blue: 0.08, alpha: 0.95)
                 cam.strokeColor = UIColor(red: 0.06, green: 0.08, blue: 0.14, alpha: 1)
@@ -1535,57 +1570,83 @@ final class DioramaMapScene: SKScene {
             }
         }
 
+        // Architectural 2.5D Isometric Node Plinths + Illuminated Station Portals + Smart Labels
         for node in chapter.nodes {
             let pt = scenePoint(normX: node.x, normY: node.y)
 
-            let ring = SKShapeNode(circleOfRadius: node.kind == .gate ? 15 : 12)
+            let ring = SKShapeNode(ellipseOf: CGSize(width: node.kind == .gate ? 32 : 26, height: node.kind == .gate ? 20 : 16))
             ring.position = pt
             ring.strokeColor = .clear
             ring.fillColor = .clear
-            ring.lineWidth = 2.2
+            ring.lineWidth = 2.4
             nodeLayer.addChild(ring)
             nodeRings[node.id] = ring
 
-            let markerRadius: CGFloat = (node.kind == .landmark || node.kind == .gate || node.kind == .station) ? 7.2 : 5.8
-            let marker = SKShapeNode(circleOfRadius: markerRadius)
+            // 2.5D foreshortened stone plinth shadow & extruded cylinder base
+            let plinthW: CGFloat = (node.kind == .landmark || node.kind == .gate || node.kind == .station) ? 18.0 : 14.0
+            let plinthH: CGFloat = plinthW * 0.62
+            let shadow = SKShapeNode(ellipseOf: CGSize(width: plinthW + 5, height: plinthH + 4))
+            shadow.position = CGPoint(x: pt.x + 1.0, y: pt.y - 3.6)
+            shadow.fillColor = UIColor.black.withAlphaComponent(0.50)
+            shadow.strokeColor = .clear
+            nodeLayer.addChild(shadow)
+
+            let baseRim = SKShapeNode(ellipseOf: CGSize(width: plinthW + 2, height: plinthH + 2))
+            baseRim.position = CGPoint(x: pt.x, y: pt.y - 1.8)
+            baseRim.fillColor = uiColor(hex: "#0F172A")
+            baseRim.strokeColor = UIColor.white.withAlphaComponent(0.32)
+            baseRim.lineWidth = 1.0
+            nodeLayer.addChild(baseRim)
+
+            let marker = SKShapeNode(ellipseOf: CGSize(width: plinthW - 2, height: plinthH - 2))
             marker.position = pt
             marker.fillColor = nodeColor(node.kind)
             marker.strokeColor = UIColor(red: 0.05, green: 0.07, blue: 0.12, alpha: 1)
-            marker.lineWidth = 1.8
+            marker.lineWidth = 1.4
             nodeLayer.addChild(marker)
             nodeMarkers[node.id] = marker
 
-            // Crisp transit badge ('M' subway, 'R' KTX rail, '항' ferry port, 'B' BRT stop)
+            // 2.5D Illuminated Station Portal canopy ('M'/'R'/'항'/'B') with warm escalator light well
             if node.kind == .station || node.connectsToMetro {
-                let mBadge = SKShapeNode(circleOfRadius: 6.8)
-                mBadge.position = CGPoint(x: pt.x + 9, y: pt.y + 9)
-                mBadge.fillColor = uiColor(hex: chapter.transitLineHex)
-                mBadge.strokeColor = .white
-                mBadge.lineWidth = 1.2
-                mBadge.zPosition = 2.0
-                let mLbl = SKLabelNode(fontNamed: "AppleSDGothicNeo-Bold")
+                let lineColor = uiColor(hex: chapter.transitLineHex)
+                let well = SKSpriteNode(texture: Self.radialGlowTexture)
+                well.size = CGSize(width: 28, height: 18)
+                well.position = CGPoint(x: pt.x + 10, y: pt.y + 8)
+                well.color = lineColor
+                well.colorBlendFactor = 1.0
+                well.blendMode = .add
+                well.alpha = isDay ? 0.25 : 0.72
+                nodeLayer.addChild(well)
+
+                let canopy = SKShapeNode(rectOf: CGSize(width: 15, height: 13), cornerRadius: 3.5)
+                canopy.position = CGPoint(x: pt.x + 10, y: pt.y + 9.5)
+                canopy.fillColor = lineColor
+                canopy.strokeColor = .white
+                canopy.lineWidth = 1.2
+                canopy.zPosition = 2.2
+                let mLbl = SKLabelNode(fontNamed: "AppleSDGothicNeo-Heavy")
                 mLbl.text = chapter.transitKind.badgeText
-                mLbl.fontSize = 7.2
+                mLbl.fontSize = 7.4
                 mLbl.fontColor = .white
                 mLbl.verticalAlignmentMode = .center
                 mLbl.horizontalAlignmentMode = .center
-                mBadge.addChild(mLbl)
-                nodeLayer.addChild(mBadge)
+                canopy.addChild(mLbl)
+                nodeLayer.addChild(canopy)
             }
 
             let label = SKLabelNode(fontNamed: "AppleSDGothicNeo-Bold")
             label.text = node.name
-            label.fontSize = 10.5
-            label.fontColor = UIColor(white: 0.97, alpha: 1)
+            label.fontSize = 10.0
+            label.fontColor = UIColor(white: 0.98, alpha: 1)
             label.verticalAlignmentMode = .center
             label.horizontalAlignmentMode = .center
-            let pillW = label.frame.width + 9
-            let pillY = pt.y - (node.y > 0.84 ? -18 : 17)
-            let pill = SKShapeNode(rectOf: CGSize(width: pillW, height: 15), cornerRadius: 4)
+            let pillW = label.frame.width + 10
+            let pillY = pt.y - (node.y > 0.78 ? -18 : 16)
+            let pill = SKShapeNode(rectOf: CGSize(width: pillW, height: 15), cornerRadius: 4.5)
             pill.position = CGPoint(x: pt.x, y: pillY)
-            pill.fillColor = UIColor(red: 0.04, green: 0.06, blue: 0.11, alpha: 0.88)
-            pill.strokeColor = UIColor(white: 1.0, alpha: 0.22)
-            pill.lineWidth = 0.8
+            pill.fillColor = UIColor(red: 0.04, green: 0.06, blue: 0.12, alpha: 0.88)
+            pill.strokeColor = UIColor(white: 1.0, alpha: 0.26)
+            pill.lineWidth = 0.85
             nodeLayer.addChild(pill)
             pill.addChild(label)
         }
@@ -1650,23 +1711,28 @@ final class DioramaMapScene: SKScene {
 
         let broker = SKNode()
         let bGlow = SKSpriteNode(texture: Self.radialGlowTexture)
-        bGlow.size = CGSize(width: 58, height: 58)
+        bGlow.size = CGSize(width: 68, height: 68)
         bGlow.color = UIColor(red: 0.98, green: 0.80, blue: 0.08, alpha: 1)
         bGlow.colorBlendFactor = 1.0
         bGlow.blendMode = .add
-        bGlow.alpha = 0.75
+        bGlow.alpha = 0.72
         broker.addChild(bGlow)
-        let bBody = SKShapeNode(rectOf: CGSize(width: 24, height: 14), cornerRadius: 4)
-        bBody.fillColor = UIColor(red: 0.98, green: 0.80, blue: 0.08, alpha: 1)
-        bBody.strokeColor = UIColor(red: 0.08, green: 0.09, blue: 0.14, alpha: 1)
-        bBody.lineWidth = 1.8
-        broker.addChild(bBody)
+        let bSprite = SKSpriteNode(texture: Vehicle25DRenderer.shared.frame(for: .allyCoupe, headingRadians: -0.45).texture)
+        bSprite.size = Vehicle25DRenderer.Vehicle25DKind.allyCoupe.sceneSize
+        broker.addChild(bSprite)
+        brokerCarSprite = bSprite
+        let bPill = SKShapeNode(rectOf: CGSize(width: 38, height: 14), cornerRadius: 5)
+        bPill.position = CGPoint(x: 0, y: 24)
+        bPill.fillColor = UIColor(red: 0.98, green: 0.80, blue: 0.08, alpha: 0.96)
+        bPill.strokeColor = UIColor(red: 0.08, green: 0.09, blue: 0.14, alpha: 1)
+        bPill.lineWidth = 1.2
         let bTag = SKLabelNode(fontNamed: "AppleSDGothicNeo-Heavy")
         bTag.text = "합류차"
-        bTag.fontSize = 8
+        bTag.fontSize = 8.2
         bTag.fontColor = UIColor(red: 0.08, green: 0.09, blue: 0.14, alpha: 1)
         bTag.verticalAlignmentMode = .center
-        broker.addChild(bTag)
+        bPill.addChild(bTag)
+        broker.addChild(bPill)
         broker.isHidden = true
         broker.zPosition = 29
         effectLayer.addChild(broker)
@@ -1679,8 +1745,8 @@ final class DioramaMapScene: SKScene {
         edgeOverlayLayer.addChild(dLine)
         dispatchLine = dLine
 
-        // Moving Yellow Dispatch Taxi along activeTaxiBooking dashed route
-        let dTaxi = makeYellowTaxiNode(timeOfDay: chapter.timeOfDay)
+        // Moving 2.5D Yellow Dispatch Taxi along activeTaxiBooking curved spline route
+        let dTaxi = makeYellowTaxiNode(unitId: -99, timeOfDay: chapter.timeOfDay)
         dTaxi.isHidden = true
         dTaxi.zPosition = 27
         effectLayer.addChild(dTaxi)
@@ -1766,289 +1832,166 @@ final class DioramaMapScene: SKScene {
     private func makeMetroTrainNodes(timeOfDay: TimeOfDay, transitKind: TransitKind = .subway, lineHex: String = "#8B5CF6") -> SKNode {
         let root = SKNode()
         metroCarNodes.removeAll()
+        metroCarSprites.removeAll()
+        metroDoorGlows.removeAll()
         metroCouplerNodes.removeAll()
         metroHeadlightCone = nil
+        metroPantographSpark = nil
 
-        let isDay = (timeOfDay == .day)
-        let windowColor = isDay ? uiColor(hex: "#38BDF8") : uiColor(hex: "#FEF08A")
-        let liveryColor = uiColor(hex: lineHex)
-        let bodyFill = transitKind == .rail ? uiColor(hex: "#F1F5F9") : uiColor(hex: "#E2E8F0")
-        let bodyStroke = uiColor(hex: "#334155")
-        let acColor = uiColor(hex: "#94A3B8")
+        let lineColor = uiColor(hex: lineHex)
 
-        // Coastal Ferry (for islands/harbors like Ulleungdo/Dokdo/Tongyeong/Geoje/Ulsan Dong-gu/Jeju Finale!)
+        // Coastal Ferry (2.5D angled ship hull + V-wake + forward searchlight cone)
         if transitKind == .ferry {
             let ferry = SKNode()
             ferry.zPosition = 1.0
+
+            let rig = SKNode()
+            rig.name = "lightRig"
             let wakePath = CGMutablePath()
-            wakePath.move(to: CGPoint(x: -10, y: 0))
-            wakePath.addLine(to: CGPoint(x: -36, y: 12))
-            wakePath.addLine(to: CGPoint(x: -36, y: -12))
+            wakePath.move(to: CGPoint(x: -14, y: 0))
+            wakePath.addLine(to: CGPoint(x: -44, y: 15))
+            wakePath.addLine(to: CGPoint(x: -44, y: -15))
             wakePath.closeSubpath()
             let wake = SKShapeNode(path: wakePath)
-            wake.fillColor = UIColor.white.withAlphaComponent(isDay ? 0.50 : 0.34)
+            wake.fillColor = UIColor.white.withAlphaComponent(timeOfDay == .day ? 0.45 : 0.30)
             wake.strokeColor = .clear
-            wake.zPosition = -0.3
-            ferry.addChild(wake)
-
-            let hullPath = CGMutablePath()
-            hullPath.move(to: CGPoint(x: -14, y: -6.5))
-            hullPath.addLine(to: CGPoint(x: 6, y: -6.5))
-            hullPath.addQuadCurve(to: CGPoint(x: 16, y: 0), control: CGPoint(x: 13, y: -5.5))
-            hullPath.addQuadCurve(to: CGPoint(x: 6, y: 6.5), control: CGPoint(x: 13, y: 5.5))
-            hullPath.addLine(to: CGPoint(x: -14, y: 6.5))
-            hullPath.closeSubpath()
-            let hull = SKShapeNode(path: hullPath)
-            hull.fillColor = .white
-            hull.strokeColor = uiColor(hex: "#0F172A")
-            hull.lineWidth = 1.1
-            ferry.addChild(hull)
-
-            let stripe = SKShapeNode(rectOf: CGSize(width: 19, height: 3.4), cornerRadius: 1.0)
-            stripe.position = CGPoint(x: -2, y: 0)
-            stripe.fillColor = liveryColor
-            stripe.strokeColor = .clear
-            ferry.addChild(stripe)
-
-            let cabin = SKShapeNode(rectOf: CGSize(width: 12, height: 7.4), cornerRadius: 1.6)
-            cabin.position = CGPoint(x: -2, y: 0)
-            cabin.fillColor = uiColor(hex: "#E2E8F0")
-            cabin.strokeColor = uiColor(hex: "#1E293B")
-            cabin.lineWidth = 0.8
-            ferry.addChild(cabin)
-
-            let bridge = SKShapeNode(rectOf: CGSize(width: 3.0, height: 5.8), cornerRadius: 0.8)
-            bridge.position = CGPoint(x: 3.2, y: 0)
-            bridge.fillColor = uiColor(hex: "#0F172A")
-            bridge.strokeColor = .clear
-            ferry.addChild(bridge)
+            wake.zPosition = -0.6
+            rig.addChild(wake)
 
             let conePath = CGMutablePath()
-            conePath.move(to: CGPoint(x: 15, y: 0))
-            conePath.addLine(to: CGPoint(x: 54, y: 14))
-            conePath.addLine(to: CGPoint(x: 54, y: -14))
+            conePath.move(to: CGPoint(x: 18, y: 0))
+            conePath.addLine(to: CGPoint(x: 62, y: 16))
+            conePath.addLine(to: CGPoint(x: 62, y: -16))
             conePath.closeSubpath()
             let cone = SKShapeNode(path: conePath)
-            cone.fillColor = uiColor(hex: "#FFFBEB").withAlphaComponent(timeOfDay == .nightRain ? 0.30 : (timeOfDay == .dawn ? 0.16 : 0.04))
+            cone.fillColor = uiColor(hex: "#FFFBEB").withAlphaComponent(timeOfDay == .nightRain ? 0.30 : (timeOfDay == .dawn ? 0.16 : 0.05))
             cone.strokeColor = .clear
             cone.blendMode = .add
             cone.zPosition = -0.8
-            ferry.addChild(cone)
+            rig.addChild(cone)
             metroHeadlightCone = cone
+            ferry.addChild(rig)
+
+            let sprite = SKSpriteNode(texture: Vehicle25DRenderer.shared.frame(for: .ferryVessel, headingRadians: 0).texture)
+            sprite.size = Vehicle25DRenderer.Vehicle25DKind.ferryVessel.sceneSize
+            ferry.addChild(sprite)
+            metroCarSprites.append(sprite)
 
             root.addChild(ferry)
             metroCarNodes.append(ferry)
             return root
         }
 
-        // Express BRT Bus (for Sejong Barota, Damyang, Taean, Sokcho, Jeju/Seogwipo, Ulleung Bus!)
+        // Express BRT Bus (2.5D isometric express coach)
         if transitKind == .brt {
             let bus = SKNode()
             bus.zPosition = 1.0
-            let shadow = SKShapeNode(rectOf: CGSize(width: 22, height: 10), cornerRadius: 2.8)
-            shadow.position = CGPoint(x: 0, y: -1.6)
-            shadow.fillColor = UIColor.black.withAlphaComponent(0.35)
-            shadow.strokeColor = .clear
-            bus.addChild(shadow)
 
-            let body = SKShapeNode(rectOf: CGSize(width: 22, height: 9.6), cornerRadius: 2.4)
-            body.fillColor = liveryColor
-            body.strokeColor = uiColor(hex: "#0F172A")
-            body.lineWidth = 1.0
-            bus.addChild(body)
-
-            let roof = SKShapeNode(rectOf: CGSize(width: 17, height: 6.2), cornerRadius: 1.4)
-            roof.position = CGPoint(x: -1, y: 0)
-            roof.fillColor = .white.withAlphaComponent(0.92)
-            roof.strokeColor = .clear
-            bus.addChild(roof)
-
-            let ws = SKShapeNode(rectOf: CGSize(width: 2.8, height: 7.4), cornerRadius: 0.9)
-            ws.position = CGPoint(x: 8.6, y: 0)
-            ws.fillColor = uiColor(hex: "#0F172A")
-            ws.strokeColor = .clear
-            bus.addChild(ws)
-
+            let rig = SKNode()
+            rig.name = "lightRig"
             let conePath = CGMutablePath()
-            conePath.move(to: CGPoint(x: 11, y: 0))
-            conePath.addLine(to: CGPoint(x: 42, y: 12))
-            conePath.addLine(to: CGPoint(x: 42, y: -12))
+            conePath.move(to: CGPoint(x: 15, y: 0))
+            conePath.addLine(to: CGPoint(x: 50, y: 13))
+            conePath.addLine(to: CGPoint(x: 50, y: -13))
             conePath.closeSubpath()
             let cone = SKShapeNode(path: conePath)
-            cone.fillColor = uiColor(hex: "#FFFBEB").withAlphaComponent(timeOfDay == .nightRain ? 0.28 : (timeOfDay == .dawn ? 0.14 : 0.04))
+            cone.fillColor = uiColor(hex: "#FFFBEB").withAlphaComponent(timeOfDay == .nightRain ? 0.28 : (timeOfDay == .dawn ? 0.14 : 0.05))
             cone.strokeColor = .clear
             cone.blendMode = .add
             cone.zPosition = -0.8
-            bus.addChild(cone)
+            rig.addChild(cone)
             metroHeadlightCone = cone
+            bus.addChild(rig)
+
+            let sprite = SKSpriteNode(texture: Vehicle25DRenderer.shared.frame(for: .brtBus, headingRadians: 0).texture)
+            sprite.size = Vehicle25DRenderer.Vehicle25DKind.brtBus.sceneSize
+            sprite.color = lineColor
+            sprite.colorBlendFactor = 0.22
+            bus.addChild(sprite)
+            metroCarSprites.append(sprite)
+
+            let doorGlow = SKSpriteNode(texture: Self.radialGlowTexture)
+            doorGlow.size = CGSize(width: 44, height: 32)
+            doorGlow.color = uiColor(hex: "#FDE047")
+            doorGlow.colorBlendFactor = 1.0
+            doorGlow.blendMode = .add
+            doorGlow.alpha = 0
+            doorGlow.zPosition = -0.5
+            bus.addChild(doorGlow)
+            metroDoorGlows.append(doorGlow)
 
             root.addChild(bus)
             metroCarNodes.append(bus)
             return root
         }
 
-        // 2 Accordion Gangway Couplers behind cars
+        // 2 Accordion Gangway Couplers linking articulated 3-car subway/KTX consist
         for _ in 0..<2 {
-            let coupler = SKShapeNode(rectOf: CGSize(width: 6.5, height: 7.5), cornerRadius: 1.0)
+            let coupler = SKShapeNode(rectOf: CGSize(width: 7.5, height: 7.0), cornerRadius: 1.5)
             coupler.fillColor = uiColor(hex: "#1E293B")
             coupler.strokeColor = uiColor(hex: "#475569")
             coupler.lineWidth = 0.8
-            coupler.zPosition = -0.5
-            let rib = SKShapeNode(rectOf: CGSize(width: 1.0, height: 7.0))
-            rib.fillColor = uiColor(hex: "#475569")
-            rib.strokeColor = .clear
-            coupler.addChild(rib)
+            coupler.zPosition = -0.3
             root.addChild(coupler)
             metroCouplerNodes.append(coupler)
         }
 
-        // Helper for building a single sleek Korean metro car pointing +X
-        func makeCar(index: Int) -> SKNode {
+        // 3 Sculpted 2.5D Isometric Railcars (Lead Cab, Mid Pantograph Car, Rear Cab)
+        for idx in 0..<3 {
             let car = SKNode()
-            car.zPosition = CGFloat(3 - index) * 0.1
+            car.zPosition = CGFloat(3 - idx) * 0.1
 
-            let h: CGFloat = 10.5
-            let hh = h * 0.5
-            let bodyPath = CGMutablePath()
-            let shadowPath: CGMutablePath
+            // Warm golden open-door station dwell boarding lightspill under car flanks
+            let doorGlow = SKSpriteNode(texture: Self.radialGlowTexture)
+            doorGlow.size = CGSize(width: 48, height: 34)
+            doorGlow.color = uiColor(hex: "#FDE047")
+            doorGlow.colorBlendFactor = 1.0
+            doorGlow.blendMode = .add
+            doorGlow.alpha = 0.0
+            doorGlow.zPosition = -0.6
+            car.addChild(doorGlow)
+            metroDoorGlows.append(doorGlow)
 
-            if index == 0 {
-                // Lead car (22 x 10.5) with aerodynamic bullet nose at +X
-                let halfL: CGFloat = 11.0
-                bodyPath.move(to: CGPoint(x: -halfL, y: -hh + 1.5))
-                bodyPath.addQuadCurve(to: CGPoint(x: -halfL + 1.5, y: -hh), control: CGPoint(x: -halfL, y: -hh))
-                bodyPath.addLine(to: CGPoint(x: halfL - 5.2, y: -hh))
-                bodyPath.addQuadCurve(to: CGPoint(x: halfL, y: 0), control: CGPoint(x: halfL - 0.6, y: -hh + 0.6))
-                bodyPath.addQuadCurve(to: CGPoint(x: halfL - 5.2, y: hh), control: CGPoint(x: halfL - 0.6, y: hh - 0.6))
-                bodyPath.addLine(to: CGPoint(x: -halfL + 1.5, y: hh))
-                bodyPath.addQuadCurve(to: CGPoint(x: -halfL, y: hh - 1.5), control: CGPoint(x: -halfL, y: hh))
-                bodyPath.closeSubpath()
-                shadowPath = bodyPath.mutableCopy()!
-
-                // Volumetric headlight cone
+            if idx == 0 {
+                let rig = SKNode()
+                rig.name = "lightRig"
                 let conePath = CGMutablePath()
-                conePath.move(to: CGPoint(x: halfL - 1, y: 0))
-                conePath.addLine(to: CGPoint(x: halfL + 44, y: 15))
-                conePath.addLine(to: CGPoint(x: halfL + 44, y: -15))
+                conePath.move(to: CGPoint(x: 16, y: 0))
+                conePath.addLine(to: CGPoint(x: 58, y: 16))
+                conePath.addLine(to: CGPoint(x: 58, y: -16))
                 conePath.closeSubpath()
                 let cone = SKShapeNode(path: conePath)
-                cone.fillColor = uiColor(hex: "#FFFBEB").withAlphaComponent(timeOfDay == .nightRain ? 0.34 : (timeOfDay == .dawn ? 0.20 : 0.06))
+                cone.fillColor = uiColor(hex: "#FFFBEB").withAlphaComponent(timeOfDay == .nightRain ? 0.36 : (timeOfDay == .dawn ? 0.22 : 0.07))
                 cone.strokeColor = .clear
                 cone.blendMode = .add
-                cone.zPosition = -1.0
-                car.addChild(cone)
+                cone.zPosition = -0.9
+                rig.addChild(cone)
+                car.addChild(rig)
                 metroHeadlightCone = cone
-            } else if index == 1 {
-                // Middle car (19 x 10.5)
-                let rect = CGRect(x: -9.5, y: -hh, width: 19.0, height: h)
-                bodyPath.addRoundedRect(in: rect, cornerWidth: 1.6, cornerHeight: 1.6)
-                shadowPath = bodyPath.mutableCopy()!
-            } else {
-                // Tail car (21 x 10.5) tapered at -X
-                let halfL: CGFloat = 10.5
-                bodyPath.move(to: CGPoint(x: halfL, y: -hh + 1.5))
-                bodyPath.addQuadCurve(to: CGPoint(x: halfL - 1.5, y: -hh), control: CGPoint(x: halfL, y: -hh))
-                bodyPath.addLine(to: CGPoint(x: -halfL + 4.8, y: -hh))
-                bodyPath.addQuadCurve(to: CGPoint(x: -halfL, y: 0), control: CGPoint(x: -halfL + 0.6, y: -hh + 0.6))
-                bodyPath.addQuadCurve(to: CGPoint(x: -halfL + 4.8, y: hh), control: CGPoint(x: -halfL + 0.6, y: hh - 0.6))
-                bodyPath.addLine(to: CGPoint(x: halfL - 1.5, y: hh))
-                bodyPath.addQuadCurve(to: CGPoint(x: halfL, y: hh - 1.5), control: CGPoint(x: halfL, y: hh))
-                bodyPath.closeSubpath()
-                shadowPath = bodyPath.mutableCopy()!
             }
 
-            let shadow = SKShapeNode(path: shadowPath)
-            shadow.position = CGPoint(x: 0, y: -1.6)
-            shadow.setScale(1.06)
-            shadow.fillColor = UIColor.black.withAlphaComponent(0.45)
-            shadow.strokeColor = .clear
-            shadow.zPosition = -0.2
-            car.addChild(shadow)
+            let kind: Vehicle25DRenderer.Vehicle25DKind = (idx == 1) ? .metroMidCar : .metroLeadCab
+            let sprite = SKSpriteNode(texture: Vehicle25DRenderer.shared.frame(for: kind, headingRadians: 0).texture)
+            sprite.size = kind.sceneSize
+            sprite.color = lineColor
+            sprite.colorBlendFactor = 0.22
+            car.addChild(sprite)
+            metroCarSprites.append(sprite)
 
-            let body = SKShapeNode(path: bodyPath)
-            body.fillColor = bodyFill
-            body.strokeColor = bodyStroke
-            body.lineWidth = 1.0
-            car.addChild(body)
-
-            // Signature Korean metro purple side livery stripes
-            let stripeW: CGFloat = (index == 1) ? 17.5 : 14.0
-            let stripeX: CGFloat = (index == 0) ? -2.0 : ((index == 2) ? 1.8 : 0.0)
-            for sy in [CGFloat(hh - 1.5), CGFloat(-hh + 1.5)] {
-                let stripe = SKShapeNode(rectOf: CGSize(width: stripeW, height: 1.9), cornerRadius: 0.4)
-                stripe.position = CGPoint(x: stripeX, y: sy)
-                stripe.fillColor = liveryColor
-                stripe.strokeColor = .clear
-                car.addChild(stripe)
+            if idx == 1 {
+                // Cyan-white overhead pantograph electric acceleration arc spark
+                let spark = SKSpriteNode(texture: Self.radialGlowTexture)
+                spark.size = CGSize(width: 24, height: 24)
+                spark.position = CGPoint(x: 0, y: 13)
+                spark.color = uiColor(hex: "#7DD3FC")
+                spark.colorBlendFactor = 1.0
+                spark.blendMode = .add
+                spark.alpha = 0
+                spark.zPosition = 2.0
+                car.addChild(spark)
+                metroPantographSpark = spark
             }
 
-            // Passenger side windows along both flanks
-            let winXs: [CGFloat] = (index == 1) ? [-6.3, -2.1, 2.1, 6.3] : (index == 0 ? [-7.2, -3.2, 0.8] : [-0.8, 3.2, 7.0])
-            for wx in winXs {
-                for wy in [CGFloat(hh - 2.2), CGFloat(-hh + 2.2)] {
-                    let win = SKShapeNode(rectOf: CGSize(width: 2.6, height: 1.5), cornerRadius: 0.3)
-                    win.position = CGPoint(x: wx, y: wy)
-                    win.fillColor = windowColor
-                    win.strokeColor = .clear
-                    car.addChild(win)
-                }
-            }
-
-            // Roof AC pods
-            for ax in [CGFloat(-4.2), CGFloat(3.4)] {
-                let ac = SKShapeNode(rectOf: CGSize(width: 4.0, height: 4.2), cornerRadius: 1.0)
-                ac.position = CGPoint(x: ax + (index == 0 ? -1.4 : (index == 2 ? 1.4 : 0)), y: 0)
-                ac.fillColor = acColor
-                ac.strokeColor = uiColor(hex: "#64748B")
-                ac.lineWidth = 0.6
-                car.addChild(ac)
-            }
-
-            if index == 0 {
-                // Dark curved front windshield + cyan glint + twin white LED headlights
-                let glass = SKShapeNode(rectOf: CGSize(width: 3.2, height: 6.2), cornerRadius: 1.2)
-                glass.position = CGPoint(x: 6.8, y: 0)
-                glass.fillColor = uiColor(hex: "#0F172A")
-                glass.strokeColor = uiColor(hex: "#38BDF8").withAlphaComponent(0.55)
-                glass.lineWidth = 0.6
-                car.addChild(glass)
-
-                for hy in [CGFloat(2.4), CGFloat(-2.4)] {
-                    let hl = SKShapeNode(circleOfRadius: 1.25)
-                    hl.position = CGPoint(x: 9.8, y: hy)
-                    hl.fillColor = uiColor(hex: "#FFFBEB")
-                    hl.strokeColor = .clear
-                    car.addChild(hl)
-                }
-            } else if index == 1 {
-                // Center roof pantograph detail
-                let panto = SKShapeNode(rectOf: CGSize(width: 2.2, height: 5.0), cornerRadius: 0.4)
-                panto.fillColor = uiColor(hex: "#334155")
-                panto.strokeColor = uiColor(hex: "#CBD5E1")
-                panto.lineWidth = 0.6
-                car.addChild(panto)
-            } else {
-                // Rear cab window + twin red LED taillights
-                let glass = SKShapeNode(rectOf: CGSize(width: 2.6, height: 5.8), cornerRadius: 1.0)
-                glass.position = CGPoint(x: -6.6, y: 0)
-                glass.fillColor = uiColor(hex: "#0F172A")
-                glass.strokeColor = .clear
-                car.addChild(glass)
-
-                for ty in [CGFloat(2.4), CGFloat(-2.4)] {
-                    let tl = SKShapeNode(circleOfRadius: 1.2)
-                    tl.position = CGPoint(x: -9.4, y: ty)
-                    tl.fillColor = uiColor(hex: "#EF4444")
-                    tl.strokeColor = .clear
-                    car.addChild(tl)
-                }
-            }
-
-            return car
-        }
-
-        for idx in 0..<3 {
-            let car = makeCar(index: idx)
             root.addChild(car)
             metroCarNodes.append(car)
         }
@@ -2084,12 +2027,10 @@ final class DioramaMapScene: SKScene {
             if activeBlocks.contains(edge.id) || prepBlocks.contains(edge.id) {
                 let isActive = activeBlocks.contains(edge.id)
                 let bLine = blockLines[edge.id] ?? {
-                    guard let a = chapter.node(id: edge.from), let b = chapter.node(id: edge.to) else { return SKShapeNode() }
-                    let p = CGMutablePath()
-                    p.move(to: scenePoint(normX: a.x, normY: a.y))
-                    p.addLine(to: scenePoint(normX: b.x, normY: b.y))
-                    let s = SKShapeNode(path: p)
+                    let poly = chapter.edgePolyline(for: edge, fromNodeId: edge.from, toNodeId: edge.to, subdivisionsPerSpan: 12)
+                    let s = SKShapeNode(path: buildSplineCGPath(points: poly))
                     s.lineCap = .round
+                    s.lineJoin = .round
                     edgeOverlayLayer.addChild(s)
                     blockLines[edge.id] = s
                     return s
@@ -2134,23 +2075,26 @@ final class DioramaMapScene: SKScene {
             }
         }
 
-        // Dispatch dashed bluff line + Moving Yellow Dispatch Taxi
+        // Dispatch dashed bluff line + Moving 2.5D Yellow Dispatch Taxi along curved spline
         if let booking = engine.activeTaxiBooking, !booking.cancelled,
            (engine.playerRole == .thief || booking.dispatchSentToPolice),
            let a = chapter.node(id: booking.fromNodeId),
            let b = chapter.node(id: booking.toNodeId) {
-            let pA = scenePoint(normX: a.x, normY: a.y)
-            let pB = scenePoint(normX: b.x, normY: b.y)
-            let path = CGMutablePath()
-            path.move(to: pA)
-            path.addLine(to: pB)
+            let matchingEdge = chapter.edge(between: booking.fromNodeId, and: booking.toNodeId)
+            let poly: [NormPoint] = matchingEdge.map {
+                chapter.edgePolyline(for: $0, fromNodeId: booking.fromNodeId, toNodeId: booking.toNodeId, subdivisionsPerSpan: 12)
+            } ?? [NormPoint(x: a.x, y: a.y), NormPoint(x: b.x, y: b.y)]
+            let path = buildSplineCGPath(points: poly)
             dispatchLine?.path = path.copy(dashingWithPhase: CGFloat(-pulseTime * 28), lengths: [8, 6])
             dispatchLine?.isHidden = false
 
             if let dTaxi = dispatchTaxiNode {
-                let frac = CGFloat((pulseTime * 0.24).truncatingRemainder(dividingBy: 1.0))
-                dTaxi.position = CGPoint(x: pA.x + (pB.x - pA.x) * frac, y: pA.y + (pB.y - pA.y) * frac)
-                dTaxi.zRotation = atan2(pB.y - pA.y, pB.x - pA.x)
+                let frac = (pulseTime * 0.24).truncatingRemainder(dividingBy: 1.0)
+                let sample = ChapterDefinition.samplePolyline(poly, progress: frac)
+                dTaxi.position = scenePoint(normX: sample.point.x, normY: sample.point.y)
+                let taxiAng = atan2(-CGFloat(sample.tangentY) * mapRect.height, CGFloat(sample.tangentX) * mapRect.width)
+                dispatchTaxiSprite?.texture = Vehicle25DRenderer.shared.frame(for: .yellowTaxi, headingRadians: taxiAng).texture
+                dTaxi.childNode(withName: "lightRig")?.zRotation = taxiAng
                 dTaxi.isHidden = false
             }
         } else {
@@ -2284,11 +2228,14 @@ final class DioramaMapScene: SKScene {
             pincerBeamLayer.addChild(spinRing)
         }
 
-        // Transit vehicle: 3-car articulated train (.subway/.rail) OR single vessel/bus (.ferry/.brt)
+        // Transit vehicle: 2.5D articulated 3-car train (.subway/.rail) OR single vessel/bus (.ferry/.brt)
         let carCount = max(1, metroCarNodes.count)
-        let samples = engine.metroCarSamples(carCount: carCount, spacingNorm: 0.032)
+        let samples = engine.metroCarSamples(carCount: carCount, spacingNorm: 0.030)
         if samples.count == carCount, !metroCarNodes.isEmpty, let root = metroTrainRoot {
             root.isHidden = false
+            let atStation = engine.isMetroAtStation
+            let accelSpark = (!atStation && engine.metroSegmentProgress < 0.18 && engine.metroSpeedFactor > 0.55)
+            let dwellAlpha: CGFloat = atStation ? CGFloat(0.45 + 0.35 * abs(sin(pulseTime * 11.0))) : 0.0
             var carPts: [CGPoint] = []
             carPts.reserveCapacity(carCount)
             for idx in 0..<carCount {
@@ -2296,8 +2243,40 @@ final class DioramaMapScene: SKScene {
                 let pt = scenePoint(normX: s.point.x, normY: s.point.y)
                 carPts.append(pt)
                 metroCarNodes[idx].position = pt
-                // Account for inverted Y axis in scenePoint when converting normalized tangent to scene radians
-                metroCarNodes[idx].zRotation = atan2(-CGFloat(s.tangentY) * mapRect.height, CGFloat(s.tangentX) * mapRect.width)
+                let ang = atan2(-CGFloat(s.tangentY) * mapRect.height, CGFloat(s.tangentX) * mapRect.width)
+                if idx < metroCarSprites.count {
+                    let kind: Vehicle25DRenderer.Vehicle25DKind
+                    let spriteAng: CGFloat
+                    switch activeTransitKind {
+                    case .ferry:
+                        kind = .ferryVessel
+                        spriteAng = ang
+                    case .brt:
+                        kind = .brtBus
+                        spriteAng = ang
+                    case .subway, .rail:
+                        if idx == 1 {
+                            kind = .metroMidCar
+                            spriteAng = ang
+                        } else if idx == 2 {
+                            kind = .metroLeadCab
+                            spriteAng = ang + .pi
+                        } else {
+                            kind = .metroLeadCab
+                            spriteAng = ang
+                        }
+                    }
+                    metroCarSprites[idx].texture = Vehicle25DRenderer.shared.frame(for: kind, headingRadians: spriteAng).texture
+                }
+                if idx == 0 {
+                    metroCarNodes[idx].childNode(withName: "lightRig")?.zRotation = ang
+                }
+                if idx < metroDoorGlows.count {
+                    metroDoorGlows[idx].alpha = dwellAlpha
+                }
+            }
+            if let spark = metroPantographSpark {
+                spark.alpha = accelSpark ? CGFloat(0.35 + 0.65 * abs(sin(pulseTime * 28.0))) : 0.0
             }
             if carCount == 3, metroCouplerNodes.count == 2 {
                 for cIdx in 0..<2 {
@@ -2475,7 +2454,7 @@ final class DioramaMapScene: SKScene {
                 unitStealthRings[unit.id]?.isHidden = true
             }
 
-            // Switch between Police Patrol Car / Police Moto / Yellow Taxi / Ally Getaway Car / Subway Rider / Foot
+            // Switch between 2.5D Police Patrol Car / Police Moto / Yellow Taxi / Ally Getaway Car / Subway Rider / Foot
             let showPrimaryCar: Bool = (unit.role == .police && unit.transport == .car)
                 || (unit.role == .thief && unit.transport == .taxi)
             let showMoto: Bool = (unit.role == .police && unit.transport == .moto)
@@ -2483,7 +2462,7 @@ final class DioramaMapScene: SKScene {
             let showMetroRider: Bool = (unit.transport == .metro)
             let showAnyVehicle = showPrimaryCar || showMoto || showAllyCar
 
-            let targetAngle: CGFloat? = {
+            let rawTargetAngle: CGFloat? = {
                 if let heading = engine.unitHeading(for: unit) {
                     let a = atan2(-CGFloat(heading.y) * mapRect.height, CGFloat(heading.x) * mapRect.width)
                     lastUnitHeadings[unit.id] = a
@@ -2492,17 +2471,49 @@ final class DioramaMapScene: SKScene {
                 return lastUnitHeadings[unit.id]
             }()
 
+            // Smooth shortest-arc angular interpolation for silky 2.5D cornering
+            let smoothAngle: CGFloat = {
+                guard let tgt = rawTargetAngle else { return smoothUnitHeadings[unit.id] ?? 0 }
+                guard let cur = smoothUnitHeadings[unit.id] else {
+                    smoothUnitHeadings[unit.id] = tgt
+                    return tgt
+                }
+                var diff = (tgt - cur).truncatingRemainder(dividingBy: .pi * 2.0)
+                if diff > .pi { diff -= .pi * 2.0 }
+                if diff < -.pi { diff += .pi * 2.0 }
+                let next = cur + diff * 0.28
+                smoothUnitHeadings[unit.id] = next
+                return next
+            }()
+
             if let carNode = unitCarNodes[unit.id] {
                 carNode.isHidden = !showPrimaryCar
-                if showPrimaryCar, let a = targetAngle { carNode.zRotation = a }
+                if showPrimaryCar {
+                    let kind: Vehicle25DRenderer.Vehicle25DKind = unit.role == .police ? .policeCruiser : .yellowTaxi
+                    unitCarSprites[unit.id]?.texture = Vehicle25DRenderer.shared.frame(for: kind, headingRadians: smoothAngle).texture
+                    carNode.childNode(withName: "lightRig")?.zRotation = smoothAngle
+                    if unit.role == .police {
+                        unitLightbarRed[unit.id]?.position = Vehicle25DRenderer.projectOffset(forward: -0.6, right: -3.2, up: 16.5, headingRadians: smoothAngle)
+                        unitLightbarBlue[unit.id]?.position = Vehicle25DRenderer.projectOffset(forward: -0.6, right: 3.2, up: 16.5, headingRadians: smoothAngle)
+                    }
+                }
             }
             if let motoNode = unitMotoNodes[unit.id] {
                 motoNode.isHidden = !showMoto
-                if showMoto, let a = targetAngle { motoNode.zRotation = a }
+                if showMoto {
+                    unitMotoSprites[unit.id]?.texture = Vehicle25DRenderer.shared.frame(for: .policeMoto, headingRadians: smoothAngle).texture
+                    motoNode.childNode(withName: "lightRig")?.zRotation = smoothAngle
+                }
             }
             if let allyNode = unitAllyCarNodes[unit.id] {
                 allyNode.isHidden = !showAllyCar
-                if showAllyCar, let a = targetAngle { allyNode.zRotation = a }
+                if showAllyCar {
+                    unitAllyCarSprites[unit.id]?.texture = Vehicle25DRenderer.shared.frame(for: .allyCoupe, headingRadians: smoothAngle).texture
+                    allyNode.childNode(withName: "lightRig")?.zRotation = smoothAngle
+                }
+            }
+            if let badge = unitBadgeNodes[unit.id] {
+                badge.position = CGPoint(x: 0, y: showAnyVehicle ? 22 : -17)
             }
             if let portrait = unitPortraitGroups[unit.id] {
                 portrait.isHidden = showAnyVehicle
@@ -2626,40 +2637,56 @@ final class DioramaMapScene: SKScene {
 
             if unit.role == engine.playerRole && !unit.targetQueue.isEmpty {
                 let chevColor = unit.role == .police
-                    ? UIColor(red: 0.22, green: 0.74, blue: 0.97, alpha: 0.75)
-                    : UIColor(red: 0.98, green: 0.80, blue: 0.08, alpha: 0.80)
-                var prev = curPt
+                    ? UIColor(red: 0.22, green: 0.74, blue: 0.97, alpha: 0.80)
+                    : UIColor(red: 0.98, green: 0.80, blue: 0.08, alpha: 0.84)
+                var prevNodeId = unit.toNodeId ?? unit.currentNodeId
+                var startFromUnit = true
                 for targetId in unit.targetQueue {
                     guard let tNode = chapter.node(id: targetId) else { continue }
-                    let next = scenePoint(normX: tNode.x, normY: tNode.y)
-                    let dx = next.x - prev.x, dy = next.y - prev.y
-                    let dist = hypot(dx, dy)
-                    if dist > 18 {
-                        let angle = atan2(dy, dx)
-                        let line = CGMutablePath()
-                        line.move(to: prev); line.addLine(to: next)
-                        let pathNode = SKShapeNode(path: line.copy(dashingWithPhase: CGFloat(-pulseTime * 22), lengths: [5, 7]))
-                        pathNode.strokeColor = chevColor.withAlphaComponent(0.55)
-                        pathNode.lineWidth = 2.0
-                        routeChevronLayer.addChild(pathNode)
-
-                        let phase = CGFloat((pulseTime * 0.9).truncatingRemainder(dividingBy: 1.0))
-                        let cx = prev.x + dx * phase
-                        let cy = prev.y + dy * phase
-                        let arrow = CGMutablePath()
-                        arrow.move(to: CGPoint(x: -5, y: 4.5))
-                        arrow.addLine(to: CGPoint(x: 4, y: 0))
-                        arrow.addLine(to: CGPoint(x: -5, y: -4.5))
-                        let cNode = SKShapeNode(path: arrow)
-                        cNode.position = CGPoint(x: cx, y: cy)
-                        cNode.zRotation = angle
-                        cNode.strokeColor = chevColor
-                        cNode.lineWidth = 2.2
-                        cNode.lineCap = .round
-                        cNode.lineJoin = .round
-                        routeChevronLayer.addChild(cNode)
+                    let poly: [NormPoint]
+                    if startFromUnit {
+                        let nextPt = scenePoint(normX: tNode.x, normY: tNode.y)
+                        if let e = chapter.edge(between: prevNodeId, and: targetId) {
+                            poly = chapter.edgePolyline(for: e, fromNodeId: prevNodeId, toNodeId: targetId, subdivisionsPerSpan: 10)
+                        } else {
+                            poly = [uPos, NormPoint(x: tNode.x, y: tNode.y)]
+                        }
+                        startFromUnit = false
+                        _ = nextPt
+                    } else if let e = chapter.edge(between: prevNodeId, and: targetId) {
+                        poly = chapter.edgePolyline(for: e, fromNodeId: prevNodeId, toNodeId: targetId, subdivisionsPerSpan: 10)
+                    } else if let pNode = chapter.node(id: prevNodeId) {
+                        poly = [NormPoint(x: pNode.x, y: pNode.y), NormPoint(x: tNode.x, y: tNode.y)]
+                    } else {
+                        prevNodeId = targetId
+                        continue
                     }
-                    prev = next
+
+                    let line = buildSplineCGPath(points: poly)
+                    let pathNode = SKShapeNode(path: line.copy(dashingWithPhase: CGFloat(-pulseTime * 24), lengths: [6, 7]))
+                    pathNode.strokeColor = chevColor.withAlphaComponent(0.62)
+                    pathNode.lineWidth = 2.2
+                    pathNode.lineJoin = .round
+                    routeChevronLayer.addChild(pathNode)
+
+                    let phase = (pulseTime * 0.85).truncatingRemainder(dividingBy: 1.0)
+                    let samp = ChapterDefinition.samplePolyline(poly, progress: phase)
+                    let sp = scenePoint(normX: samp.point.x, normY: samp.point.y)
+                    let angle = atan2(-CGFloat(samp.tangentY) * mapRect.height, CGFloat(samp.tangentX) * mapRect.width)
+                    let arrow = CGMutablePath()
+                    arrow.move(to: CGPoint(x: -5, y: 4.5))
+                    arrow.addLine(to: CGPoint(x: 4, y: 0))
+                    arrow.addLine(to: CGPoint(x: -5, y: -4.5))
+                    let cNode = SKShapeNode(path: arrow)
+                    cNode.position = sp
+                    cNode.zRotation = angle
+                    cNode.strokeColor = chevColor
+                    cNode.lineWidth = 2.4
+                    cNode.lineCap = .round
+                    cNode.lineJoin = .round
+                    routeChevronLayer.addChild(cNode)
+
+                    prevNodeId = targetId
                 }
             }
         }
@@ -2678,15 +2705,12 @@ final class DioramaMapScene: SKScene {
 
         let blocks = Set(snapshot.blockedEdgeIds)
         for edge in chapter.edges {
-            if blocks.contains(edge.id),
-               let a = chapter.node(id: edge.from),
-               let b = chapter.node(id: edge.to) {
+            if blocks.contains(edge.id) {
                 let bl = blockLines[edge.id] ?? {
-                    let p = CGMutablePath()
-                    p.move(to: scenePoint(normX: a.x, normY: a.y))
-                    p.addLine(to: scenePoint(normX: b.x, normY: b.y))
-                    let s = SKShapeNode(path: p)
+                    let poly = chapter.edgePolyline(for: edge, fromNodeId: edge.from, toNodeId: edge.to, subdivisionsPerSpan: 12)
+                    let s = SKShapeNode(path: buildSplineCGPath(points: poly))
                     s.lineCap = .round
+                    s.lineJoin = .round
                     s.strokeColor = UIColor(red: 0.94, green: 0.27, blue: 0.27, alpha: 0.9)
                     s.lineWidth = 6.5
                     edgeOverlayLayer.addChild(s)
@@ -2796,14 +2820,14 @@ final class DioramaMapScene: SKScene {
         container.addChild(portraitGroup)
         unitPortraitGroups[unit.id] = portraitGroup
 
-        // Role-specific rotating top-down vehicle (Police Patrol Car / Thief Yellow Taxi)
+        // Role-specific 2.5D isometric vehicle (Police Patrol Car / Thief Yellow Taxi)
         let carNode: SKNode
         if unit.role == .police {
             carNode = makePoliceCarNode(unitId: unit.id, timeOfDay: activeTimeOfDay)
             carNode.isHidden = (unit.transport != .car)
             portraitGroup.isHidden = !carNode.isHidden
         } else {
-            carNode = makeYellowTaxiNode(timeOfDay: activeTimeOfDay)
+            carNode = makeYellowTaxiNode(unitId: unit.id, timeOfDay: activeTimeOfDay)
             carNode.isHidden = (unit.transport != .taxi)
             portraitGroup.isHidden = !carNode.isHidden
 
@@ -2821,14 +2845,14 @@ final class DioramaMapScene: SKScene {
         container.addChild(carNode)
         unitCarNodes[unit.id] = carNode
 
-        // Secondary role vehicles: Police Motorcycle & Thief Ally Getaway Car
+        // Secondary 2.5D role vehicles: Police Motorcycle & Thief Ally Getaway Coupe
         if unit.role == .police {
-            let moto = makePoliceMotoNode(timeOfDay: activeTimeOfDay)
+            let moto = makePoliceMotoNode(unitId: unit.id, timeOfDay: activeTimeOfDay)
             moto.isHidden = (unit.transport != .moto)
             container.addChild(moto)
             unitMotoNodes[unit.id] = moto
         } else {
-            let allyCar = makeAllyCarNode(timeOfDay: activeTimeOfDay)
+            let allyCar = makeAllyCarNode(unitId: unit.id, timeOfDay: activeTimeOfDay)
             allyCar.isHidden = (unit.transport != .allyCar)
             container.addChild(allyCar)
             unitAllyCarNodes[unit.id] = allyCar
@@ -2840,9 +2864,12 @@ final class DioramaMapScene: SKScene {
         container.addChild(metroHalo)
         unitMetroHaloNodes[unit.id] = metroHalo
 
-        let badge = SKShapeNode(rectOf: CGSize(width: unit.role == .police ? 26 : 22, height: 11), cornerRadius: 4)
-        badge.position = CGPoint(x: 0, y: -16)
-        badge.zPosition = 2.0
+        let showAnyVeh = (unit.role == .police && (unit.transport == .car || unit.transport == .moto))
+            || (unit.role == .thief && (unit.transport == .taxi || unit.transport == .allyCar))
+        let badge = SKShapeNode(rectOf: CGSize(width: unit.role == .police ? 26 : 22, height: 12), cornerRadius: 4.5)
+        badge.position = CGPoint(x: 0, y: showAnyVeh ? 22 : -17)
+        badge.zPosition = 3.0
+        unitBadgeNodes[unit.id] = badge
         badge.fillColor = unit.role == .police
             ? UIColor(red: 0.11, green: 0.31, blue: 0.78, alpha: 1)
             : UIColor(red: 0.94, green: 0.27, blue: 0.27, alpha: 1)
@@ -2872,333 +2899,110 @@ final class DioramaMapScene: SKScene {
         return container
     }
 
-    // MARK: - Top-Down Korean Vehicles (Police Patrol Car & Yellow Taxi) + "슉!" Vanish VFX
+    // MARK: - 2.5D Isometric Korean Vehicles (48-Angle Pre-Baked Atlas) + "슉!" Vanish VFX
+
+    private func makeHeadlightRig(range: CGFloat, halfSpread: CGFloat, alpha: CGFloat, colorHex: String = "#FFFBEB") -> (rig: SKNode, cone: SKShapeNode) {
+        let rig = SKNode()
+        rig.name = "lightRig"
+        let cp = CGMutablePath()
+        cp.move(to: CGPoint(x: 10, y: 0))
+        cp.addLine(to: CGPoint(x: range, y: halfSpread))
+        cp.addLine(to: CGPoint(x: range, y: -halfSpread))
+        cp.closeSubpath()
+        let cone = SKShapeNode(path: cp)
+        cone.fillColor = uiColor(hex: colorHex).withAlphaComponent(alpha)
+        cone.strokeColor = .clear
+        cone.blendMode = .add
+        cone.zPosition = -0.8
+        rig.addChild(cone)
+        return (rig, cone)
+    }
 
     private func makePoliceCarNode(unitId: Int, timeOfDay: TimeOfDay) -> SKNode {
         let car = SKNode()
-
-        // 1) Additive front headlight beam cone
-        let conePath = CGMutablePath()
-        conePath.move(to: CGPoint(x: 14, y: 0))
-        conePath.addLine(to: CGPoint(x: 52, y: 14))
-        conePath.addLine(to: CGPoint(x: 52, y: -14))
-        conePath.closeSubpath()
-        let cone = SKShapeNode(path: conePath)
-        cone.fillColor = uiColor(hex: "#FFFBEB").withAlphaComponent(timeOfDay == .nightRain ? 0.28 : (timeOfDay == .dawn ? 0.16 : 0.05))
-        cone.strokeColor = .clear
-        cone.blendMode = .add
-        cone.zPosition = -1.2
-        car.addChild(cone)
+        let alpha: CGFloat = timeOfDay == .nightRain ? 0.30 : (timeOfDay == .dawn ? 0.18 : 0.05)
+        let (rig, cone) = makeHeadlightRig(range: 56, halfSpread: 15, alpha: alpha)
+        car.addChild(rig)
         unitHeadlightCones[unitId] = cone
 
-        // 2) Soft drop shadow
-        let shadow = SKShapeNode(rectOf: CGSize(width: 31, height: 16.5), cornerRadius: 5.5)
-        shadow.position = CGPoint(x: 0, y: -2.0)
-        shadow.fillColor = UIColor.black.withAlphaComponent(0.45)
-        shadow.strokeColor = .clear
-        shadow.zPosition = -0.5
-        car.addChild(shadow)
+        let sprite = SKSpriteNode(texture: Vehicle25DRenderer.shared.frame(for: .policeCruiser, headingRadians: 0).texture)
+        sprite.size = Vehicle25DRenderer.Vehicle25DKind.policeCruiser.sceneSize
+        car.addChild(sprite)
+        unitCarSprites[unitId] = sprite
 
-        // 3) Crisp white Korean Police patrol sedan chassis (30 x 15 pointing +X)
-        let body = SKShapeNode(rectOf: CGSize(width: 30, height: 15), cornerRadius: 4.8)
-        body.fillColor = uiColor(hex: "#F8FAFC")
-        body.strokeColor = uiColor(hex: "#1E293B")
-        body.lineWidth = 1.15
-        car.addChild(body)
+        // Additive Red/Blue LED Roof Strobe Glows aligned dynamically to 3D roof lightbar
+        let redGlow = SKSpriteNode(texture: Self.radialGlowTexture)
+        redGlow.size = CGSize(width: 24, height: 24)
+        redGlow.color = uiColor(hex: "#FF2A3C")
+        redGlow.colorBlendFactor = 1.0
+        redGlow.blendMode = .add
+        redGlow.zPosition = 1.2
+        car.addChild(redGlow)
+        unitLightbarRed[unitId] = redGlow
 
-        // 4) Korean Police Royal Blue side & hood livery stripes + gold trim
-        for sy in [CGFloat(5.2), CGFloat(-5.2)] {
-            let stripe = SKShapeNode(rectOf: CGSize(width: 22, height: 2.8), cornerRadius: 0.6)
-            stripe.position = CGPoint(x: -0.5, y: sy)
-            stripe.fillColor = uiColor(hex: "#1D4ED8")
-            stripe.strokeColor = .clear
-            car.addChild(stripe)
-        }
-        let hoodStripe = SKShapeNode(rectOf: CGSize(width: 5.8, height: 8.6), cornerRadius: 1.0)
-        hoodStripe.position = CGPoint(x: 10.6, y: 0)
-        hoodStripe.fillColor = uiColor(hex: "#1D4ED8")
-        hoodStripe.strokeColor = .clear
-        car.addChild(hoodStripe)
-
-        let goldLine = SKShapeNode(rectOf: CGSize(width: 22, height: 0.9))
-        goldLine.position = CGPoint(x: -0.5, y: 0)
-        goldLine.fillColor = uiColor(hex: "#FACC15")
-        goldLine.strokeColor = .clear
-        car.addChild(goldLine)
-
-        // 5) Dark tinted front windshield & rear window
-        let frontGlass = SKShapeNode(rectOf: CGSize(width: 4.6, height: 10.8), cornerRadius: 1.5)
-        frontGlass.position = CGPoint(x: 5.2, y: 0)
-        frontGlass.fillColor = uiColor(hex: "#0F172A")
-        frontGlass.strokeColor = uiColor(hex: "#38BDF8").withAlphaComponent(0.55)
-        frontGlass.lineWidth = 0.6
-        car.addChild(frontGlass)
-
-        let rearGlass = SKShapeNode(rectOf: CGSize(width: 3.4, height: 10.0), cornerRadius: 1.2)
-        rearGlass.position = CGPoint(x: -8.6, y: 0)
-        rearGlass.fillColor = uiColor(hex: "#0F172A")
-        rearGlass.strokeColor = .clear
-        car.addChild(rearGlass)
-
-        // 6) Roof Red / Blue LED Lightbar (경광등)
-        let mount = SKShapeNode(rectOf: CGSize(width: 3.6, height: 11.4), cornerRadius: 1.0)
-        mount.position = CGPoint(x: -0.8, y: 0)
-        mount.fillColor = uiColor(hex: "#0F172A")
-        mount.strokeColor = uiColor(hex: "#94A3B8")
-        mount.lineWidth = 0.6
-        car.addChild(mount)
-
-        let redLED = SKShapeNode(rectOf: CGSize(width: 2.8, height: 4.8), cornerRadius: 0.8)
-        redLED.position = CGPoint(x: -0.8, y: 3.0)
-        redLED.fillColor = uiColor(hex: "#EF4444")
-        redLED.strokeColor = .clear
-        car.addChild(redLED)
-        unitLightbarRed[unitId] = redLED
-
-        let blueLED = SKShapeNode(rectOf: CGSize(width: 2.8, height: 4.8), cornerRadius: 0.8)
-        blueLED.position = CGPoint(x: -0.8, y: -3.0)
-        blueLED.fillColor = uiColor(hex: "#3B82F6")
-        blueLED.strokeColor = .clear
-        car.addChild(blueLED)
-        unitLightbarBlue[unitId] = blueLED
-
-        // 7) Twin front LED headlights & rear red brake lights
-        for ly in [CGFloat(4.2), CGFloat(-4.2)] {
-            let hl = SKShapeNode(circleOfRadius: 1.35)
-            hl.position = CGPoint(x: 14.2, y: ly)
-            hl.fillColor = uiColor(hex: "#FFFBEB")
-            hl.strokeColor = .clear
-            car.addChild(hl)
-
-            let tl = SKShapeNode(circleOfRadius: 1.2)
-            tl.position = CGPoint(x: -14.2, y: ly)
-            tl.fillColor = uiColor(hex: "#EF4444")
-            tl.strokeColor = .clear
-            car.addChild(tl)
-        }
+        let blueGlow = SKSpriteNode(texture: Self.radialGlowTexture)
+        blueGlow.size = CGSize(width: 24, height: 24)
+        blueGlow.color = uiColor(hex: "#2590FF")
+        blueGlow.colorBlendFactor = 1.0
+        blueGlow.blendMode = .add
+        blueGlow.zPosition = 1.2
+        car.addChild(blueGlow)
+        unitLightbarBlue[unitId] = blueGlow
 
         return car
     }
 
-    private func makeYellowTaxiNode(timeOfDay: TimeOfDay) -> SKNode {
+    private func makeYellowTaxiNode(unitId: Int, timeOfDay: TimeOfDay) -> SKNode {
         let taxi = SKNode()
+        let alpha: CGFloat = timeOfDay == .nightRain ? 0.28 : (timeOfDay == .dawn ? 0.16 : 0.05)
+        let (rig, _) = makeHeadlightRig(range: 50, halfSpread: 13.5, alpha: alpha)
+        taxi.addChild(rig)
 
-        // 1) Additive front headlight beam cone
-        let conePath = CGMutablePath()
-        conePath.move(to: CGPoint(x: 13.5, y: 0))
-        conePath.addLine(to: CGPoint(x: 48, y: 13))
-        conePath.addLine(to: CGPoint(x: 48, y: -13))
-        conePath.closeSubpath()
-        let cone = SKShapeNode(path: conePath)
-        cone.fillColor = uiColor(hex: "#FFFBEB").withAlphaComponent(timeOfDay == .nightRain ? 0.26 : (timeOfDay == .dawn ? 0.15 : 0.05))
-        cone.strokeColor = .clear
-        cone.blendMode = .add
-        cone.zPosition = -1.2
-        taxi.addChild(cone)
-
-        // 2) Soft drop shadow
-        let shadow = SKShapeNode(rectOf: CGSize(width: 30, height: 16), cornerRadius: 5.2)
-        shadow.position = CGPoint(x: 0, y: -2.0)
-        shadow.fillColor = UIColor.black.withAlphaComponent(0.45)
-        shadow.strokeColor = .clear
-        shadow.zPosition = -0.5
-        taxi.addChild(shadow)
-
-        // 3) Vivid Korean Yellow Taxi chassis (29 x 15 pointing +X)
-        let body = SKShapeNode(rectOf: CGSize(width: 29, height: 15), cornerRadius: 4.8)
-        body.fillColor = uiColor(hex: "#FACC15")
-        body.strokeColor = uiColor(hex: "#713F12")
-        body.lineWidth = 1.15
-        taxi.addChild(body)
-
-        // 4) Classic black/white checkered door trim along flanks
-        for idx in 0..<5 {
-            let cx = CGFloat(-7.0 + Double(idx) * 3.5)
-            for cy in [CGFloat(5.6), CGFloat(-5.6)] {
-                let sq = SKShapeNode(rectOf: CGSize(width: 2.6, height: 1.8))
-                sq.position = CGPoint(x: cx, y: cy)
-                sq.fillColor = (idx % 2 == 0) ? uiColor(hex: "#0F172A") : .white
-                sq.strokeColor = .clear
-                taxi.addChild(sq)
-            }
+        let sprite = SKSpriteNode(texture: Vehicle25DRenderer.shared.frame(for: .yellowTaxi, headingRadians: 0).texture)
+        sprite.size = Vehicle25DRenderer.Vehicle25DKind.yellowTaxi.sceneSize
+        taxi.addChild(sprite)
+        if unitId == -99 {
+            dispatchTaxiSprite = sprite
+        } else {
+            unitCarSprites[unitId] = sprite
         }
 
-        // 5) Dark tinted front windshield & rear window
-        let frontGlass = SKShapeNode(rectOf: CGSize(width: 4.4, height: 10.6), cornerRadius: 1.4)
-        frontGlass.position = CGPoint(x: 5.2, y: 0)
-        frontGlass.fillColor = uiColor(hex: "#0F172A")
-        frontGlass.strokeColor = .clear
-        taxi.addChild(frontGlass)
-
-        let rearGlass = SKShapeNode(rectOf: CGSize(width: 3.2, height: 9.8), cornerRadius: 1.2)
-        rearGlass.position = CGPoint(x: -8.2, y: 0)
-        rearGlass.fillColor = uiColor(hex: "#0F172A")
-        rearGlass.strokeColor = .clear
-        taxi.addChild(rearGlass)
-
-        // 6) Luminous roof "TAXI" sign cap
         let signGlow = SKSpriteNode(texture: Self.radialGlowTexture)
         signGlow.size = CGSize(width: 22, height: 18)
-        signGlow.position = CGPoint(x: -0.8, y: 0)
+        signGlow.position = CGPoint(x: 0, y: 12)
         signGlow.color = uiColor(hex: "#FEF08A")
         signGlow.colorBlendFactor = 1.0
         signGlow.blendMode = .add
-        signGlow.alpha = timeOfDay == .day ? 0.25 : 0.72
+        signGlow.alpha = timeOfDay == .day ? 0.20 : 0.65
+        signGlow.zPosition = 1.0
         taxi.addChild(signGlow)
-
-        let roofCap = SKShapeNode(rectOf: CGSize(width: 4.6, height: 7.4), cornerRadius: 1.2)
-        roofCap.position = CGPoint(x: -0.8, y: 0)
-        roofCap.fillColor = uiColor(hex: "#FEF08A")
-        roofCap.strokeColor = uiColor(hex: "#92400E")
-        roofCap.lineWidth = 0.85
-        taxi.addChild(roofCap)
-
-        // 7) Twin front LED headlights & rear red taillights
-        for ly in [CGFloat(4.2), CGFloat(-4.2)] {
-            let hl = SKShapeNode(circleOfRadius: 1.3)
-            hl.position = CGPoint(x: 13.8, y: ly)
-            hl.fillColor = uiColor(hex: "#FFFBEB")
-            hl.strokeColor = .clear
-            taxi.addChild(hl)
-
-            let tl = SKShapeNode(circleOfRadius: 1.2)
-            tl.position = CGPoint(x: -13.8, y: ly)
-            tl.fillColor = uiColor(hex: "#EF4444")
-            tl.strokeColor = .clear
-            taxi.addChild(tl)
-        }
 
         return taxi
     }
 
-    private func makePoliceMotoNode(timeOfDay: TimeOfDay) -> SKNode {
+    private func makePoliceMotoNode(unitId: Int, timeOfDay: TimeOfDay) -> SKNode {
         let moto = SKNode()
+        let alpha: CGFloat = timeOfDay == .day ? 0.08 : 0.30
+        let (rig, _) = makeHeadlightRig(range: 48, halfSpread: 10.5, alpha: alpha, colorHex: "#BAE6FD")
+        moto.addChild(rig)
 
-        // Single tight additive pursuit headlight beam
-        let conePath = CGMutablePath()
-        conePath.move(to: CGPoint(x: 11, y: 0))
-        conePath.addLine(to: CGPoint(x: 46, y: 10))
-        conePath.addLine(to: CGPoint(x: 46, y: -10))
-        conePath.closeSubpath()
-        let cone = SKShapeNode(path: conePath)
-        cone.fillColor = UIColor(red: 0.72, green: 0.92, blue: 1.0, alpha: timeOfDay == .day ? 0.14 : 0.30)
-        cone.strokeColor = .clear
-        cone.blendMode = .add
-        moto.addChild(cone)
-
-        // Contact shadow
-        let shadow = SKShapeNode(rectOf: CGSize(width: 24, height: 10), cornerRadius: 4)
-        shadow.position = CGPoint(x: 0, y: -1.5)
-        shadow.fillColor = UIColor.black.withAlphaComponent(0.42)
-        shadow.strokeColor = .clear
-        moto.addChild(shadow)
-
-        // Sleek narrow police fairing body
-        let body = SKShapeNode(rectOf: CGSize(width: 22, height: 8.6), cornerRadius: 4)
-        body.fillColor = uiColor(hex: "#F8FAFC")
-        body.strokeColor = uiColor(hex: "#1E3A8A")
-        body.lineWidth = 1.6
-        moto.addChild(body)
-
-        // Blue side stripes
-        let stripe = SKShapeNode(rectOf: CGSize(width: 14, height: 4.4), cornerRadius: 2)
-        stripe.fillColor = uiColor(hex: "#1D4ED8")
-        stripe.strokeColor = .clear
-        moto.addChild(stripe)
-
-        // Wide pursuit handlebars
-        let bar = SKShapeNode(rectOf: CGSize(width: 2.2, height: 14), cornerRadius: 1)
-        bar.position = CGPoint(x: 6.5, y: 0)
-        bar.fillColor = uiColor(hex: "#94A3B8")
-        bar.strokeColor = .clear
-        moto.addChild(bar)
-
-        // Officer white helmet
-        let helmet = SKShapeNode(circleOfRadius: 4.2)
-        helmet.position = CGPoint(x: -1, y: 0)
-        helmet.fillColor = uiColor(hex: "#FFFFFF")
-        helmet.strokeColor = uiColor(hex: "#0F172A")
-        helmet.lineWidth = 1.2
-        moto.addChild(helmet)
-
-        // Mini rear red/blue strobe pods
-        let redPod = SKShapeNode(circleOfRadius: 2.0)
-        redPod.position = CGPoint(x: -9.5, y: 2.8)
-        redPod.fillColor = uiColor(hex: "#EF4444")
-        redPod.strokeColor = .clear
-        moto.addChild(redPod)
-
-        let bluePod = SKShapeNode(circleOfRadius: 2.0)
-        bluePod.position = CGPoint(x: -9.5, y: -2.8)
-        bluePod.fillColor = uiColor(hex: "#38BDF8")
-        bluePod.strokeColor = .clear
-        moto.addChild(bluePod)
-
+        let sprite = SKSpriteNode(texture: Vehicle25DRenderer.shared.frame(for: .policeMoto, headingRadians: 0).texture)
+        sprite.size = Vehicle25DRenderer.Vehicle25DKind.policeMoto.sceneSize
+        moto.addChild(sprite)
+        unitMotoSprites[unitId] = sprite
         return moto
     }
 
-    private func makeAllyCarNode(timeOfDay: TimeOfDay) -> SKNode {
+    private func makeAllyCarNode(unitId: Int, timeOfDay: TimeOfDay) -> SKNode {
         let coupe = SKNode()
+        let alpha: CGFloat = timeOfDay == .day ? 0.09 : 0.32
+        let (rig, _) = makeHeadlightRig(range: 58, halfSpread: 16, alpha: alpha, colorHex: "#FDE68A")
+        coupe.addChild(rig)
 
-        // Twin wide xenon headlight cones
-        for sy in [CGFloat(5.5), CGFloat(-5.5)] {
-            let cp = CGMutablePath()
-            cp.move(to: CGPoint(x: 15, y: sy))
-            cp.addLine(to: CGPoint(x: 56, y: sy + 9))
-            cp.addLine(to: CGPoint(x: 56, y: sy - 9))
-            cp.closeSubpath()
-            let cone = SKShapeNode(path: cp)
-            cone.fillColor = UIColor(red: 1.0, green: 0.90, blue: 0.56, alpha: timeOfDay == .day ? 0.14 : 0.30)
-            cone.strokeColor = .clear
-            cone.blendMode = .add
-            coupe.addChild(cone)
-        }
-
-        // Shadow
-        let shadow = SKShapeNode(rectOf: CGSize(width: 32, height: 18), cornerRadius: 6)
-        shadow.position = CGPoint(x: 0, y: -2)
-        shadow.fillColor = UIColor.black.withAlphaComponent(0.50)
-        shadow.strokeColor = .clear
-        coupe.addChild(shadow)
-
-        // Sleek dark obsidian & crimson getaway body
-        let body = SKShapeNode(rectOf: CGSize(width: 30, height: 15.2), cornerRadius: 5.5)
-        body.fillColor = uiColor(hex: "#18181B")
-        body.strokeColor = uiColor(hex: "#F59E0B")
-        body.lineWidth = 1.6
-        coupe.addChild(body)
-
-        // Racing crimson center stripe
-        let stripe = SKShapeNode(rectOf: CGSize(width: 28, height: 3.4), cornerRadius: 1)
-        stripe.fillColor = uiColor(hex: "#DC2626")
-        stripe.strokeColor = .clear
-        coupe.addChild(stripe)
-
-        // Tinted windshield & cabin roof
-        let glass = SKShapeNode(rectOf: CGSize(width: 11, height: 11.4), cornerRadius: 2.5)
-        glass.position = CGPoint(x: 1.5, y: 0)
-        glass.fillColor = uiColor(hex: "#09090B")
-        glass.strokeColor = uiColor(hex: "#52525B")
-        glass.lineWidth = 0.8
-        coupe.addChild(glass)
-
-        // Full-width glowing crimson rear lightbar
-        let tailbar = SKShapeNode(rectOf: CGSize(width: 2.0, height: 11.8), cornerRadius: 1)
-        tailbar.position = CGPoint(x: -14.2, y: 0)
-        tailbar.fillColor = uiColor(hex: "#EF4444")
-        tailbar.strokeColor = .clear
-        tailbar.glowWidth = 2.0
-        coupe.addChild(tailbar)
-
-        // Twin amber LED headlights
-        for ly in [CGFloat(4.5), CGFloat(-4.5)] {
-            let hl = SKShapeNode(circleOfRadius: 1.5)
-            hl.position = CGPoint(x: 14.2, y: ly)
-            hl.fillColor = uiColor(hex: "#FEF08A")
-            hl.strokeColor = .clear
-            coupe.addChild(hl)
-        }
-
+        let sprite = SKSpriteNode(texture: Vehicle25DRenderer.shared.frame(for: .allyCoupe, headingRadians: 0).texture)
+        sprite.size = Vehicle25DRenderer.Vehicle25DKind.allyCoupe.sceneSize
+        coupe.addChild(sprite)
+        unitAllyCarSprites[unitId] = sprite
         return coupe
     }
 
@@ -3795,24 +3599,47 @@ final class DioramaMapScene: SKScene {
             item.node.position = CGPoint(x: rawX - viewW * 0.35, y: item.baseY + cos(CGFloat(currentTime) * 0.20) * 4.0)
         }
 
-        // Animate living ambient traffic dots
-        for i in trafficDots.indices {
-            let item = trafficDots[i]
-            let t = (CGFloat(currentTime) * item.speed + item.phase).truncatingRemainder(dividingBy: 1.0)
-            let totalSeg = CGFloat(item.path.count - 1)
-            let segF = t * totalSeg
-            let segIdx = min(item.path.count - 2, max(0, Int(segF)))
-            let localT = segF - CGFloat(segIdx)
-            let a = item.path[segIdx]
-            let b = item.path[segIdx + 1]
-            let nx = a.x + (b.x - a.x) * Double(localT)
-            let ny = a.y + (b.y - a.y) * Double(localT)
-            item.node.position = fullScenePoint(normX: nx, normY: ny)
-            if activeTimeOfDay == .day {
-                let p1 = fullScenePoint(normX: a.x, normY: a.y)
-                let p2 = fullScenePoint(normX: b.x, normY: b.y)
-                item.node.zRotation = atan2(p2.y - p1.y, p2.x - p1.x)
+        // Animate living 2.5D ambient civilian traffic strictly along real painted road/highway splines
+        for i in trafficVehicles.indices {
+            let item = trafficVehicles[i]
+            let rawT = (CGFloat(currentTime) * item.speed + item.phase).truncatingRemainder(dividingBy: 1.0)
+            let progress = item.reverse ? Double(1.0 - rawT) : Double(rawT)
+            let sample = ChapterDefinition.samplePolyline(item.path, progress: progress)
+            let tx = item.reverse ? -sample.tangentX : sample.tangentX
+            let ty = item.reverse ? -sample.tangentY : sample.tangentY
+            let ang = atan2(-CGFloat(ty) * mapRect.height, CGFloat(tx) * mapRect.width)
+            // Right-hand Korean lane offset perpendicular to screen heading
+            let rnx = sin(ang)
+            let rny = -cos(ang)
+            let pt = scenePoint(normX: sample.point.x, normY: sample.point.y)
+            item.root.position = CGPoint(x: pt.x + rnx * 3.2, y: pt.y + rny * 3.2)
+            item.sprite.texture = Vehicle25DRenderer.shared.frame(for: .civilianCar, headingRadians: ang).texture
+            item.headGlow.position = CGPoint(x: cos(ang) * 10.0, y: sin(ang) * 6.5)
+            item.tailGlow.position = CGPoint(x: -cos(ang) * 10.0, y: -sin(ang) * 6.5)
+        }
+
+        // Subtle pursuit camera parallax toward active Hot Pursuit / selected player unit
+        if let engine, customReplaySnapshot == nil,
+           mapRoot.action(forKey: "clutchZoom") == nil,
+           mapRoot.action(forKey: "camShake") == nil {
+            let focusUnit: UnitState? = engine.isHotPursuitActive
+                ? engine.thiefUnit
+                : (engine.unit(id: selectedUnitId) ?? engine.units.first(where: { $0.role == engine.playerRole }))
+            let targetOff: CGPoint
+            if let fu = focusUnit {
+                let fp = engine.unitPosition(fu)
+                targetOff = CGPoint(
+                    x: max(-8.0, min(8.0, (0.5 - CGFloat(fp.x)) * 18.0)),
+                    y: max(-6.0, min(6.0, (CGFloat(fp.y) - 0.5) * 14.0))
+                )
+            } else {
+                targetOff = .zero
             }
+            smoothCameraOffset = CGPoint(
+                x: smoothCameraOffset.x + (targetOff.x - smoothCameraOffset.x) * 0.06,
+                y: smoothCameraOffset.y + (targetOff.y - smoothCameraOffset.y) * 0.06
+            )
+            mapRoot.position = smoothCameraOffset
         }
 
         guard let engine, customReplaySnapshot == nil else { return }
@@ -3898,10 +3725,17 @@ final class DioramaMapScene: SKScene {
             let ids = engine.shortestPath(from: unit.currentNodeId, to: hId, for: unit.role, transport: unit.transport)
             path.move(to: from)
             if !ids.isEmpty {
+                var prevId = unit.currentNodeId
                 for nid in ids {
-                    if let n = engine.chapter.node(id: nid) {
+                    if let edge = engine.chapter.edge(between: prevId, and: nid) {
+                        let poly = engine.chapter.edgePolyline(for: edge, fromNodeId: prevId, toNodeId: nid, subdivisionsPerSpan: 10)
+                        for np in poly.dropFirst() {
+                            path.addLine(to: scenePoint(normX: np.x, normY: np.y))
+                        }
+                    } else if let n = engine.chapter.node(id: nid) {
                         path.addLine(to: scenePoint(normX: n.x, normY: n.y))
                     }
+                    prevId = nid
                 }
             } else {
                 path.addLine(to: to)
@@ -3996,9 +3830,16 @@ final class DioramaMapScene: SKScene {
         var bestId: Int?
         var bestDist = threshold
         for edge in engine.chapter.edges {
-            guard let a = engine.chapter.node(id: edge.from), let b = engine.chapter.node(id: edge.to) else { continue }
-            let d = distancePointToSegment(point, scenePoint(normX: a.x, normY: a.y), scenePoint(normX: b.x, normY: b.y))
-            if d < bestDist { bestDist = d; bestId = edge.id }
+            let poly = engine.chapter.edgePolyline(for: edge, fromNodeId: edge.from, toNodeId: edge.to, subdivisionsPerSpan: 8)
+            guard poly.count >= 2 else { continue }
+            for i in 0..<(poly.count - 1) {
+                let d = distancePointToSegment(
+                    point,
+                    scenePoint(normX: poly[i].x, normY: poly[i].y),
+                    scenePoint(normX: poly[i + 1].x, normY: poly[i + 1].y)
+                )
+                if d < bestDist { bestDist = d; bestId = edge.id }
+            }
         }
         return bestId
     }

@@ -1264,4 +1264,72 @@ final class GagaCoreTests: XCTestCase {
         XCTAssertTrue(reloaded.progress.hasCompletedFTUE)
         XCTAssertEqual(reloaded.progress.bestStarsByChapter[ch.id], 3)
     }
+
+    // MARK: - 34. v21 Map Geography Calibration, Curved 2.5D Splines & Station-to-Station Metro Kinematics
+
+    func testV21GeographyCalibrationCurvedSplinesAndMetroDwell() {
+        let all = NationalScenarios.allChapters
+        XCTAssertEqual(all.count, 75)
+
+        var bridgeEdgeCount = 0
+        for ch in all {
+            let prof = MapGeographyCatalog.profile(for: ch.mapBaseAsset)
+            let isMaritime = (ch.transitKind == .ferry && ch.id == "ulleung_dokdo")
+            for node in ch.nodes {
+                XCTAssertGreaterThanOrEqual(node.x, 0.085, "Node \(node.name) in \(ch.id) x too low: \(node.x)")
+                XCTAssertLessThanOrEqual(node.x, 0.915, "Node \(node.name) in \(ch.id) x too high: \(node.x)")
+                XCTAssertGreaterThanOrEqual(node.y, 0.115, "Node \(node.name) in \(ch.id) y too low: \(node.y)")
+                XCTAssertLessThanOrEqual(node.y, 0.825, "Node \(node.name) in \(ch.id) y too high: \(node.y)")
+                let isBridgeNode = node.name.contains("대교") || node.name.contains("강교") || node.name.contains("신천교") || node.name.contains("이응다리") || node.name.contains("화랑교")
+                if !isMaritime && !isBridgeNode {
+                    let pt = NormPoint(x: node.x, y: node.y)
+                    for wz in prof.waterZones {
+                        XCTAssertFalse(wz.contains(pt), "Terrestrial node \(node.name) in \(ch.id) landed in water at (\(node.x),\(node.y))!")
+                    }
+                }
+            }
+            for edge in ch.edges {
+                let poly = ch.edgePolyline(for: edge, fromNodeId: edge.from, toNodeId: edge.to, subdivisionsPerSpan: 10)
+                guard let nA = ch.node(id: edge.from), let nB = ch.node(id: edge.to),
+                      let first = poly.first, let last = poly.last else {
+                    XCTFail("Missing edge endpoints in \(ch.id) edge \(edge.id)")
+                    continue
+                }
+                XCTAssertEqual(first.x, nA.x, accuracy: 0.002)
+                XCTAssertEqual(first.y, nA.y, accuracy: 0.002)
+                XCTAssertEqual(last.x, nB.x, accuracy: 0.002)
+                XCTAssertEqual(last.y, nB.y, accuracy: 0.002)
+                let mid = ch.sampleEdge(edge: edge, fromNodeId: edge.from, toNodeId: edge.to, progress: 0.5)
+                XCTAssertEqual(hypot(mid.tangentX, mid.tangentY), 1.0, accuracy: 0.01)
+                if edge.isBridgeOrOverwater {
+                    bridgeEdgeCount += 1
+                    XCTAssertFalse(edge.waypoints.isEmpty, "Bridge/overwater edge in \(ch.id) should have bridge waypoints")
+                }
+            }
+        }
+        XCTAssertGreaterThan(bridgeEdgeCount, 5, "Expected calibrated river/bay bridge edges across national plates")
+
+        // Verify direct static DaeguScenarios chapters are already calibrated
+        XCTAssertFalse(DaeguScenarios.ch01Junggu.edges[0].waypoints.isEmpty)
+        XCTAssertFalse(DaeguScenarios.ch02Donggu.edges[0].waypoints.isEmpty)
+        XCTAssertEqual(DaeguScenarios.ch01Junggu.mapGlowAsset, "")
+
+        // Verify curved unit position/heading + station-to-station metro dwell & 3-car samples
+        let seoul = NationalScenarios.chapter(id: "seoul_finale")
+        let eng = ChaseEngine(chapter: seoul, playerRole: .police, difficulty: .standard, seed: 2101)
+        var sawDwell = false
+        var sawMoving = false
+        for _ in 0..<180 {
+            eng.step(rawDelta: 0.1)
+            if eng.isMetroAtStation && eng.metroDwellTimer > 0 { sawDwell = true }
+            if !eng.isMetroAtStation && eng.metroSpeedFactor > 0.5 { sawMoving = true }
+            let cars = eng.metroCarSamples(carCount: 3, spacingNorm: 0.030)
+            XCTAssertEqual(cars.count, 3)
+            for c in cars {
+                XCTAssertEqual(hypot(c.tangentX, c.tangentY), 1.0, accuracy: 0.02)
+            }
+        }
+        XCTAssertTrue(sawMoving, "Metro must move with dynamic speed curve")
+        XCTAssertTrue(sawDwell, "Metro must dwell cleanly at stations with metroDwellTimer > 0")
+    }
 }

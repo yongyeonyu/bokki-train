@@ -63,6 +63,10 @@ final class GagaGagaAppTests: XCTestCase {
 
         let manager = StoreManager(initialUnlocked: false)
         await manager.loadProducts()
+        if manager.fullGameProduct == nil {
+            try? await Task.sleep(nanoseconds: 500_000_000)
+            await manager.loadProducts()
+        }
         XCTAssertEqual(manager.fullGameProduct?.id, StoreManager.fullGameProductID, manager.statusMessage)
         XCTAssertFalse(manager.isFullGameUnlocked)
 
@@ -94,20 +98,28 @@ final class GagaGagaAppTests: XCTestCase {
     func testBundledAudioArtAndNationalTileKitResolve() throws {
         let appBundle = Bundle(for: GameViewModel.self)
 
-        // All 6 BGM & Biome Ambience stems
-        for bgm in ["bgm_investigate", "bgm_chase", "bgm_fever_climax", "bgm_rain_ambient", "amb_city_dawn", "amb_harbor_night"] {
+        // All 6 legacy BGM & Biome Ambience stems + 13 v21 thematic K-Noir & Pursuit BGM tracks
+        let bgmAssets = [
+            "bgm_investigate", "bgm_chase", "bgm_fever_climax", "bgm_rain_ambient", "amb_city_dawn", "amb_harbor_night",
+            "bgm_title_noir",
+            "bgm_metro_calm", "bgm_metro_chase", "bgm_metro_climax",
+            "bgm_harbor_calm", "bgm_harbor_chase", "bgm_harbor_climax",
+            "bgm_historic_calm", "bgm_historic_chase", "bgm_historic_climax",
+            "bgm_finale_calm", "bgm_finale_chase", "bgm_finale_climax"
+        ]
+        for bgm in bgmAssets {
             let url = appBundle.url(forResource: bgm, withExtension: "m4a", subdirectory: "Audio")
                 ?? appBundle.url(forResource: bgm, withExtension: "m4a")
             XCTAssertNotNil(url, "Missing bundled BGM/Ambience: \(bgm).m4a")
         }
 
-        // All 28 SFX (incl. voice blips, order whoosh, bridge horn)
+        // All 31 SFX (incl. voice blips, order whoosh, bridge horn, metro depart, tire screech, engine surge)
         for sfx in GagaSFX.allCases {
             let url = appBundle.url(forResource: sfx.rawValue, withExtension: "wav", subdirectory: "Audio")
                 ?? appBundle.url(forResource: sfx.rawValue, withExtension: "wav")
             XCTAssertNotNil(url, "Missing bundled SFX: \(sfx.rawValue).wav")
         }
-        XCTAssertEqual(GagaSFX.allCases.count, 28)
+        XCTAssertEqual(GagaSFX.allCases.count, 31)
 
         // NationalTileKit 44-tile (12 hero landmarks) atlas + 67 lightweight RegionPacks (< 200 KB)
         let manifestURL = try XCTUnwrap(appBundle.url(forResource: "atlas_manifest", withExtension: "json", subdirectory: "TileKit"))

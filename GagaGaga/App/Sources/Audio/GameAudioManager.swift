@@ -9,6 +9,52 @@ enum BGMState: Equatable {
     case climax
 }
 
+enum BGMThemeSuite: String, CaseIterable, Equatable {
+    case titleNoir
+    case metroCyber
+    case harborStorm
+    case historicShadow
+    case seoulFinale
+
+    var assetNames: (calm: String, chase: String, climax: String) {
+        switch self {
+        case .titleNoir:      return ("bgm_title_noir", "bgm_metro_chase", "bgm_metro_climax")
+        case .metroCyber:     return ("bgm_metro_calm", "bgm_metro_chase", "bgm_metro_climax")
+        case .harborStorm:    return ("bgm_harbor_calm", "bgm_harbor_chase", "bgm_harbor_climax")
+        case .historicShadow: return ("bgm_historic_calm", "bgm_historic_chase", "bgm_historic_climax")
+        case .seoulFinale:    return ("bgm_finale_calm", "bgm_finale_chase", "bgm_finale_climax")
+        }
+    }
+
+    static func resolve(for chapter: ChapterDefinition) -> BGMThemeSuite {
+        let cid = chapter.id.lowercased()
+        if cid.hasPrefix("seoul_") { return .seoulFinale }
+        if chapter.biome == .harborCoast
+            || cid.hasPrefix("busan_")
+            || cid.hasPrefix("incheon_")
+            || cid.hasPrefix("jj_")
+            || cid.hasPrefix("ulleung_")
+            || cid == "ulsan_donggu" || cid == "ulsan_ulju"
+            || cid == "jn_yeosu" || cid == "jn_mokpo"
+            || cid == "gn_tongyeong" || cid == "gn_geoje"
+            || cid == "jb_gunsan" || cid == "cn_boryeong" || cid == "cn_taean"
+            || cid == "gw_gangneung" || cid == "gw_sokcho" {
+            return .harborStorm
+        }
+        if chapter.biome == .historicMarket
+            || chapter.biome == .ruralStation
+            || cid.hasPrefix("gyeongju_")
+            || cid == "gb_andong" || cid == "jb_jeonju"
+            || cid == "cn_gongju" || cid == "jn_damyang"
+            || cid.hasPrefix("cb_")
+            || cid == "gw_chuncheon" || cid == "gw_wonju"
+            || cid == "gg_suwon" {
+            return .historicShadow
+        }
+        return .metroCyber
+    }
+}
+
 enum AmbientBed: Equatable {
     case none
     case rain
@@ -46,6 +92,10 @@ enum GagaSFX: String, CaseIterable {
     case voiceFemale      = "sfx_voice_female"
     case orderWhoosh      = "sfx_order_whoosh"
     case bridgeHorn       = "sfx_bridge_horn"
+    // v21 2.5D transit & vehicle pursuit SFX
+    case metroDepart      = "sfx_metro_depart"
+    case tireScreech      = "sfx_tire_screech"
+    case engineSurge      = "sfx_engine_surge"
 }
 
 @MainActor
@@ -64,14 +114,14 @@ final class GameAudioManager: ObservableObject {
     private let invNode = AVAudioPlayerNode()
     private let chsNode = AVAudioPlayerNode()
     private let clxNode = AVAudioPlayerNode()
-    private var invBuffer: AVAudioPCMBuffer?
-    private var chsBuffer: AVAudioPCMBuffer?
-    private var clxBuffer: AVAudioPCMBuffer?
+    private var suiteBuffers: [BGMThemeSuite: (calm: AVAudioPCMBuffer, chase: AVAudioPCMBuffer, climax: AVAudioPCMBuffer)] = [:]
+    private var activeSuite: BGMThemeSuite = .titleNoir
     private var isEngineConfigured: Bool = false
     private var useEngineForBGM: Bool = false
     private var configObserver: NSObjectProtocol?
 
     // Fallback AVAudioPlayers for BGM stems (used only if AVAudioEngine fails to start)
+    private var fallbackPlayers: [BGMThemeSuite: (calm: AVAudioPlayer, chase: AVAudioPlayer, climax: AVAudioPlayer)] = [:]
     private var bgmInvestigate: AVAudioPlayer?
     private var bgmChase: AVAudioPlayer?
     private var bgmClimax: AVAudioPlayer?
@@ -151,9 +201,23 @@ final class GameAudioManager: ObservableObject {
                 // Continue gracefully in silent/headless simulator environments
             }
 
-            let invBuf = Self.loadPCMBuffer(name: "bgm_investigate", ext: "m4a")
-            let chsBuf = Self.loadPCMBuffer(name: "bgm_chase", ext: "m4a")
-            let clxBuf = Self.loadPCMBuffer(name: "bgm_fever_climax", ext: "m4a")
+            // Load Title + fallback legacy tracks synchronously so music starts smoothly on frame 1
+            let titleCalm = Self.loadPCMBuffer(name: "bgm_title_noir", ext: "m4a")
+                ?? Self.loadPCMBuffer(name: "bgm_investigate", ext: "m4a")
+            let metroCalm = Self.loadPCMBuffer(name: "bgm_metro_calm", ext: "m4a")
+                ?? Self.loadPCMBuffer(name: "bgm_investigate", ext: "m4a")
+            let metroChase = Self.loadPCMBuffer(name: "bgm_metro_chase", ext: "m4a")
+                ?? Self.loadPCMBuffer(name: "bgm_chase", ext: "m4a")
+            let metroClimax = Self.loadPCMBuffer(name: "bgm_metro_climax", ext: "m4a")
+                ?? Self.loadPCMBuffer(name: "bgm_fever_climax", ext: "m4a")
+
+            var loadedSuites: [BGMThemeSuite: (calm: AVAudioPCMBuffer, chase: AVAudioPCMBuffer, climax: AVAudioPCMBuffer)] = [:]
+            if let tc = titleCalm, let mc = metroChase, let mx = metroClimax {
+                loadedSuites[.titleNoir] = (tc, mc, mx)
+            }
+            if let mc0 = metroCalm, let mc1 = metroChase, let mc2 = metroClimax {
+                loadedSuites[.metroCyber] = (mc0, mc1, mc2)
+            }
 
             let rain = Self.loadPlayer(name: "bgm_rain_ambient", ext: "m4a", loops: -1)
             let dawn = Self.loadPlayer(name: "amb_city_dawn", ext: "m4a", loops: -1)
@@ -183,9 +247,9 @@ final class GameAudioManager: ObservableObject {
 
             Task { @MainActor [weak self] in
                 guard let self else { return }
-                self.invBuffer = invBuf
-                self.chsBuffer = chsBuf
-                self.clxBuffer = clxBuf
+                for (k, v) in loadedSuites {
+                    self.suiteBuffers[k] = v
+                }
                 self.ambRain = rain
                 self.ambCityDawn = dawn
                 self.ambHarborNight = harbor
@@ -194,7 +258,7 @@ final class GameAudioManager: ObservableObject {
                 self.pitchedPools = pools
 
                 if !self.setupBGMEngineIfPossible() {
-                    self.setupFallbackBGMPlayers()
+                    self.setupFallbackBGMPlayers(for: self.activeSuite)
                 }
                 self.observeAudioConfigurationChanges()
 
@@ -203,13 +267,32 @@ final class GameAudioManager: ObservableObject {
                 }
                 self.applyVolumes(fadeDuration: 0.25)
             }
+
+            // Lazily warm remaining regional BGM suites off main thread
+            for suite in [BGMThemeSuite.harborStorm, .historicShadow, .seoulFinale] {
+                let names = suite.assetNames
+                if let c0 = Self.loadPCMBuffer(name: names.calm, ext: "m4a"),
+                   let c1 = Self.loadPCMBuffer(name: names.chase, ext: "m4a"),
+                   let c2 = Self.loadPCMBuffer(name: names.climax, ext: "m4a") {
+                    Task { @MainActor [weak self] in
+                        guard let self else { return }
+                        self.suiteBuffers[suite] = (c0, c1, c2)
+                        if self.activeSuite == suite && self.wantsBGMPlaying && self.useEngineForBGM {
+                            self.scheduleLoopingBuffers()
+                            self.ensureBGMAndAmbientPlaying()
+                        }
+                    }
+                }
+            }
         }
     }
 
+    private func activeBuffers() -> (calm: AVAudioPCMBuffer, chase: AVAudioPCMBuffer, climax: AVAudioPCMBuffer)? {
+        suiteBuffers[activeSuite] ?? suiteBuffers[.metroCyber] ?? suiteBuffers[.titleNoir]
+    }
+
     private func setupBGMEngineIfPossible() -> Bool {
-        guard let invBuf = invBuffer, let chsBuf = chsBuffer, let clxBuf = clxBuffer else {
-            return false
-        }
+        guard let bufs = activeBuffers() else { return false }
         guard !isEngineConfigured else { return useEngineForBGM }
 
         // Configure single low-pass EQ band sweeping 18 kHz <-> 900 Hz
@@ -227,9 +310,9 @@ final class GameAudioManager: ObservableObject {
         bgmEngine.attach(bgmSubmixer)
         bgmEngine.attach(bgmLowPassEQ)
 
-        bgmEngine.connect(invNode, to: bgmSubmixer, format: invBuf.format)
-        bgmEngine.connect(chsNode, to: bgmSubmixer, format: chsBuf.format)
-        bgmEngine.connect(clxNode, to: bgmSubmixer, format: clxBuf.format)
+        bgmEngine.connect(invNode, to: bgmSubmixer, format: bufs.calm.format)
+        bgmEngine.connect(chsNode, to: bgmSubmixer, format: bufs.chase.format)
+        bgmEngine.connect(clxNode, to: bgmSubmixer, format: bufs.climax.format)
         bgmEngine.connect(bgmSubmixer, to: bgmLowPassEQ, format: nil)
         bgmEngine.connect(bgmLowPassEQ, to: bgmEngine.mainMixerNode, format: nil)
 
@@ -252,26 +335,70 @@ final class GameAudioManager: ObservableObject {
     }
 
     private func scheduleLoopingBuffers() {
-        if let invBuf = invBuffer {
-            invNode.stop()
-            invNode.scheduleBuffer(invBuf, at: nil, options: .loops, completionHandler: nil)
-        }
-        if let chsBuf = chsBuffer {
-            chsNode.stop()
-            chsNode.scheduleBuffer(chsBuf, at: nil, options: .loops, completionHandler: nil)
-        }
-        if let clxBuf = clxBuffer {
-            clxNode.stop()
-            clxNode.scheduleBuffer(clxBuf, at: nil, options: .loops, completionHandler: nil)
-        }
+        guard let bufs = activeBuffers() else { return }
+        invNode.stop()
+        chsNode.stop()
+        clxNode.stop()
+        invNode.scheduleBuffer(bufs.calm, at: nil, options: .loops, completionHandler: nil)
+        chsNode.scheduleBuffer(bufs.chase, at: nil, options: .loops, completionHandler: nil)
+        clxNode.scheduleBuffer(bufs.climax, at: nil, options: .loops, completionHandler: nil)
     }
 
-    private func setupFallbackBGMPlayers() {
-        guard bgmInvestigate == nil && bgmChase == nil && bgmClimax == nil else { return }
-        bgmInvestigate = Self.loadPlayer(name: "bgm_investigate", ext: "m4a", loops: -1)
-        bgmChase = Self.loadPlayer(name: "bgm_chase", ext: "m4a", loops: -1)
-        bgmClimax = Self.loadPlayer(name: "bgm_fever_climax", ext: "m4a", loops: -1)
+    private func setupFallbackBGMPlayers(for suite: BGMThemeSuite) {
+        if let existing = fallbackPlayers[suite] {
+            bgmInvestigate?.stop(); bgmChase?.stop(); bgmClimax?.stop()
+            bgmInvestigate = existing.calm
+            bgmChase = existing.chase
+            bgmClimax = existing.climax
+            return
+        }
+        let names = suite.assetNames
+        let c0 = Self.loadPlayer(name: names.calm, ext: "m4a", loops: -1) ?? Self.loadPlayer(name: "bgm_investigate", ext: "m4a", loops: -1)
+        let c1 = Self.loadPlayer(name: names.chase, ext: "m4a", loops: -1) ?? Self.loadPlayer(name: "bgm_chase", ext: "m4a", loops: -1)
+        let c2 = Self.loadPlayer(name: names.climax, ext: "m4a", loops: -1) ?? Self.loadPlayer(name: "bgm_fever_climax", ext: "m4a", loops: -1)
+        bgmInvestigate?.stop(); bgmChase?.stop(); bgmClimax?.stop()
+        bgmInvestigate = c0
+        bgmChase = c1
+        bgmClimax = c2
+        if let c0, let c1, let c2 {
+            fallbackPlayers[suite] = (c0, c1, c2)
+        }
         useEngineForBGM = false
+    }
+
+    private func switchSuite(to suite: BGMThemeSuite) {
+        guard suite != activeSuite else { return }
+        activeSuite = suite
+        if useEngineForBGM {
+            if suiteBuffers[suite] != nil {
+                currentInvGain = 0; currentChsGain = 0; currentClxGain = 0
+                invNode.volume = 0; chsNode.volume = 0; clxNode.volume = 0
+                scheduleLoopingBuffers()
+            } else {
+                // Ensure suite loads immediately if user navigated fast during cold launch
+                let names = suite.assetNames
+                audioQueue.async { [weak self] in
+                    let c0 = Self.loadPCMBuffer(name: names.calm, ext: "m4a")
+                    let c1 = Self.loadPCMBuffer(name: names.chase, ext: "m4a")
+                    let c2 = Self.loadPCMBuffer(name: names.climax, ext: "m4a")
+                    if let c0, let c1, let c2 {
+                        Task { @MainActor [weak self] in
+                            guard let self else { return }
+                            self.suiteBuffers[suite] = (c0, c1, c2)
+                            if self.activeSuite == suite && self.useEngineForBGM {
+                                self.scheduleLoopingBuffers()
+                                if self.wantsBGMPlaying {
+                                    self.ensureBGMAndAmbientPlaying()
+                                    self.applyVolumes(fadeDuration: 0.65)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            setupFallbackBGMPlayers(for: suite)
+        }
     }
 
     private func observeAudioConfigurationChanges() {
@@ -294,7 +421,7 @@ final class GameAudioManager: ObservableObject {
                     self.applyVolumes(fadeDuration: 0.20)
                 } catch {
                     self.useEngineForBGM = false
-                    self.setupFallbackBGMPlayers()
+                    self.setupFallbackBGMPlayers(for: self.activeSuite)
                     if self.wantsBGMPlaying {
                         self.ensureBGMAndAmbientPlaying()
                     }
@@ -343,6 +470,11 @@ final class GameAudioManager: ObservableObject {
         applyVolumes(fadeDuration: 0.15)
     }
 
+    func startTitleBGM() {
+        switchSuite(to: .titleNoir)
+        startBGM(rain: false, state: .calm)
+    }
+
     func startBGM(rain: Bool, chase: Bool) {
         startBGM(rain: rain, state: chase ? .chase : .calm)
     }
@@ -356,15 +488,18 @@ final class GameAudioManager: ObservableObject {
         applyVolumes(fadeDuration: 0.65)
     }
 
+    /// Start chapter-matched regional BGM suite + seamless biome ambient bed crossfade.
+    func startMatchAudio(for chapter: ChapterDefinition, state: BGMState = .calm) {
+        switchSuite(to: BGMThemeSuite.resolve(for: chapter))
+        startMatchAudio(biomeTag: chapter.biomeTag, timeOfDay: chapter.timeOfDay, state: state)
+    }
+
     /// Start biome-matched match audio (BGM + seamless ambient bed crossfade).
     func startMatchAudio(biome: BiomeKind, timeOfDay: TimeOfDay, state: BGMState = .calm) {
         startMatchAudio(biomeTag: biome.rawValue, timeOfDay: timeOfDay, state: state)
     }
 
     /// Start biome-matched match audio from a chapter `biomeTag` string + `TimeOfDay`.
-    /// - coastal/harbor/busan -> `amb_harbor_night.m4a`
-    /// - dawn/historic/gyeongju -> `amb_city_dawn.m4a`
-    /// - rain/noir/default -> `bgm_rain_ambient.m4a`
     func startMatchAudio(biomeTag: String, timeOfDay: TimeOfDay, state: BGMState = .calm) {
         wantsBGMPlaying = true
         bgmState = state
@@ -381,7 +516,6 @@ final class GameAudioManager: ObservableObject {
                     || tag.contains("rural") {
             selected = .cityDawn
         } else {
-            // rain / noir / default
             selected = .rain
         }
 
@@ -416,8 +550,6 @@ final class GameAudioManager: ObservableObject {
         }
     }
 
-    /// Smoothly sweeps the BGM low-pass EQ cutoff (18000 Hz <-> 900 Hz) for slow-mo or cut-ins.
-    /// Falls back automatically to gentle BGM volume ducking if `AVAudioEngine` is unavailable.
     func setSlowMoFilter(_ active: Bool, cutoffHz: Float = 900, duration: TimeInterval = 0.20) {
         isFilterActive = active
         activeSlowMoCutoffHz = max(250, min(Self.openCutoffHz, cutoffHz))
@@ -466,7 +598,7 @@ final class GameAudioManager: ObservableObject {
                     scheduleLoopingBuffers()
                 } catch {
                     useEngineForBGM = false
-                    setupFallbackBGMPlayers()
+                    setupFallbackBGMPlayers(for: activeSuite)
                 }
             }
             if useEngineForBGM {
@@ -493,8 +625,6 @@ final class GameAudioManager: ObservableObject {
     }
 
     private func applyVolumes(fadeDuration: TimeInterval) {
-        // When engine EQ is live, keep music fuller during slow-mo since the 900 Hz LPF carves room naturally;
-        // on AVAudioPlayer fallback, duck more deeply so the heartbeat punches clearly.
         let slowMoDuck: Float
         if isSlowMoActive {
             slowMoDuck = useEngineForBGM ? 0.54 : 0.36
@@ -513,13 +643,13 @@ final class GameAudioManager: ObservableObject {
             chsScale = 0.0
             clxScale = 0.0
         case .chase:
-            invScale = 0.18
-            chsScale = 0.85
+            invScale = 0.16
+            chsScale = 0.86
             clxScale = 0.0
         case .climax:
             invScale = 0.0
-            chsScale = 0.24
-            clxScale = 0.90
+            chsScale = 0.22
+            clxScale = 0.92
         }
 
         targetInvGain = musicVolume * invScale * slowMoDuck
@@ -535,7 +665,6 @@ final class GameAudioManager: ObservableObject {
             bgmClimax?.setVolume(targetClxGain, fadeDuration: fadeDuration)
         }
 
-        // Crossfade biome ambient beds cleanly
         let rainTarget: Float
         if activeAmbient == .rain {
             rainTarget = musicVolume * 0.42 * slowMoDuck
@@ -568,7 +697,6 @@ final class GameAudioManager: ObservableObject {
                 let gT = min(1.0, self.rampElapsed / max(0.04, self.gainRampDuration))
                 let fT = min(1.0, self.rampElapsed / max(0.05, self.filterRampDuration))
 
-                // Smooth ease-out interpolation for gains
                 let gEase = Float(1.0 - pow(1.0 - gT, 2.0))
                 self.currentInvGain = self.rampStartInvGain + (self.targetInvGain - self.rampStartInvGain) * gEase
                 self.currentChsGain = self.rampStartChsGain + (self.targetChsGain - self.rampStartChsGain) * gEase
@@ -577,7 +705,6 @@ final class GameAudioManager: ObservableObject {
                 self.chsNode.volume = self.currentChsGain
                 self.clxNode.volume = self.currentClxGain
 
-                // Log-frequency interpolation so the 18 kHz <-> 900 Hz sweep sounds musically even
                 let fEase = Float(1.0 - pow(1.0 - fT, 2.2))
                 let logStart = logf(max(100, self.rampStartCutoffHz))
                 let logTarget = logf(max(100, self.targetCutoffHz))
@@ -624,12 +751,10 @@ final class GameAudioManager: ObservableObject {
         player.play()
     }
 
-    /// UI tap with subtle organic micro-pitch variation (`0.94...1.06`).
     func playUITap(volumeScale: Float = 1.0, haptic: UIImpactFeedbackGenerator.FeedbackStyle? = nil) {
         play(.uiTap, volumeScale: volumeScale, haptic: haptic)
     }
 
-    /// Character radio/dialogue voice blip with ~55ms anti-buzz cooldown, micro-pitch variation, and HUD pulse.
     func playVoiceBlip(for speaker: CharacterSpeaker, volumeScale: Float = 0.72) {
         let now = ProcessInfo.processInfo.systemUptime
         guard (now - lastVoiceBlipTime) >= Self.voiceBlipCooldown else { return }
@@ -658,14 +783,24 @@ final class GameAudioManager: ObservableObject {
         play(sfx, volumeScale: volumeScale * speakerGain)
     }
 
-    /// Crisp tactical air-whip dispatch whoosh when issuing unit movement/orders.
     func playOrderWhoosh(volumeScale: Float = 0.90, haptic: UIImpactFeedbackGenerator.FeedbackStyle? = .light) {
         play(.orderWhoosh, volumeScale: volumeScale, haptic: haptic)
     }
 
-    /// Deep resonant harbor drawbridge warning horn.
     func playBridgeHorn(volumeScale: Float = 0.95, haptic: UIImpactFeedbackGenerator.FeedbackStyle? = .heavy) {
         play(.bridgeHorn, volumeScale: volumeScale, haptic: haptic)
+    }
+
+    func playMetroDepart(volumeScale: Float = 0.85, haptic: UIImpactFeedbackGenerator.FeedbackStyle? = .light) {
+        play(.metroDepart, volumeScale: volumeScale, haptic: haptic)
+    }
+
+    func playTireScreech(volumeScale: Float = 0.82, haptic: UIImpactFeedbackGenerator.FeedbackStyle? = .medium) {
+        play(.tireScreech, volumeScale: volumeScale, haptic: haptic)
+    }
+
+    func playEngineSurge(volumeScale: Float = 0.80, haptic: UIImpactFeedbackGenerator.FeedbackStyle? = .light) {
+        play(.engineSurge, volumeScale: volumeScale, haptic: haptic)
     }
 
     private static func isVoiceBlip(_ sfx: GagaSFX) -> Bool {
